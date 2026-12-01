@@ -22,6 +22,40 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 17:35 — g2_santa run down: the nine do appear, the test was stale (it never skipped the first-ride tutorial); it runs and asserts again, no game change (G4) — f1e6d3c
+
+Triage: report 0427 read (427 now): five PASS/NOTE lines on 16.1b2b3a, no BLOCKER, BUG or POLISH. So the pass took
+the item the last entry left for it: `g2_santa` dying at "dasher live?" on main, a possible base-game regression
+(Santa's Sled impossible to complete).
+
+- **Cause: the test, not the game.** `g2_santa.mjs` was written at v165. Since v166 a fresh profile starts in the
+  first-ride tutorial: on foot at the garage with the sled hidden and pinned there. The scenario never called
+  `tutSkip()`, so each `P.x = spot.x - 30` moved nobody (`wildTick` reads the walker while `FOOT.on`; the sled was put
+  back at the garage every frame) and `rareTick` never came within 700 m of a spot. It is not new: an early
+  vehicle-core entry in this log already notes it failing the same way on origin/main.
+- **Measured** (`~/.hermes/cache/scratch/tlloop/a17/santa_probe.mjs`, on this tree = origin/main v316): as the old
+  test did it, the rider stays 4,155 m from Dasher's spot, 0 of 9 rigs; after `tutSkip()` riding to 30 m of Dasher's
+  spot his rig is there within 3 s (1 of 9 live); on foot 30 m from Dancer's spot hers is there and Dasher's is freed.
+- **Changed** (`tools/playtest/scenarios/g2_santa.mjs` only): `tutSkip(); crashCancel(); FOOT.on = false` after boot,
+  and seven asserts where it only printed (nine spots; Dasher drawn at his spot; riding up finds him, 1 of 9;
+  Rudolph shows with eight found; 9 of 9 and the Jobs row gone; the sleigh rides with nine drawn and the traces; it
+  moves and burns no fuel). Exit 1 on a failed line instead of an uncaught TypeError.
+- **Numbers**: g2_santa on main: dies at step "dasher live?" (exit 1) -> 7 of 7 ok, exit 0, page errors none.
+- **Gate**: smoke, x1_save: exit 0, fails 0, page errors none. g2_santa: exit 0, fails 0, page errors none. No game
+  file changed, so no `?v=` bump and no wider gate.
+
+Stills looked at (`~/.hermes/cache/scratch/tlloop/a17/sheet.jpg`): the sleigh on the trailer behind the sled, Dasher
+in red harness on the fell, Rudolph at night with the red glow, the nine in pairs in front of the sleigh parked,
+running and from the side.
+
+Not judged here: the sleigh read 112 mph after a 5 s hold of the throttle from Rudolph's summit area (the speedo
+still shows 110) and 80 mph after the forced 22 m/s take-off. Its row says power 2.7, drag 0.6 and "past about
+70 km/h the team leaves the snow", so it may be as designed (airborne, no snow drag) or a missing cap on a sled with
+no engine curve. A tester could time it on flat ground against the Apex before anybody calls it a bug.
+`g2_tutorial_reload_beta`'s 4 FAIL lines (report 0313's own POLISH asserts) are as the last entry left them.
+
+Next for lane A: 16.1b2b3b (the boat kind abroad), then 16.1b2c.
+
 ## 2026-12-01 17:00 — 16.1b2b3a landed: the site-id audit of the base game (abroad: an unfinished tutorial is held for home, no rescue is dispatched, Santa's nine are not hidden there, the mod menu's Career page leaves out the Nordkinn's rows; v316) (G4) — 28d8cf4
 
 Triage: reports 0424-0426 read (426 now), no BLOCKER or BUG (0424 the blade and doors hold on v314; 0425 the gritter
