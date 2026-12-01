@@ -65,7 +65,7 @@ const LAKES = [
   { x: -1500, z: -1100, r: 160 }, { x: 2200, z: 2800, r: 220 }, { x: -200, z: 3300, r: 200 }
 ];
 const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
-/* ---------------- Regions (milestone 16.1a): the table of lands, with only the Nordkinn in it ----------------
+/* ---------------- Regions (milestone 16.1a, 16.1b1): the table of lands: the Nordkinn and the proving ground ----------------
    A row is everything that makes one land: its shape (lobes, fjord, bays, shelves, lakes, the land field and the height
    function), where its places come from (sites), where a rider arrives (landing), how wild it is at a spot (wild, 0..1),
    and which of the base game's builders it wants (build). The Nordkinn's row is the constants and functions above and
@@ -74,7 +74,11 @@ const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
    RG is the row the game booted; it is picked once at the top of boot() from a read-only peek at the save's x.region
    and never changes while the page lives (a region change is a save and a clean reload: loop/EXPANSION.md, "Design
    notes for 16"). A save naming a region this build doesn't know boots the Nordkinn and keeps the name (tlx.js).
-   Read through RG today: genWorld (land, base, lakes), computeSites (sites) and boot()'s build calls (build.*).
+   Read through RG today: genWorld (land, base, lakes), computeSites (sites) and boot()'s build calls (build.*);
+   since 16.1b1 also build.quay (the pier, and with it the ferry's timetable and the mail clock: steamerCalls /
+   steamerNextCall answer nothing without one), build.boards (the parcels board, contracts and Bytteboden post
+   nothing without one, and their apps say AWAY_LINE), and the names the game says (town, quayName, badge).
+   tlx.js switches each expansion system on or off by the booted region (TLX.here).
    Not yet: lat (CAL_LAT / LAT still hold 70.9; 16.5), stream / extent (16.3, 16.4), wild (16.4), build.villages
    (the villages are built inside buildSites / buildTown; 16.1b splits them out). Nothing is saved here. */
 const REGIONS = {
@@ -82,11 +86,47 @@ const REGIONS = {
     id: "nordkinn", name: "The Nordkinn", lat: 70.9, stream: false, extent: HALF, seed: 0,
     lobes: LOBES, fjord: FJORD, bays: BAYS, shelf: SHELF, lakes: LAKES,
     land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild,
-    build: { town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
+    town: "Kjøllefjord", quayName: "Kjøllefjord quay", badge: "KJØLLEFJORD",
+    build: { quay: true, boards: true, town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
+  },
+  /* The proving ground (16.1b): the bare test land every region slice is tried on first. Seeded fell on a plateau
+     that climbs east from a west shore (the sea is the whole west side: the way in), no lobes, fjord, bays, shelves or
+     lakes, and none of the Nordkinn's builders. Its one place is the landing. Never offered in normal play: the only
+     way in is a save whose x.region says "proving" (the harness; 16.2 adds the mod menu's Travel page). */
+  proving: {
+    id: "proving", name: "The proving ground", lat: 62, stream: false, extent: HALF, seed: 1601,
+    lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
+    land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild,
+    town: "the proving ground", quayName: "The landing", badge: "THE LANDING",
+    build: { quay: false, boards: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
   }
 };
 function nordkinnWild() { return 0; }
+// the shore runs north-south near x = -3000 and wanders by a few hundred metres; b is 0 at the tideline, 1 a long way inland
+function provingLand(x, z) {
+  LF.lobe = 0;
+  return clamp((x + 3000 - (fbm(z / 760 + 31.7, 5.5, 3) - 0.5) * 520 - (fbm(z / 190 - 8.1, 2.25, 2) - 0.5) * 90) / 3400, -1, 1.4);
+}
+function provingBase(x, z) {
+  const b = landAt(x, z);
+  if (b <= 0) return -3 + b * 60;
+  const h = 300 * Math.pow(b, 1.3) + (fbm(x / 430 + 16.01, z / 430 - 3.3, 4) - 0.5) * 80 * sstep(0.05, 0.4, b) + (fbm(x / 115 + 4.4, z / 115 + 9.9, 3) - 0.5) * 12 * sstep(0.01, 0.08, b);
+  return Math.max(h, 0.6);
+}
+function provingWild(x, z) { return clamp(Math.hypot(x - RG.landing.x, z - RG.landing.z) / 6000, 0, 1); }
+// the proving ground's places: the landing and nothing else. SITES keeps its identity (it is handed out by reference),
+// so the Nordkinn's rows are taken out of it; the garage's record stays, placeless, for the readers that hold it.
+function provingSites() {
+  const L = { id: "landing", name: "The landing", seed: [RG.landing.x, RG.landing.z], type: "depot", clear: 60 };
+  const p = flatSpot(L.seed[0], L.seed[1], 260); L.x = p[0]; L.z = p[1]; L.y = groundAt(L.x, L.z);
+  const g = garageSite; g.x = g.z = g.y = undefined;
+  SITES.length = 0; SITES.push(L);
+  depot = L;
+  RG.landing.x = L.x; RG.landing.z = L.z + 6;
+}
 let RG = REGIONS.nordkinn;
+// what a board's app says in a land that has no board (the proving ground; later, anywhere the work has not reached)
+const AWAY_LINE = "Nothing here. The Nordkinn's board is a crossing away.";
 TLX.regionIds = Object.keys(REGIONS);
 // which row to boot: the current save's x.region if this build has that land, else the Nordkinn. Reads, never writes.
 function regionPeek() {
@@ -4428,7 +4468,7 @@ function updVisuals(dt) {
    village's, cabin's, home's or school's cleared yard (+10 m) it names that place; elsewhere the biome line decides. */
 function placeBadge(x, z) {
   if (depot.x === undefined) return "";
-  if (Math.hypot(x - depot.x, z - depot.z) < TOWN_R || (garageSite.x !== undefined && Math.hypot(x - garageSite.x, z - garageSite.z) < 40)) return "KJØLLEFJORD";
+  if (Math.hypot(x - depot.x, z - depot.z) < TOWN_R || (garageSite.x !== undefined && Math.hypot(x - garageSite.x, z - garageSite.z) < 40)) return RG.badge;
   for (const s of SITES) {
     if (s.type === "depot" || s.type === "shop" || s.x === undefined) continue;
     if (Math.hypot(x - s.x, z - s.z) < (s.clear || 30) + 10) return shortName(s).toUpperCase();
@@ -6634,6 +6674,7 @@ function nearestSite(x = P.x, z = P.z) { let b = depot, bd = 1e9; for (const s o
 const jobKm = j => (j.from || depot) === depot && !j.roam ? routeKm(j.dest) : Math.hypot(j.dest.x - j.from.x, j.dest.z - j.from.z) * 1.15 / 1000;
 const jobClimb = j => Math.round(Math.max(0, j.dest.y - (j.from || depot).y));
 function roamJobs(here) {
+  if (!RG.build.boards) { GS.jobs = []; return; }
   here = here && here.type !== "shop" ? here : nearestSite();
   // in the melt, work only goes where the trail still holds, and there's less of it as the snow goes
   const all = workSites().filter(s => s === here || siteOpen(s)), shuf = a => a.sort(() => Math.random() - 0.5), D2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -6663,6 +6704,7 @@ function roamJobs(here) {
   if (steamerIn()) postSteamerFreight();
 }
 function makeJobs(from) {
+  if (!RG.build.boards) { GS.jobs = []; GS.contracts = []; return; }      // a land with no boards posts nothing (16.1b): the apps say where the work is
   if (roaming()) { roamJobs(from === depot ? null : from); makeContracts(depot); return; }
   const shuf = a => a.sort(() => Math.random() - 0.5);
   const homes = shuf(SITES.filter(s => s.type === "home" && Math.hypot(s.x - from.x, s.z - from.z) < 1000 && siteOpen(s)));
@@ -6681,6 +6723,7 @@ function makeJobs(from) {
   makeContracts(depot);
 }
 function makeContracts(from) {
+  if (!RG.build.boards) { GS.contracts = []; return; }
   const lvl = GS.delivered, cabins = SITES.filter(s => s.type === "cabin" && siteOpen(s)).sort(() => Math.random() - 0.5), relay0 = SITES.find(s => s.type === "relay"), relay = siteOpen(relay0) ? relay0 : null;
   const C = [];
   // grooming: drag a groomer down the line to a cabin and leave it set hard (not once the snow's going to slush)
@@ -8465,7 +8508,7 @@ TABLET.register({
     if (si >= 0 && this.pageFor !== this.sel) { this.page = Math.floor(si / per); this.pageFor = this.sel; }
     this.page = clamp(this.page, 0, pages - 1);
     const from = this.page * per, rows = this.posted.slice(from, from + per);
-    if (!N) box.innerHTML = `<p class="tnote2">${MELT.k > 0.5 ? "Nothing posted. With the snow going, folk are waiting for the boat instead." : "No parcels posted. Check back after the next boat."}</p>`;
+    if (!N) box.innerHTML = `<p class="tnote2">${!RG.build.boards ? AWAY_LINE : MELT.k > 0.5 ? "Nothing posted. With the snow going, folk are waiting for the boat instead." : "No parcels posted. Check back after the next boat."}</p>`;
     else box.innerHTML = rows.map((r, i) => `<div class="pbr ${r.kind}${r.obj === this.sel ? " sel" : ""}" data-tf="pr:${from + i}" data-r="p${from + i}"><span class="pbi">${r.icon}</span><div class="pbt"><b>${tabEsc(r.title)}</b><small>${tabEsc(r.sub)}</small></div><span class="pbp">${r.pay}</span>${r.act ? `<button type="button" class="tbtn${r.blocked ? " blocked" : ""}" data-a="p${from + i}">${r.actLabel}</button>` : ""}</div>`).join("");
     const nJob = this.posted.filter(r => r.kind === "job").length, nFish = this.posted.filter(r => r.kind === "fish").length;
     $("pbPg").innerHTML = `<span>${N} on the board${nFish ? ` · ${nFish} fresh fish` : nJob !== N ? "" : ""}</span>${pages > 1 ? `<span class="pgb"><button type="button" class="tbtn ghost sm" data-tf="pp:-1" ${this.page ? "" : "disabled"}>‹</button><i>${this.page + 1} / ${pages}</i><button type="button" class="tbtn ghost sm" data-tf="pp:1" ${this.page < pages - 1 ? "" : "disabled"}>›</button></span>` : ""}`;
@@ -9611,7 +9654,7 @@ function gameKey(e) {
   if (e.code === "KeyX") { if (!TABLET.open) footAssess(); return; }   /* behind the tablet "size it up" rests too, on keyboard, pad and touch: its answer is a line the tablet covers, and at a strap it changed the line to double or back unseen. Q stays live on purpose: getting on with the tablet in hand is plain to see and the tablet rides along */
   if (e.code === "KeyE" && FOOT.on && !GS.garageOpen) { if (FISH && FISH.ctx()) return; if (TABLET.open) return; footAction(); return; }   /* behind the tablet the use control rests (it used to unhook the winch or start digging unseen) */
   if (e.code === "KeyE") { if (!e.repeat && !rideUseTry() && !fishUse() && !(VEH.cur && VEH.cur.use && VEH.cur.use())) horn(); return; }   // E: go fishing / tackle shop / fish buyer when you're stopped at one, the boat's handline over deep water (tlx-seafish.js), the horn otherwise
-  if (e.code === "KeyT") { if (GS.garageOpen) closeGarage(); else if (GS.near === garageSite) openGarage(); else toast("The garage is the shed across the road from the quay.", "warn"); }
+  if (e.code === "KeyT") { if (GS.garageOpen) closeGarage(); else if (GS.near === garageSite) openGarage(); else toast(garageSite.x === undefined ? "No garage out here. The nearest is a crossing away, on the Nordkinn." : "The garage is the shed across the road from the quay.", "warn"); }
   if (e.code === "KeyB") { TABLET.toggle(undefined, "weather"); return; }   // B for barometer: the tablet's Weather app
   if (e.code === "KeyJ") { jobCycle(); return; }                          // J: point the compass at the next job you've taken on (then back to auto)
   if (e.code === "Escape") { if (godOpen) toggleGod(false); else if (GS.garageOpen) closeGarage(); else toggleSettings(); }
@@ -11122,6 +11165,7 @@ function mktInit(d) {
 // every frame from updGame, but it only looks every half second
 function mktTick(dt) {
   if (!GS.mkt) mktInit(null);
+  if (!RG.build.boards) return;                                         // no sellers here: the Nordkinn's listings wait as they were saved (16.1b)
   if ((MKT.tickT += dt) < 0.5) return; MKT.tickT = 0;
   const now = CAL.abs(), M = GS.mkt;
   if (M.last === null || now - M.last > 36 || now < M.last) mktReseed(now);       // a new game, an old save, or the summer skip
@@ -11441,6 +11485,7 @@ TABLET.register({
     const l = MKT.view && GS.mkt.list.find(q => q.id === MKT.view);
     if (l) { mktDetail(el, l); return; }
     MKT.view = null;
+    if (!RG.build.boards) { el.innerHTML = tabHead("BYTTEBODEN · KJØP, SALG, BYTTE · NORDKINN", "Bytteboden", fmtCash(GS.cash)) + `<p class="tnote2">${AWAY_LINE}</p>`; return; }
     let h = tabHead("BYTTEBODEN · KJØP, SALG, BYTTE · NORDKINN", "Bytteboden", fmtCash(GS.cash));
     h += `<div class="tsub">Used gear from private sellers round the peninsula · ${HITCH_ON[GS.own.parts.hitch]}${ST.bays ? ` · ${ST.bays - baysUsed()} free bay${ST.bays - baysUsed() === 1 ? "" : "s"}` : ""} · receiver: ${GS.own.parts.recv === "heavy" ? "heavy-duty" : GS.own.parts.recv === "ball" ? "light" : "none"}</div>`;
     const held = GS.mkt.held;
@@ -12286,6 +12331,7 @@ function steamerCall(D, ci) {
 // every call touching [H0, H1] (cancelled ones only if `all`), in timetable order
 function steamerCalls(H0, H1, all) {
   const out = [];
+  if (!RG.build.quay) return out;                                       // a land with no quay has no ferry: no calls, no mail clock, no freight off the boat (16.1b)
   for (let D = Math.floor(H0 / 24) - 1; D <= Math.floor(H1 / 24) + 1; D++) for (let ci = 0; ci < STEAMER.calls.length; ci++) {
     const c = steamerCall(D, ci);
     if ((all || c.state !== "cancelled") && c.dep + STEAMER.sail >= H0 && c.arr - STEAMER.sail <= H1) out.push(c);
@@ -12302,6 +12348,7 @@ function steamerAt(H) {
 }
 // the next call whose `key` time ("arr" or "dep") is at or after H; cancelled calls are skipped unless `all`
 function steamerNextCall(H, key = "dep", all) {
+  if (!RG.build.quay) return null;
   for (let D = Math.floor(H / 24) - 1; D <= Math.floor(H / 24) + 4; D++) for (let ci = 0; ci < STEAMER.calls.length; ci++) {
     const c = steamerCall(D, ci); if ((all || c.state !== "cancelled") && c[key] >= H) return c;
   }
@@ -12423,6 +12470,7 @@ function steamerJob(from) {
 }
 // put the steamer's freight on the board: it takes the last slot (the board holds three parcels)
 function postSteamerFreight() {
+  if (!RG.build.boards) return false;
   if (!GS.jobs || GS.jobs.some(j => j.steamer)) return false;
   const j = steamerJob(depot);
   if (GS.jobs.some(x => x.dest === j.dest && x.cargo === j.cargo)) return false;
@@ -14329,7 +14377,7 @@ function updGame(dt, spd) {
   GS.storm += (wxT - GS.storm) * (1 - Math.exp(-dt / 10));
   const nX = FOOT.on && tutHidden() ? FOOT.x : P.x, nZ = FOOT.on && tutHidden() ? FOOT.z : P.z;   // tutorial: no sled yet, so where you're standing
   let near = null; for (const s of SITES) if (Math.hypot(nX - s.x, nZ - s.z) < 22) near = s;
-  if (near !== GS.near && near) toast(near === garageSite ? garageLine() : near.fuelPrice ? `${near.name}. Warm stove inside, and jerry cans on the porch: fuel at ${fuelFmt(near.fuelPrice)}.` : near === depot ? `Kjøllefjord quay. Warm up and refuel.` : near.kind === "village" ? `${near.name}. The shop has coffee on.` : near.type === "relay" ? `${near.name}. The keeper waves you in.` : near.type === "home" ? `${near.name}. Someone's already at the window.` : `${near.name}. Warm stove inside.`);
+  if (near !== GS.near && near) toast(near === garageSite ? garageLine() : near.fuelPrice ? `${near.name}. Warm stove inside, and jerry cans on the porch: fuel at ${fuelFmt(near.fuelPrice)}.` : near === depot ? `${RG.quayName}. Warm up and refuel.` : near.kind === "village" ? `${near.name}. The shop has coffee on.` : near.type === "relay" ? `${near.name}. The keeper waves you in.` : near.type === "home" ? `${near.name}. Someone's already at the window.` : `${near.name}. Warm stove inside.`);
   GS.near = near;
   // your own depot cabins (O6) warm you like any cabin; the new lakeside ones aren't in SITES
   const reC = reNearCab(P.x, P.z, 22), reHome = reC && GS.re && GS.re.own[reC.id] ? reC : null;
@@ -14468,7 +14516,7 @@ function updGameHud() {
     $("jobTitle").textContent = `Pick up: ${c.tour ? "tourists" : c.cargo}${GS.claims.length > 1 ? "  (+" + (GS.claims.length - 1) + " more)" : ""}`;
     $("jobSub").textContent = `Waiting at ${f.name} · ${fmtMi(dist)} · stop there to load`;
   } else if (WP.x !== null) { $("jobTitle").textContent = "Marker"; $("jobSub").textContent = `${fmtMi(dist)} · tap the Map to move it, CLEAR MARKER to drop it`; }
-  else if (GS.near === depot) { $("jobTitle").textContent = "Kjøllefjord quay"; $("jobSub").textContent = "Warm up and refuel"; }
+  else if (GS.near === depot) { $("jobTitle").textContent = RG.quayName; $("jobSub").textContent = "Warm up and refuel"; }
   else { $("jobTitle").textContent = "No cargo"; $("jobSub").textContent = `${TC.on ? "TABLET" : "Tab"} for work · quay ${fmtMi(dist)}`; }
   if (inBoat && SITES.includes(tgt) && !tutTarget()) $("jobSub").textContent += aim !== tgt ? " · to its jetty" : " · no jetty there";
   if (!tr) JOBT.auto = $("jobTitle").textContent;
@@ -14714,7 +14762,7 @@ function startRide() {
   setTouchUI();
   makeJobs(depot);
   if (TUT.stage < 99) tutStart(); else if (rejoinRoll()) rejoinRide();
-  setTimeout(() => { const f = ferryInfo(); toast(`Welcome to Kjøllefjord. ${f.st.s === "in" ? "The ferry's in." : f.c ? `Next ferry sails ${fmtTime(f.c.dep)}.` : ""}`); }, 1300);
+  setTimeout(() => { const f = ferryInfo(); toast(`Welcome to ${RG.town}. ${f.st.s === "in" ? "The ferry's in." : f.c ? `Next ferry sails ${fmtTime(f.c.dep)}.` : ""}`); }, 1300);
   if (innerWidth <= 640 || TC.on) $("help").hidden = true;
   canvas.focus();
 }
@@ -18874,7 +18922,7 @@ addEventListener("keydown", e => {
 function boot() {
   RG = regionPeek();                                                     // the land this page is (16.1a); every call below that is a place's goes through its row
   const B = RG.build, L0 = RG.landing;
-  genWorld(); RG.sites(); placeQuay(); if (B.stations) computeStations(); computeFuelCabins(); meltBuild();
+  genWorld(); RG.sites(); if (B.quay) placeQuay(); if (B.stations) computeStations(); if (B.villages) computeFuelCabins(); meltBuild();
   P.x = L0.x; P.z = L0.z; P.yaw = L0.yaw; camState.yaw = L0.yaw;
   buildFar(); buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
   if (B.npcs) buildNpcs(); buildWalker(); buildWinchGear();

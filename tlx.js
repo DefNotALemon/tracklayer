@@ -14,7 +14,11 @@
 //     init(api) { ... },              // once, at boot, after the world is built and the save is loaded
 //     tick(dt) { ... },               // optional: every frame while the game is running
 //     save() { ... },                 // optional: just before the state is written out, bring it up to date
-//     monday(week) { ... }            // optional: the weekly settle-up, with the rent and fuel bills
+//     monday(week) { ... },           // optional: the weekly settle-up, with the rent and fuel bills
+//     regions: ["nordkinn"] | "*",    // optional (16.1b): the lands it runs in; none = the home region only ("*" for
+//                                     // a system that goes with the rider; the RIDER table below names those today)
+//     mondayAway: true                // optional: its monday still runs in a land it is switched off in (wages and
+//                                     // rent do not stop because you are abroad); it may not touch the scene then
 //   });
 //   TLX.option({ id: "ships", name: "Passing ships", hint: "...", sys: "lights" });   // a suggested addition
 //
@@ -30,12 +34,17 @@
 // REGIONS. The Nordkinn is one region of three (Greenland and the Maine-style county come last). A system must not
 // read Nordkinn-only constants: it asks the api for the world (ground, snow, sea, sites, latitude) and keys anything
 // tied to a place by TLX.region(), so the same code runs in every region.
+// A system away from its lands (TLX.here(d) false) gets no init, no tick and no save() call; its state stays in
+// `live` exactly as it was loaded and is written back by dump(), so a trip abroad cannot damage it. d.on says which.
 (() => {
 "use strict";
 const SAVE_V = 1, HOME = "nordkinn";
 const SYS = [], BY = {}, OPTS = [], OPT_BY = {};
 let api = null, booted = false;
 let region = HOME, optSaved = {}, live = {}, kept = {};      // kept: saved state of systems this build doesn't have
+// the systems that go with the rider into every region (16.1b), unless the system names its own `regions`: what you
+// wear, carry, ride and read your state from. Everything else belongs to the home region until it says otherwise.
+const RIDER = { hud: 1, survival: 1, wounds: 1, vehicles: 1, gear: 1, guns: 1, gunwheel: 1, seasons: 1, haptics: 1, camera: 1, paths: 1 };
 
 const isObj = o => !!o && typeof o === "object" && !Array.isArray(o);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -64,8 +73,17 @@ const TLX = {
     SYS.push(d); BY[d.id] = d;
     // a system that registers after the save was read (lazy files, tests) still gets its saved state
     live[d.id] = adopt(d, kept[d.id]); delete kept[d.id];
-    if (booted && d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); }
+    if (booted) { d.on = TLX.here(d); if (d.on && d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); } }
     return d;
+  },
+  // Does this system run in the region the page booted (16.1b)? A system names the lands it belongs to in `regions`
+  // (a list of ids, or "*" for one that goes with the rider); with none it is the home region's. Away from its lands
+  // a system gets no init and no tick, and its state rides in the save untouched.
+  here(d) {
+    if (typeof d === "string") d = BY[d];
+    if (!d) return false;
+    const r = d.regions || (RIDER[d.id] ? "*" : null), at = TLX.region();
+    return r === "*" ? true : Array.isArray(r) ? r.indexOf(at) >= 0 || r.indexOf("*") >= 0 : at === HOME;
   },
   state: id => live[id] || null,
 
@@ -111,16 +129,18 @@ const TLX = {
   dump() {
     const sys = {};
     for (const k in kept) sys[k] = kept[k];
-    for (const d of SYS) { if (d.save) try { d.save(); } catch (e) { console.error("TLX " + d.id + " save", e); } sys[d.id] = { v: d.v, s: live[d.id] }; }
+    for (const d of SYS) { if (d.save && d.on !== false) try { d.save(); } catch (e) { console.error("TLX " + d.id + " save", e); } sys[d.id] = { v: d.v, s: live[d.id] }; }
     return { v: SAVE_V, region, opt: optSaved, sys };
   },
 
   boot(a) {
     api = a; booted = true;
-    for (const d of SYS) if (d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); }
+    for (const d of SYS) { d.on = TLX.here(d); if (d.on && d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); } }
   },
-  tick(dt) { for (let i = 0; i < SYS.length; i++) { const d = SYS[i]; if (d.tick) d.tick(dt); } },
-  monday(week) { for (const d of SYS) if (d.monday) try { d.monday(week); } catch (e) { console.error("TLX " + d.id + " monday", e); } }
+  tick(dt) { for (let i = 0; i < SYS.length; i++) { const d = SYS[i]; if (d.tick && d.on !== false) d.tick(dt); } },
+  // a system away from its lands still settles its Monday if it says mondayAway (wages and rent do not stop because
+  // you are abroad); such a monday may not touch the scene
+  monday(week) { for (const d of SYS) if (d.monday && (d.on !== false || d.mondayAway)) try { d.monday(week); } catch (e) { console.error("TLX " + d.id + " monday", e); } }
 };
 window.TLX = TLX;
 })();
