@@ -22,6 +22,50 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 12:05 — The track leaves a dark print on muddy, slushy and gravel roads (v310, tlx-roadkit v5, lane A; Owner note 1 Dec part 3) (G4) — 0279a61
+
+Triage: reports 0405 and 0406 read (406 now), no BLOCKER or BUG. 0406 #1/#2 were `g3_trackprint` lines failing on a short
+ride and on a frame-time reading: fixed in the test this pass (below). Lane A's list is done, so the pass took the last open
+OWNER line of 1 Dec: "and the track is also left on dirty muddy roads".
+
+- **Who draws it.** A road is the road model's mesh (tlx-roadkit.js), lying over the snow patch, so the v309 print in the
+  snow patch's shader can never show on one. The road shader now reads the same print texture (`api.world.print`: texture,
+  origin, the on/off switch) and draws the cell's line as v309 does, but dark: a band the belt's width, the lug bars in it
+  (three staggered rows, paddle bars, stud points by the track's kind), lower roughness, a groove in the normal.
+- **Where a print is left.** New `TLXRK.softAt(x, z)`: -1 off the road model, else 0..1 = the most of mud (the season's own
+  `mudK`, roads outside the paved town), slush (winter x wet x what `hardAt` does not call bare) and gravel (shoulder,
+  turning place, the strewn edge; 0.45 dry, up to 1 wet; hidden under the winter). `stamp()` reads it 0.7 m behind the sled's
+  middle and writes the cells under the belt as a MUD print: kind + 4, strength in the heading's length. The snow shader
+  skips kinds 4-7, the road shader draws only those.
+- **Carried dirt.** `PRT.dirt` follows the softest thing the belt has been on and decays over 12 m of road (2.5 m of
+  off-road snow): the print runs on over clean asphalt at 0.85 x that and stops under 0.08.
+- **Fading.** `mudFade` in `refill()`: 300 s to 1/e, 5x faster under rain or snowfall; a chunk with a mud print is kept
+  1200 s. The snow print's own settle-fade no longer touches mud cells.
+- **The mud is drawn.** tlx-seasons made roads soft in April and May but the road model still drew clean asphalt. `uMud`
+  (eased `mudK`) lays a brown film on roads outside `townR`, thick toward the edges, thin in the polished wheel paths.
+- **Numbers** (`g3_mudprint.mjs`, 33 asserts, keyboard + one pad ride, a fv road east of town):
+  10 May, mud 0.97: softAt 0.97 on the lane, 0 on a town street, -1 off the model; a mud print under 93 of 93 points at
+  0.95-0.97; looking down, brightness repeats at 6.4 cm with amplitude 17.5 (1.4 with the print off, 2.6 at 5 cm) and the
+  line is darker (117 against 138). Pad: 38 of 38. Away 400 m and back: still there; 300 s later 37%; 300 s of rain: gone.
+  15 Jul: clean lane softAt 0, 0 of 25 points printed; a belt off the mud prints 0.56, 0.48, 0.41 ... 0.09 in 2 m steps
+  and nothing past 28 m; bars on asphalt 8.7 (2.1 off); shoulder 28 of 28 at 0.85; beside the road 0 of 29.
+  18 Apr (winter 0.82, wet 0.63, mud taken out): softAt 0.46 on 280 snow-covered points, 0.002 on 332 bare ones; 70 of 70
+  printed. `PRT.mud.on = false`: none.
+- **Frame cost** (`g3_printperf.mjs`, GPU timer, p10, 1280x720 at 1.5): snow track 8.24 ms with the print, 8.39 without;
+  mud road 3.67 with, 4.07 without. Nothing measurable for either print (this also answers v309's open cost question).
+- **Test fixes** (`g3_trackprint.mjs`, beta 0406 #1/#2): A's point count is by frame rate (`n >= 25`); C read the second
+  pass up to 3 m short of the first pass's end, where the belt already sees untouched powder ahead (it reads 2.4 m ahead
+  and a cell is last written 1.7 m behind): it failed 3 full runs in a row here and passed alone; now 5.5 m short. F's
+  wall-clock frame time is logged, not asserted (on main it read +12 and +44 ms for the same build).
+- **Gate**: smoke, x1_save, g3_mudprint, g3_trackprint, g3_hardroad, rd1_roads each exit 0, fails 0, page errors none.
+  `x9_seasons` fails one line here and on main alike ("on bare ground the four-wheeler reaches 0.2-0.3 m/s"): logged.
+
+Left, and not verified: only the ridden sled prints (no tyres, boots or other riders, and they do not rub it out); a sleep
+does not take the print; the slush print is faint on pale snow; bare ground beside a mud-season road takes none; the low
+preset, a phone and WebGL1 were not looked at (the block is not behind RK_LOW); the road model draws summer asphalt wet
+(`MELT.wet` ~0.8 in July), so the shoulder reads 0.88 soft in a dry summer; in the May and July stills the ground pokes
+through the asphalt in pale green patches (the roads builder's: logged). Stills: `~/.hermes/cache/scratch/tlloop/mud1/`.
+
 ## 2026-12-01 10:55 — The track leaves its lugged print; deep powder falls back in over it (v309, lane A; Owner note 1 Dec part 2) (G4) — 2853e40
 
 Triage: reports 0402-0404 read (404 now), no BLOCKER or BUG (0402 #1/#2 spark shape POLISH and 0404 #1 a feathered pad
