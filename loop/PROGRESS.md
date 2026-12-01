@@ -22,6 +22,53 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 09:55 — Bare asphalt slows a sled and metal strikes sparks off it (v308, tlx-roadkit v4, tlx-haptics v2, lane A; Owner note 1 Dec part 4) (G4) — 5419119
+
+Triage: nothing new above 398 when the pass began (0399 and 0400 arrived while it ran: left for the next pass). Lane A's
+list is done, so the pass took the next OWNER line of 1 Dec: "the cement roads should slow down a snowmobile and spit some
+sparks if you have a tread with spikes or metal".
+
+- **What decides where the road is bare: the picture.** Measured first: on a plowed road the snow field under a sled is
+  never bare in winter (P.bare 0, pack 0.98), while the road model draws most of a plowed road as bare asphalt. So the
+  physics reads the road model. `TLXRK.hardAt(x, z)` (tlx-roadkit.js) works the surface shader's winter cover out again
+  for one point (wheel tracks, the ridge between them, snow lapping in from the edges, the road's own snow, the slow
+  noises that leave bare patches; the shader's hash redone in 32-bit floats; its two fine grain noises left out). Summer:
+  the whole carriageway. 2 microseconds a call, three a physics step.
+- **The sled** (tracklayer.js `HARD`, `roadHardStep`, `roadHardSparks`): `P.hardT` under the track, `P.hardS` under the two
+  skis (0 with the skis up in a wheelie), `P.hard` half and half. Drag `HARD.drag` [420, 60] (N + N per m/s) x P.hard,
+  the larger of it and a scraped stretch's own, and not on top of melted-out ground's. Sparks only off metal: studded
+  track off the back of the belt (more under power), carbide and ice skis off the runners, stock skis the odd one. HUD
+  "Bare asphalt" (also instead of "Scraping rock" on a summer road), the hiss becomes a scrape, the pad's ground rumble
+  reads bare. Nothing saved.
+- **Numbers** (`g3_hardroad.mjs`, Gamvik road, 1 Nov, stock Frontier, 6 s from rest on the lane's middle):
+  - picture against `hardAt`, looking down, each point compared with the same view drawn with the winter off: 97% and 93%
+    of the decided points agree on two road stretches, 91% on a town street (2,146 road points: 1,417 bare, 600 snow);
+  - mean P.hard 0.72 (track 0.64, skis 0.81); 68.1 mph against 95.7 with the drag taken out (-29%); beside the road
+    63.5 (stock) and P.hard 0; HUD "Bare asphalt" on 83% of the samples;
+  - sparks in the 6 s: stock 20, studded track 1,165 (1,143 behind the sled's middle), carbide skis 614 (all at the
+    skis), studs + carbides on the snow beside the road 0;
+  - a pad's trigger: the same (P.hard 0.73, 1,448 sparks), rumble "bare" on 78% of the frames;
+  - July: the carriageway reads 1.00 everywhere, 23 mph with and without the new drag (melted-out ground's own drag
+    was already there), studs spark; in a cab and in the air P.hard is 0.
+- **Looked at** (`~/.hermes/cache/scratch/tlloop/a_hard/final/`): `hard_studs_night.jpg` and `hard_studs_day.jpg`: a tail
+  of sparks low behind the track on dark asphalt (round soft dots, the game's existing spark; pale by day);
+  `hard_top_road.jpg`: the plowed road is mostly asphalt with snow tongues; `hard_top_town.jpg`: a town street is
+  mostly snow with dark wheel tracks, so in town only the wheel tracks drag.
+- **Mistake caught on the way**: the first build named its function `hardStep`, which the walker already has (a boot on
+  a hard floor); the later declaration won and every physics step threw. Renamed; `g2_swing` and smoke run clean.
+- **Gate** (gate.sh): smoke, x1_save, g3_hardroad, i5_haptics, g2_swing each exit 0, fails 0, page errors none.
+  `x3_scraped` is NOT clean: in the gate it failed 5 lines because bare asphalt now drags between the ruts too; the test
+  now switches the bare-asphalt read off (it is about the scraped stretch alone) and then fails 1 line, the same line
+  with the same number as origin/main (v307, run from a `git archive`): "hardly between the ruts (0.42 / 0.43)". Logged
+  as a LOOP line, not fixed.
+
+Left, and not verified: Lemon has not tried it; no ears on the scrape; no real controller; touch has no ride in the test
+(the feature has no control of its own); the tester's `x3_scraped_*_break` scenarios were not re-run. A plowed winter
+road is now slower for a sled than the snow beside it (the picture is about 70% bare there): if that is too much, turn
+`HARD.drag` down or leave more snow on a plowed road in the road model (LOOP line). Junction patches read as a flat 30%
+bare in winter. Other tests that time a sled along a road were not searched for. Next OWNER lines: the lugged track
+print in snow, the print on muddy roads.
+
 ## 2026-12-01 09:40 — Road snow chunk checked: rd_snowband proves v307 (test only, G4-style, G3 Owner note 1 Dec) — 26aa299
 - Lemon: "the roads are only weird at one spot about 30 meters from the person, where there's like a chunk of loaded snow that loads the same distance from the player but isn't there". Chat-session pass on top of lane A's v307 (200cb53), which landed while this was being measured; no script change, no `?v=` bump.
 - Cause, measured on v306: the fine snow patch is ~100 m square and plowed (a road is a trench in it, 0.1-0.23 m of snow on the road's cells); past its edge (48-66 m from the rider) the far terrain is an unplowed 8 m grid (0.47-1.00 m of snow on the same cells), and the ribbon rode up to it by camera distance (40-105 m), so at the edge it stood 0.2-0.5 m under the far snow: a wall of snow across the road at a fixed distance from the rider that vanished when the patch arrived. Stills `proof_*` (road / near patch / far terrain each switched off in one low view) show the pale chunk lying across the road on v306 and nothing on v307.
