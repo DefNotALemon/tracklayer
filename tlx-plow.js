@@ -2751,7 +2751,12 @@ function winStep() {
     }
     if (slept) { gone.push(q); continue; }
     if (dist < WIN.seen) {
-      if (q.relay) { q.relay = false; api.world.heapSnow(q.cx, q.cz, 1, e.v, WIN.cap); }   // after a reload: the heap is put back where it lay
+      if (q.relay) {                                                               // after a reload: the heap is put back where it lay
+        q.relay = false; api.world.heapSnow(q.cx, q.cz, 1, e.v, WIN.cap);
+        /* beta 0401 #2: winMeasure() leaves WIN.eps off every cell, so a heap laid back from its saved m3 read about 0.1 m3
+           short and every reload shaved the complaint a little more: the shortfall is laid on top, once */
+        const short = e.v - winMeasure(q); if (short > 0.005) api.world.heapSnow(q.cx, q.cz, 1, short, WIN.cap);
+      }
       if (winMeasure(q) < WIN.clear) { delete s.win[q.key]; q.pend = 0; q.over = 0; clear.push(q); continue; }
       e.v = Math.round(q.over * 100) / 100;
     }

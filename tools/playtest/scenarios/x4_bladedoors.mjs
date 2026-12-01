@@ -184,9 +184,10 @@ await section("E customers, neighbours, the street talking", async () => {
 });
 
 await section("F the mouth of your own snowed-in drive", async () => {
-  const k3 = S(K[3]), m3 = S(K[3] + ":m");
+  const k3 = S(K[3]), m3 = S(K[3] + ":m"), y0 = Z.find(q => q.key === K[3] + ":m").y;
   await ev(`TLXPL.win.monday(); TLXPL.drv.take(${k3}); __storm(3); true`);
-  ok((await J(`__st(${k3})`)).s > 0.4, `${nm(3)}'s drive is yours and snowed in`);
+  const yIn = await ev(`yardAt(__z(${m3}).cx, __z(${m3}).cz)`);
+  ok((await J(`__st(${k3})`)).s > 0.4 && yIn < y0 - 0.2, `${nm(3)}'s drive is yours and snowed in (its mouth plowed ${y0.toFixed(2)} on a fresh game, ${yIn.toFixed(2)} now)`);
   await clearToasts(); await ev(`__heap(${m3}, 1.2); __away()`); await sleep(300);
   const a = await J(`({ e: __e(${m3}), pend: __z(${m3}).pend })`);
   ok(a.e === null && a.pend === 0 && !(await toasts()).some(m => /Your plow's snow/.test(m)), "snow heaped in its mouth while you work on it: not counted");
@@ -195,7 +196,9 @@ await section("F the mouth of your own snowed-in drive", async () => {
   const b = await J(`({ st: __st(${k3}), y: yardAt(__z(${m3}).cx, __z(${m3}).cz), over: TLXPL.win.measure(__z(${m3})), d: (() => { const q = __z(${m3}), ix = Math.round((q.cx + HALF) / CELL), iz = Math.round((q.cz + HALF) / CELL); return depthAt(ix, iz); })(),
     side: (() => { const c = TLXPL.drv.list().find(c => c.key === ${k3}), x = c.a[0] + c.ux * 6, z = c.a[1] + c.uz * 6, ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL); return depthAt(ix, iz) - restCell(ix, iz); })() })`);
   console.log("  ", S({ before, b }));
-  ok(b.st.s === 0 && b.st.n === 1 && b.y > 0.8, "the drive is plowed out and paid: plowed ground again");
+  /* beta 0401 #1: "plowed ground again" is the plowing the mouth had on a fresh game, not a fixed 0.8: a mouth lies on the
+     street's shoulder, where the street's own plowing (0.9) is already easing off */
+  ok(b.st.s === 0 && b.st.n === 1 && Math.abs(b.y - y0) < 0.01 && y0 > 0.5, `the drive is plowed out and paid: plowed ground again (${b.y.toFixed(3)}, a fresh game's ${y0.toFixed(3)})`);
   ok(b.over >= BLOCK && b.d > before - 0.05, `the heap in its mouth is still standing (${b.over.toFixed(2)} m3, ${(b.d * 100).toFixed(0)} cm deep): the drive going clear did not wipe it`);
   ok(Math.abs(b.side) < 0.02, "the uncut snow further up the drive did go (it is the heap that stays)");
   await clearToasts(); await ev(`TLXPL.win.lay(__z(${m3}).cx, __z(${m3}).cz, 0.9, 0.2); __away()`); await sleep(300);
@@ -211,10 +214,17 @@ await section("G reload, junk, a sleep", async () => {
   await reload(); await ev(SETUP); await sleep(500); await ev(KIT);
   const a = await J(`({ e: __e(${m3}), relay: __z(${m3}).relay, n: TLXPL.win.list().length, keys: TLXPL.win.list().map(q => q.key).join(), jobs: jobsList().filter(r => r.kind === "plowwin").length, c: TLX.state("plow").winC, tot: TLX.state("plow").winN })`);
   ok(a.n === Z.length && a.keys === Z.map(q => q.key).join(), "the same zones after a reload");
-  ok(a.e && Math.abs(a.e.h - b0.h) < 0.1 && a.e.v === b0.v && a.jobs === 1 && a.tot >= 4, "the complaint, its clock and its Jobs row are back (" + S(a.e) + ")");
+  /* beta 0401 #2: the heap is laid back from its saved m3 and measured again; it must not come back smaller (it lost 0.10 m3
+     a reload: the measure's eps on every cell) */
+  ok(a.e && Math.abs(a.e.h - b0.h) < 0.1 && Math.abs(a.e.v - b0.v) <= 0.03 && a.jobs === 1 && a.tot >= 4, "the complaint, its clock and its Jobs row are back (" + S(a.e) + ", " + b0.v + " m3 before)");
   await ev(`(() => { const q = __z(${m3}); P.x = q.cx + q.ux * -14; P.z = q.cz + q.uz * -14; P.y = surf(P.x, P.z); P.vx = P.vz = 0; return true; })()`); await sleep(1500);
   const b = await J(`({ over: TLXPL.win.measure(__z(${m3})), e: __e(${m3}), relay: __z(${m3}).relay })`);
-  ok(b.e && b.over >= BLOCK && b.relay === false, `back within sight of it the heap lies there again (${b.over.toFixed(2)} m3): a reload does not clear a door`);
+  ok(b.e && b.over >= BLOCK && b.relay === false && Math.abs(b.over - b0.v) <= 0.03 && Math.abs(b.e.v - b0.v) <= 0.03, `back within sight of it the heap lies there again (${b.over.toFixed(2)} m3 of ${b0.v}): a reload does not clear a door or shave the heap`);
+  // a second reload: still the same heap
+  await reload(); await ev(SETUP); await sleep(500); await ev(KIT);
+  await ev(`(() => { const q = __z(${m3}); P.x = q.cx + q.ux * -14; P.z = q.cz + q.uz * -14; P.y = surf(P.x, P.z); P.vx = P.vz = 0; return true; })()`); await sleep(1500);
+  const b2 = await J(`({ over: TLXPL.win.measure(__z(${m3})), e: __e(${m3}), relay: __z(${m3}).relay })`);
+  ok(b2.e && b2.relay === false && Math.abs(b2.over - b0.v) <= 0.04 && Math.abs(b2.e.v - b0.v) <= 0.04, `a second reload: ${b2.over.toFixed(2)} m3 of ${b0.v} (` + S(b2.e) + ")");
   const junk = await ev(`(() => { try { const s = TLX.state("plow"); s.win.zzz = { v: 1, h: 0 }; s.win["1_1:w"] = 5; s.winC = "x"; s.winN = -3; s.winH = "no"; s.drvSulk = [1]; TLXPL.tidy(); TLXPL.win.step(); TABLET.toggle(true, "plow"); const t = $("tabS").textContent; TABLET.toggle(false);
     return !/NaN|undefined/.test(t) && s.winC === 0 && s.winN === 0 && s.win["1_1:w"] === undefined && typeof s.drvSulk === "object" && !Array.isArray(s.drvSulk); } catch (e) { return String(e); } })()`);
   ok(junk === true, "junk in the saved state: tidied, nothing thrown (" + junk + ")");
