@@ -1174,7 +1174,7 @@ const YPROV = {
 function init(a) {
   api = a; T = a.THREE;
   const D = siteDock(a.world.depot.x, a.world.depot.z, []);
-  if (D) { D.site = a.world.depot; D.name = "quay jetty"; DOCKS.push(D); buildDock(D); siteVillageDocks(); }
+  if (D) { D.site = a.world.depot; D.name = a.world.has && !a.world.has("quay") ? "jetty" : "quay jetty"; DOCKS.push(D); buildDock(D); siteVillageDocks(); }
   if (D) try { BY = siteYard(D); if (BY) buildYard(BY); } catch (e) { console.error("TLX boatyard", e); BY = null; }
   if (a.footx && !a.footx.includes(YPROV)) a.footx.push(YPROV);
   a.veh.floor = floorAt;

@@ -75,7 +75,7 @@ const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
    and never changes while the page lives (a region change is a save and a clean reload: loop/EXPANSION.md, "Design
    notes for 16"). A save naming a region this build doesn't know boots the Nordkinn and keeps the name (tlx.js).
    Read through RG today: genWorld (land, base, lakes), computeSites (sites) and boot()'s build calls (build.*);
-   since 16.1b1 also build.quay (the pier, and with it the ferry's timetable and the mail clock: steamerCalls /
+   since 16.1b2b2 build.views (the aurora lookouts and their tours); since 16.1b1 also build.quay (the pier, and with it the ferry's timetable and the mail clock: steamerCalls /
    steamerNextCall answer nothing without one), build.boards (the parcels board, contracts and Bytteboden post
    nothing without one, and their apps say AWAY_LINE), and the names the game says (town, quayName, badge).
    tlx.js switches each expansion system on or off by the booted region (TLX.here).
@@ -86,8 +86,8 @@ const REGIONS = {
     id: "nordkinn", name: "The Nordkinn", lat: 70.9, stream: false, extent: HALF, seed: 0,
     lobes: LOBES, fjord: FJORD, bays: BAYS, shelf: SHELF, lakes: LAKES,
     land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild,
-    town: "Kjøllefjord", quayName: "Kjøllefjord quay", badge: "KJØLLEFJORD",
-    build: { quay: true, boards: true, town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
+    town: "Kjøllefjord", quayName: "Kjøllefjord quay", badge: "KJØLLEFJORD", tab: "NORDKINN", at: "the quay", on: "On the Nordkinn",
+    build: { quay: true, boards: true, views: true, town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
   },
   /* The proving ground (16.1b): the bare test land every region slice is tried on first. Seeded fell on a plateau
      that climbs east from a west shore (the sea is the whole west side: the way in), no lobes, fjord, bays, shelves or
@@ -97,8 +97,8 @@ const REGIONS = {
     id: "proving", name: "The proving ground", lat: 62, stream: false, extent: HALF, seed: 1601,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
     land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild,
-    town: "the proving ground", quayName: "The landing", badge: "THE LANDING",
-    build: { quay: false, boards: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
+    town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
+    build: { quay: false, boards: false, views: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
   }
 };
 function nordkinnWild() { return 0; }
@@ -123,10 +123,23 @@ function provingSites() {
   SITES.length = 0; SITES.push(L);
   depot = L;
   RG.landing.x = L.x; RG.landing.z = L.z + 6;
+  // SPAWN is where every "back to the start" puts the sled (a blackout, the N reset's fallback, the summer's return,
+  // the mod menu's depot row): here that is the landing. It used to stay the Nordkinn's quay, 2.7 km out on this fell.
+  SPAWN.x = RG.landing.x; SPAWN.z = RG.landing.z; SPAWN.yaw = RG.landing.yaw;
 }
 let RG = REGIONS.nordkinn;
 // what a board's app says in a land that has no board (the proving ground; later, anywhere the work has not reached)
 const AWAY_LINE = "Nothing here. The Nordkinn's board is a crossing away.";
+/* The words abroad (16.1b2b2). In a land that is not the Nordkinn nothing may speak of Kjøllefjord, the Nordkinn, a quay
+   or a ferry as if they were here. Three ways, in this order of preference: (1) text that names a place reads the row's
+   words (town, quayName, badge, tab = the tablet's own title and the met office's eyebrow, at = "the quay" / "the
+   landing", on = the Calendar's "coming up" heading); (2) a part of a page that is about a thing this land lacks is
+   left out by the row's build flag (the ferry's rows without build.quay); (3) an app that is wholly the Nordkinn's work
+   (Freight, Trail Crew, Rescue, Real Estate, the App Store) draws awayPage: its head and ONE sentence ending "a crossing
+   away", which is the only sentence allowed to name the Nordkinn there. tools/playtest/scenarios/x16_words.mjs opens
+   every app in the proving ground and fails on any of those words outside such a sentence. A new app or toast that
+   names a place must do one of the three. */
+function awayPage(el, eye, title, line, more) { el.innerHTML = `<div class="tapp">${tabHead(eye, title, fmtCash(GS.cash))}<p class="tnote2">${line}</p>${more || ""}</div>`; }
 TLX.regionIds = Object.keys(REGIONS);
 // which row to boot: the current save's x.region if this build has that land, else the Nordkinn. Reads, never writes.
 function regionPeek() {
@@ -5223,7 +5236,7 @@ function renderWx(el) {
   const here = WX.at(P.x, P.z), nowW = here > 0.55 ? "storm" : here > 0.2 ? "snow showers" : "clear";
   const day = h => { const d = Math.floor((CAL.abs(h)) / 24) - CAL.dayIndex(); return d <= 0 ? "" : d === 1 ? " tomorrow" : " " + CAL.now(h).label.split(" ")[0]; };
   let now = `It's ${nowW} where you are, ${WX.temp(n.m) + Math.round(3 * here)}°. `;
-  now += o.on ? (o.at !== null ? `Storm at the quay, easing about ${fmtTime(o.at)}${day(o.at)}.` : "Storm at the quay, and no end to it on the charts.") : (o.at !== null ? `Next front${o.from ? " from the " + o.from : ""} reaches the quay about ${fmtTime(o.at)}${day(o.at)}.` : "Nothing on the charts for the next day and a half.");
+  now += o.on ? (o.at !== null ? `Storm at ${RG.at}, easing about ${fmtTime(o.at)}${day(o.at)}.` : `Storm at ${RG.at}, and no end to it on the charts.`) : (o.at !== null ? `Next front${o.from ? " from the " + o.from : ""} reaches ${RG.at} about ${fmtTime(o.at)}${day(o.at)}.` : "Nothing on the charts for the next day and a half.");
   const st = CAL.sunTimes(), sun = st.polar ? "Polar night: no sunrise, blue twilight around noon." : st.midnight ? "Midnight sun." : `Sun up ${fmtTime(st.up)}, down ${fmtTime(st.down)}.`;
   const fchip = c => `<span class="bchip ${c.state === "cancelled" ? "due" : c.state === "delayed" ? "heavy" : "ok"}">${c.state === "delayed" ? "+" + c.delay + " H" : c.state.toUpperCase()}</span>`;
   const today = steamerCalls(GS.hour, Math.floor(GS.hour / 24) * 24 + 24, true).filter(c => c.dep >= GS.hour).map(c => `${c.dir} ${c.state === "cancelled" ? fmtTime(c.sArr) + " cancelled" : c.state === "delayed" ? `${fmtTime(c.sArr)} running ${c.delay} h late (sails ${fmtTime(c.dep)})` : `sails ${fmtTime(c.dep)} on time`}`);
@@ -5237,10 +5250,10 @@ function renderWx(el) {
       <div class="wxw">${d.word}</div>
       <div class="wxm">${d.win ? `${d.from ? "from the " + d.from + " · " : ""}${fmtTime(d.win[0])}–${fmtTime(d.win[1] % 24)}` : d.from ? "showers from the " + d.from : "settled"}</div>
       <div class="wxm">${d.lo}° / ${d.hi}° · wind ${d.wind} m/s</div>
-      <div class="wxf">${d.ferry.map(c => `<span>${c.dir === "northbound" ? "N" : "S"} ${fmtTime(c.arr)}</span>${fchip(c)}`).join("")}</div>
+      <div class="wxf">${(RG.build.quay ? d.ferry : []).map(c => `<span>${c.dir === "northbound" ? "N" : "S"} ${fmtTime(c.arr)}</span>${fchip(c)}`).join("")}</div>
       ${d.aurora !== null && d.aurora !== undefined ? `<div class="wxa">Aurora: <b>${d.aurora > 0.6 ? "strong" : d.aurora > 0.35 ? "likely" : d.aurora > 0.15 ? "a chance" : "unlikely"}</b></div>` : ""}
     </div>`).join("")}</div>
-    <p class="wxnote">Issued 00:00 ${f.issued} by the met office in Vardø. Tomorrow's is usually right. Days two and three are a guess with a percentage on it. Ferry times are her calls at Kjøllefjord.</p>`;
+    <p class="wxnote">Issued 00:00 ${f.issued} by the met office in Vardø. Tomorrow's is usually right. Days two and three are a guess with a percentage on it.${RG.build.quay ? " Ferry times are her calls at Kjøllefjord." : ""}</p>`;
   $("wxLoop").addEventListener("click", () => { WXR.play = !WXR.play; WXR.t = 0; TABLET.render(); });
   WXR.cv = $("wxRadC"); WXR.dt = 1; wxRadarTick(0);
 }
@@ -6827,7 +6840,7 @@ const tourMul = a => a < 0.15 ? 0.35 : 0.45 + 0.9 * clamp(a / 0.8, 0, 1);       
 const TOUR_PAX = ["a couple from Osaka", "three students from Tromsø", "a family from Hamburg", "two photographers from Madrid", "a honeymoon couple from Leeds", "four retirees from Ohio", "a film crew of two from Oslo"];
 // keep the board's tour offers in step with the sky: posted while an aurora is up, gone when it fades
 function tourSync() {
-  if (!GS.contracts) return false;
+  if (!GS.contracts || !RG.build.views) return false;   // no lookouts in this land, no tours (16.1b2b2: they were offered to the Nordkinn's cairns from the proving ground's landing)
   const has = GS.contracts.some(c => c.tour);
   if (!GS.tour && AUR.v > 0.38 && !has) {
     const vs = LOOKOUTS.slice().sort(() => Math.random() - 0.5).slice(0, 2);
@@ -7061,7 +7074,7 @@ function blackout(kind) {
   GS.load = [];
   GS.jobs = []; GS.contracts = null; GS.claims = [];
   applyLoadout();                                     // clear the boxes off the tail (the trailer reads GS.load on its own)
-  $("blackMsg").innerHTML = (tow ? "<b>TOWED IN</b>The Red Cross snowmobile crew hauled you and your sled back to the quay. No room for freight." : wet ? (P.wl !== SEA ? "<b>THROUGH THE ICE</b>The Red Cross crew got a line on you from the shore. The sled came up on a winch, eventually. The lake kept everything else." : "<b>INTO THE FJORD</b>A fishing boat fished you out. The sled came up on a winch, eventually. The fjord kept everything else.") : kind === "bear" ? "<b>MAULED</b>The grizzly left you in the snow. The Red Cross crew found you, patched you up and drove you back to the quay." : kind === "crash" ? "<b>KNOCKED OUT</b>You came off hard. The Red Cross crew scraped you out of the snow and drove you back to the quay." : "<b>YOU BLACKED OUT</b>The Red Cross crew found you half-buried in drift and dragged you back to the quay.") + `<span>−$${fee}.${lost}</span>`;
+  $("blackMsg").innerHTML = (tow ? "<b>TOWED IN</b>The Red Cross snowmobile crew hauled you and your sled back to " + RG.at + ". No room for freight." : wet ? (P.wl !== SEA ? "<b>THROUGH THE ICE</b>The Red Cross crew got a line on you from the shore. The sled came up on a winch, eventually. The lake kept everything else." : (RG.build.quay ? "<b>INTO THE FJORD</b>A fishing boat fished you out. The sled came up on a winch, eventually. The fjord kept everything else." : "<b>INTO THE SEA</b>You were fished out and brought in to " + RG.at + ". The sled came up on a winch, eventually. The sea kept everything else.")) : kind === "bear" ? "<b>MAULED</b>The grizzly left you in the snow. The Red Cross crew found you, patched you up and drove you back to " + RG.at + "." : kind === "crash" ? "<b>KNOCKED OUT</b>You came off hard. The Red Cross crew scraped you out of the snow and drove you back to " + RG.at + "." : "<b>YOU BLACKED OUT</b>The Red Cross crew found you half-buried in drift and dragged you back to " + RG.at + ".") + `<span>−$${fee}.${lost}</span>`;
   $("black").hidden = false;
   setTimeout(() => {
     P.x = SPAWN.x; P.z = SPAWN.z; P.yaw = SPAWN.yaw; P.vx = P.vz = P.vy = 0; P.yr = 0; P.y = surf(P.x, P.z) + 0.3;
@@ -7616,7 +7629,7 @@ const TABLET = {
   render() {
     if (!this.open) return;
     const v = $("tabV"), a = this.app && this.byId[this.app], st = v.scrollTop;
-    $("tabTitle").textContent = a ? a.name.toUpperCase() : "NORDKINN";
+    $("tabTitle").textContent = a ? a.name.toUpperCase() : RG.tab;
     $("tabS").classList.toggle("inapp", !!a); $("tabS").dataset.app = a ? a.id : "home";
     v.innerHTML = "";
     try { if (a) a.render(v); else tabHome(v); } catch (e) { console.error(e); v.innerHTML = `<p class="tnote2">Something on this page crashed. Back to home and try again.</p>`; }
@@ -7934,7 +7947,7 @@ function tabHomeFace(c, o) {
   const top = Math.round(20 * u), st = o.strip || {};
   g.fillStyle = st.bg || "rgba(5,11,18,.55)"; g.fillRect(0, 0, W, top);
   g.textBaseline = "middle"; g.font = `600 ${Math.round(12 * u)}px 'Barlow Semi Condensed', sans-serif`;
-  g.textAlign = "left"; g.fillStyle = st.col || "#eaf2f8"; g.fillText(st.text || "NORDKINN", 7 * u, top / 2 + u);
+  g.textAlign = "left"; g.fillStyle = st.col || "#eaf2f8"; g.fillText(st.text || RG.tab, 7 * u, top / 2 + u);
   if (st.right) { g.textAlign = "right"; g.fillStyle = st.rcol || "#6fd08c"; g.fillText(st.right, W - 7 * u, top / 2 + u); }
   // the clock and the date
   g.textAlign = "left"; g.fillStyle = "#f3f8fb"; g.font = `700 ${Math.round(34 * u)}px 'Barlow Semi Condensed', sans-serif`; g.fillText(o.time, 12 * u, top + 24 * u);
@@ -7973,7 +7986,7 @@ function tabDashHome() {
   tabHomeFace(V.tabCv, {
     time: n.time, date: n.label, apps: vis.map(a => ({ id: a.id, locked: !!a.locked, badge: bd(a) })), dock,
     line: aboard || claimed ? `${aboard} aboard${claimed ? ` · ${claimed} claimed` : ""}` : "",
-    strip: ping ? { text: (ping.title || "").toUpperCase().slice(0, 34), bg: blink ? "#ff5a1f" : "#3a1a0e" } : { text: "NORDKINN", right: fmtCash(GS.cash) },
+    strip: ping ? { text: (ping.title || "").toUpperCase().slice(0, 34), bg: blink ? "#ff5a1f" : "#3a1a0e" } : { text: RG.tab, right: fmtCash(GS.cash) },
     hint: TC.on ? "TABLET" : "Tab"
   });
   V.tabTex.needsUpdate = true;
@@ -8267,7 +8280,7 @@ function tabLabel(g, t, x, y, size, col, italic) {
 const TT_COZY = { glow: "255,190,110", lot: "rgba(238,208,152,.62)", lotEdge: "rgba(140,98,58,.55)", road: "#f7edd6", roadEdge: "rgba(96,64,40,.7)", back: "rgba(120,84,52,.55)", roofs: ["#b5533a", "#d4a03c", "#6f8497", "#c97c62", "#8a5a3c", "#9aa86a"] };
 let TT_C = null;
 function tabTownBuild() {
-  const F = KIT.foot, setl = [{ x: depot.x, z: depot.z, r: TOWN_R + 12, name: "KJØLLEFJORD" }];
+  const F = KIT.foot, setl = [{ x: depot.x, z: depot.z, r: TOWN_R + 12, name: RG.badge }];
   for (const s of SITES) if (s.kind === "village" && s.x !== undefined) setl.push({ x: s.x, z: s.z, r: 85, name: s.name });
   const back = [];                                                   // back lanes: each lit door to its two nearest neighbours' doors, inside one settlement
   const ap = F.filter(h => h.lit).map(h => ({ h, x: h.x + Math.sin(h.ry) * (h.d / 2 + 5), z: h.z + Math.cos(h.ry) * (h.d / 2 + 5) })), seen = new Set();
@@ -8369,7 +8382,7 @@ function tabSites(g, w2c, scale, hot) {
     if (home && scale < 0.6 && !hz) { g.fillStyle = CT_INK; g.fillRect(x - 2, y - 2, 4, 4); continue; }
     g.fillStyle = "rgba(237,230,211,.95)"; g.fillRect(x - (home ? 4 : 5.5), y - (home ? 4 : 5.5), home ? 8 : 11, home ? 8 : 11);
     g.fillStyle = s === depot ? "#1f4a66" : CT_INK; g.fillRect(x - (home ? 2.5 : 3.8), y - (home ? 2.5 : 3.8), home ? 5 : 7.6, home ? 5 : 7.6);
-    const nm = s === depot ? "KJØLLEFJORD QUAY" : (CT_LBL[s.id] ? CT_LBL[s.id].t : s.name);
+    const nm = s === depot ? RG.quayName.toUpperCase() : (CT_LBL[s.id] ? CT_LBL[s.id].t : s.name);
     if (!home || hz || scale > 1.4) tabLabel(g, home ? s.name : nm, x, y - 10, home ? 12 : 13, hz ? CT_ACC : "#2a2119", home);
   }
   if (HOSP.built) { const [x, y] = w2c(HOSP.door.x, HOSP.door.z); hospMapPin(g, x, y, scale > 1.4 ? 6 : 4.5); if (scale > 1.4 || (SAR.cur && !SAR.cur.res && SAR.cur.hosp)) tabLabel(g, "HELSESENTER", x, y + 16, 12, "#1f4a66", true); }
@@ -8649,7 +8662,7 @@ TABLET.register({
     const stTxt = !c ? "" : c.state === "delayed" ? ` · <em class="late">+${c.delay} h late</em>` : "";
     const risk = !m ? "hand in at the quay" : m.lose ? `<em class="bad">miss her: pay $${m.lose}</em>` : m.fine ? `<em class="late">miss her: $${m.fine} fine</em>` : m.worst ? "missed one boat · next is a fine" : "rides the next boat free";
     const rt = MELT.kq > 0 ? Object.values(MELT.route) : null;
-    el.innerHTML = (rt ? `<div class="twr"><span>Trails · the melt</span><b>${rt.filter(v => v !== "closed").length}/${rt.length}</b><i>open · ${rt.filter(v => v === "melting").length} melting · <em class="bad">${rt.filter(v => v === "closed").length} closed</em></i></div>` : "") + `<div class="twr"><span>${f.label}${c ? " · " + c.dir : ""}</span><b>${f.at !== null ? fmtTime(f.at) : "—"}</b><i>${f.left !== null ? (f.alongside ? "alongside · " : "") + "in " + fmtLeft(f.left) : "no sailings"}${stTxt}${f.cancelled ? ` · <em class="bad">${fmtTime(f.cancelled.sDep)} cancelled</em>` : ""}</i></div><div class="twr"><span>Mail sack</span><b>${m ? m.count : 0}</b><i>${m ? `piece${m.count > 1 ? "s" : ""}${m.batches > 1 ? " · " + m.batches + " batches" : ""}` : "empty"}</i></div><div class="twr"><span>Mail value</span><b>${fmtCash(m ? m.value * payMul() : 0)}</b><i>${risk}</i></div>`;
+    el.innerHTML = (rt ? `<div class="twr"><span>Trails · the melt</span><b>${rt.filter(v => v !== "closed").length}/${rt.length}</b><i>open · ${rt.filter(v => v === "melting").length} melting · <em class="bad">${rt.filter(v => v === "closed").length} closed</em></i></div>` : "") + (!RG.build.quay ? "" : `<div class="twr"><span>${f.label}${c ? " · " + c.dir : ""}</span><b>${f.at !== null ? fmtTime(f.at) : "—"}</b><i>${f.left !== null ? (f.alongside ? "alongside · " : "") + "in " + fmtLeft(f.left) : "no sailings"}${stTxt}${f.cancelled ? ` · <em class="bad">${fmtTime(f.cancelled.sDep)} cancelled</em>` : ""}</i></div><div class="twr"><span>Mail sack</span><b>${m ? m.count : 0}</b><i>${m ? `piece${m.count > 1 ? "s" : ""}${m.batches > 1 ? " · " + m.batches + " batches" : ""}` : "empty"}</i></div><div class="twr"><span>Mail value</span><b>${fmtCash(m ? m.value * payMul() : 0)}</b><i>${risk}</i></div>`);
   },
   tick(dt) {
     this.t += dt; if (this.t < 0.05 || !this.cv) return; const t = this.t; this.t = 0;
@@ -8751,7 +8764,7 @@ TABLET.addLayer("rescue", () => GS.rescueJob && typeof RJ !== "undefined" ? RJ.v
 
 TABLET.register({
   id: "weather", name: "Weather", icon: TICON.weather, order: 3, live: 5,
-  render(el) { el.innerHTML = `<div class="tapp twx">${tabHead("MET · NORDKINN", "Forecast")}<div id="tabWx"></div></div>`; renderWx($("tabWx")); },
+  render(el) { el.innerHTML = `<div class="tapp twx">${tabHead("MET · " + RG.tab, "Forecast")}<div id="tabWx"></div></div>`; renderWx($("tabWx")); },
   onOpen() { WXR.t = 0; },
   tick(dt) { wxRadarTick(dt); }
 });
@@ -8781,7 +8794,7 @@ TABLET.register({
     for (let d = 1; d <= days; d++) {
       const D = Math.round((Date.UTC(vm.y, vm.m, d) - CAL_EPOCH) / 864e5), inS = D >= D0 && D < D0 + N;
       const ev = calEv(D);
-      grid += `<div class="tcd${D === today ? " today" : ""}${D < today ? " past" : ""}${inS && pnAt(D) ? " pn" : ""}${inS && meltAt(D) ? " ml" : ""}${!inS ? " off" : ""}"${ev ? ` title="${ev.replace(/"/g, "'")}"` : ""}><b>${d}</b>${inS && D >= today && D < today + 3 ? `<i class="fdot" title="Ferry calls"></i>` : ""}${ev ? `<i class="fdot" style="background:#ffb020;left:auto;right:4px;margin-left:0" title="${ev.replace(/"/g, "'")}"></i>` : ""}</div>`;
+      grid += `<div class="tcd${D === today ? " today" : ""}${D < today ? " past" : ""}${inS && pnAt(D) ? " pn" : ""}${inS && meltAt(D) ? " ml" : ""}${!inS ? " off" : ""}"${ev ? ` title="${ev.replace(/"/g, "'")}"` : ""}><b>${d}</b>${RG.build.quay && inS && D >= today && D < today + 3 ? `<i class="fdot" title="Ferry calls"></i>` : ""}${ev ? `<i class="fdot" style="background:#ffb020;left:auto;right:4px;margin-left:0" title="${ev.replace(/"/g, "'")}"></i>` : ""}</div>`;
     }
     const canPrev = vm.m !== 10, canNext = vm.m !== 4;
     // the next sailings: the steamer's two calls a day, with what the forecast thinks of them
@@ -8800,8 +8813,8 @@ TABLET.register({
       <div class="tsub">${chip("YEAR " + yr, "ok")} ${CAL.now().long} · ${CAL.season().name}${pn0 !== null ? ` · polar night ${fmtD(pn0)} to ${fmtD(pn1)}` : ""} · thaw from 1 Apr, melt-out from ${fmtD(mD)} · summer from 1 Jun${shut ? ` · ${shut} of ${rt.length} trails closed` : ""}</div>
       ${strip}
       <div class="tcal2"><div><div class="tmh"><button type="button" class="tbtn ghost sm"${canPrev ? ' data-tf="cal:prev"' : " disabled"} id="calPrev">‹</button><b>${MONTHS[vm.m].toUpperCase()} ${vm.y}</b><button type="button" class="tbtn ghost sm"${canNext ? ' data-tf="cal:next"' : " disabled"} id="calNext">›</button></div><div class="tcg">${grid}</div>
-        <div class="tleg">${chip("POLAR NIGHT", "polar")}${chip("MELT", "heavy")}<span class="bchip">• FERRY</span></div></div>
-      <div>${upcoming.length ? sec("On the Nordkinn", "coming up") + upcoming.join("") : ""}${sec("Ferry days", "the coastal ferry at Kjøllefjord")}${sail.join("")}<p class="tnote2">The ferry calls twice a day: northbound sails 09:30, southbound 21:00. Storms can hold her up or cancel a call. Today's calls are posted at the quay; the rest is the forecast. Your mail goes out on her: hand the sack in at the quay before she sails.</p></div></div></div>`;
+        <div class="tleg">${chip("POLAR NIGHT", "polar")}${chip("MELT", "heavy")}${RG.build.quay ? `<span class="bchip">• FERRY</span>` : ""}</div></div>
+      <div>${upcoming.length ? sec(RG.on, "coming up") + upcoming.join("") : ""}${!RG.build.quay ? (upcoming.length ? "" : `<p class="tnote2">Nothing calls here. The coastal ferry and her timetable are a crossing away.</p>`) : `${sec("Ferry days", "the coastal ferry at Kjøllefjord")}${sail.join("")}<p class="tnote2">The ferry calls twice a day: northbound sails 09:30, southbound 21:00. Storms can hold her up or cancel a call. Today's calls are posted at the quay; the rest is the forecast. Your mail goes out on her: hand the sack in at the quay before she sails.</p>`}</div></div></div>`;
     const step = d => { let m = vm.m + d, y = vm.y; if (m > 11) { m = 0; y++; } if (m < 0) { m = 11; y--; } this.view = { y, m }; TABLET.render(); };
     $("calPrev").addEventListener("click", () => canPrev && step(-1)); $("calNext").addEventListener("click", () => canNext && step(1));
   }
@@ -8842,8 +8855,8 @@ function lbRows() {
   const work = [
     { k: "deliv", label: "Deliveries made", chip: rankOf(dl).name, v: lbFmt(dl), u: dl === 1 ? "drop" : "drops", m: lbPick(dl, [
       [1, "Nothing's gone out yet. The boat's in."], [5, "Learning the roads, mostly by getting lost."], [20, "People have started waving from the windows."],
-      [60, "The quay stopped asking where you were going."], [I, "Half the peninsula has your tracks on their step."]]) },
-    { k: "mail", label: "Mail delivered", v: lbFmt(ml), u: ml === 1 ? "piece" : "pieces", m: ml > 0 ? lbPick(ml, [[20, "Letters, lottery tickets and one very small parcel."], [I, "The post office is thinking about a medal."]]) : "No sack yet. The ferry update brings the post." },
+      [60, capFirst(RG.at) + " stopped asking where you were going."], [I, "Half the peninsula has your tracks on their step."]]) },
+    { k: "mail", label: "Mail delivered", v: lbFmt(ml), u: ml === 1 ? "piece" : "pieces", m: ml > 0 ? lbPick(ml, [[20, "Letters, lottery tickets and one very small parcel."], [I, "The post office is thinking about a medal."]]) : RG.build.quay ? "No sack yet. The ferry update brings the post." : "No sack yet." },
     { k: "resc", label: "Rescues", chip: licensed("rescue") ? sarRank(SAR.rep).name : "", v: lbFmt(rs), u: rs === 1 ? "rescue" : "rescues", m: lbPick(rs, [
       [1, "Nobody's needed pulling out yet."], [2, "One. They owe you a coffee."], [6, "Word's getting round that you stop."], [I, "The Red Cross has stopped calling you the new one."]]) +
       (LOG.sar ? ` ${lbFmt(LOG.sar)} on callouts, ${lbFmt(Math.max(0, rs - LOG.sar))} winched out${LOG.sarLost ? `; ${lbFmt(LOG.sarLost)} went to the helicopter` : ""}.` : "") },
@@ -8863,7 +8876,7 @@ TABLET.register({
     el.innerHTML = `<div class="tapp tlb">${tabHead("YOUR WINTER", "Logbook")}
       <p class="tlnote">Kept in pencil, on the back of a freight manifest. The figures are true. The remarks are the sled's.</p>
       <div class="tlk"><section class="tlp"><h3 class="tlh">The ride<span>OUT ON THE SNOW</span></h3>${ride.map(row).join("")}</section>
-      <section class="tlp"><h3 class="tlh">The work<span>BACK AT THE QUAY</span></h3>${work.map(row).join("")}</section></div>
+      <section class="tlp"><h3 class="tlh">The work<span>BACK AT ${RG.at.toUpperCase()}</span></h3>${work.map(row).join("")}</section></div>
       ${FISH ? FISH.logbookHtml({ esc: tabEsc, fmtCash }) : ""}</div>`;
   }
 });
@@ -9360,7 +9373,7 @@ const storeSorted = () => STORE.slice().sort((a, b) => a.rec - b.rec);
 const storeHave = s => !!(s.builtin || GS.apps[s.id]);
 const storeNext = () => storeSorted().find(s => !storeHave(s));
 function storeGet(id) {
-  const s = STORE.find(x => x.id === id); if (!s || s.builtin || GS.apps[id]) return;
+  const s = STORE.find(x => x.id === id); if (!s || s.builtin || GS.apps[id] || !RG.build.boards) return;
   if (GS.cash < s.price) { toast(`${s.name} costs $${s.price}. You have $${GS.cash}.`, "warn"); return; }
   GS.cash -= s.price; GS.apps[id] = 1; tabPing("good"); save();
   toast(id === "realestate" ? `Real Estate installed. Four depot cabins on the books.` : `${s.name} installed. Open it to sign up for ${s.name} school.`, "good");
@@ -9371,10 +9384,11 @@ const stoAc = s => `style="--ac:${s.ac};--ac2:${s.ac2}" data-accent="${s.ac}"`;
 const stoPill = (s, cls) => { const have = storeHave(s), poor = !have && GS.cash < s.price; return `<button type="button" class="stget ${cls || ""}${have ? " have" : poor ? " poor" : ""}" data-tf="stg:${s.id}${cls ? ":" + cls : ""}" data-get="${s.id}">${have ? "OPEN" : s.price ? "GET · $" + s.price : "GET"}</button>`; };
 TABLET.register({
   id: "store", name: "App Store", icon: TICON.store, order: 9,
-  badge: () => STORE.filter(s => !s.builtin && !GS.apps[s.id]).length || "",
+  badge: () => RG.build.boards ? STORE.filter(s => !s.builtin && !GS.apps[s.id]).length || "" : "",
   onOpen() { STO.view = "home"; STO.sel = null; },
   onBack() { if (STO.view !== "home") { STO.view = "home"; STO.sel = null; TABLET.render(); $("tabV").scrollTop = 0; return true; } return false; },
   render(el) {
+    if (!RG.build.boards) { awayPage(el, CAL.now().label.toUpperCase(), "App Store", "Nothing on sale here. The store's apps are the work of the Nordkinn's companies, a crossing away."); return; }
     const list = storeSorted(), nxt = storeNext(), cur = STO.view === "detail" && STORE.find(x => x.id === STO.sel);
     if (cur) {
       const s = cur, have = storeHave(s), n = list.indexOf(s) + 1;
@@ -9440,7 +9454,7 @@ function conCard(c, k) {
   const tag = c.tour ? "aurora" : c.rescue ? "recovery" : c.groom ? "grooming" : bigTag(c);
   let title = c.cargo, meta, note, pay = fmtCash(c.pay * payMul()), lbl, chips = chip(tag === "aurora" ? "AURORA · " + AUR.word(AUR.v).toUpperCase() : tag.toUpperCase(), tag);
   if (c.tour) {
-    meta = `Kjøllefjord quay → ${c.dest.name} · ≈ ${km} km by trail · climb ${climbOf(d)} m`;
+    meta = `${RG.quayName} → ${c.dest.name} · ≈ ${km} km by trail · climb ${climbOf(d)} m`;
     note = `<span class="why">${tabEsc(c.pax[0].toUpperCase() + c.pax.slice(1))} off the ferry want the lights from ${tabEsc(c.dest.why)}.</span> They pay by how strong the aurora is when you get there, a third if it's faded. They ride behind you, not on the rack.`;
     pay = "~" + fmtCash(c.pay * tourMul(AUR.v) * payMul()); lbl = atQuay() ? "TAKE THEM UP" : "BOOK THEM";
   } else if (c.rescue) {
@@ -9456,7 +9470,7 @@ function conCard(c, k) {
   } else {
     if (c.due) chips += chip("DUE " + fmtTime(c.due), "due");
     if (f !== depot) chips += chip("PICKUP " + shortName(f).toUpperCase());
-    meta = `${f === depot ? "Kjøllefjord quay" : shortName(f)} → ${shortName(d)} · ≈ ${km} km · climb ${conClimb(c)} m · ${c.kg} kg${c.fragile ? " · fragile" : ""}${here ? " · pickup is here" : " · pickup " + fmtMi(Math.hypot(f.x - P.x, f.z - P.z)) + " from you"}`;
+    meta = `${f === depot ? RG.quayName : shortName(f)} → ${shortName(d)} · ≈ ${km} km · climb ${conClimb(c)} m · ${c.kg} kg${c.fragile ? " · fragile" : ""}${here ? " · pickup is here" : " · pickup " + fmtMi(Math.hypot(f.x - P.x, f.z - P.z)) + " from you"}`;
     note = `${c.why ? `<span class="why">${tabEsc(c.why)}</span> ` : ""}Pays by condition, refused below 30%. The $${c.bond} bond comes back if it arrives whole${c.priority ? " and on time" : ""}.${c.bays > 1 ? " Takes the whole flatbed." : ""}${c.due ? ` Due ${fmtTime(c.due)}${c.priority ? ", late and they keep the bond" : ", late pays half"}.` : ""}`;
     // what the hitch will drag on this leg: the rig, this load, and whatever's already strapped on
     const hz = GS.own.parts.hitch, rig = HITCH[hz === "trailer" || hz === "flatbed" ? hz : c.need] || HITCH.trailer;
@@ -9509,6 +9523,7 @@ TABLET.register({
   onOpen() { tabWork(); ctRoutes(); },
   render(el) {
     const sc = SCHOOLS.freight, lic = licensed("freight"), bg = bigLoads().filter(j => !j.school);
+    if (!RG.build.boards) { awayPage(el, "FREIGHT", "Freight", "Nothing posted here. Freight's board, its school and its licence work are the Nordkinn's, a crossing away."); return; }
     let h = tabHead("FREIGHT · NORDKINN FRAKT AS", "Freight", fmtCash(GS.cash));
     h += `<div class="tsub">${lic ? chip("FREIGHT LICENCE", "ok") + " " : ""}${rankOf(GS.delivered).name} · ${HITCH_ON[GS.own.parts.hitch]}${ST.bays ? ` · ${baysUsed()}/${ST.bays} bays` : ""}${claimBays() ? ` · ${claimBays()} claimed` : ""}</div>`;
     h += schoolCard(sc);
@@ -9532,6 +9547,7 @@ TABLET.register({
   badge: () => (GS.contracts || []).filter(c => c.groom || c.rescue).length || "",
   onOpen() { tabWork(); ctRoutes(); updGroom(); },
   render(el) {
+    if (!RG.build.boards) { awayPage(el, "TRAIL CREW", "Trail Crew", "No lines posted here. The trail crew's grooming and its call-outs are the Nordkinn's, a crossing away."); return; }
     let h = tabHead("TRAIL CREW · NORDKINN LØYPELAG", "Trail Crew", fmtCash(GS.cash));
     h += `<div class="tsub">${HITCH_ON[GS.own.parts.hitch]}${GS.own.parts.hitch === "tiller" ? ` · wings ${TOW.wingOn ? "out (5.8 m)" : "folded (2.6 m)"}` : ""} · ${ST.winch ? ["", "hand", "electric", "heavy-duty"][ST.winch] + " winch" : "no winch"}</div>`;
     if (GS.groomJob || GS.rescueJob) {
@@ -9593,7 +9609,7 @@ function jobsList() {
     out.push({ obj: j, kind: "claim", tgt: f, col: f === depot ? "var(--ice)" : "var(--signal)", title: `Pick up: ${j.tour ? "tourists" : j.cargo}`, chips: chip("CLAIMED") + (j.big ? chip(bigTag(j).toUpperCase(), bigTag(j)) : "") + (j.tour ? chip("AURORA", "aurora") : parcelChips(j)), meta: `waiting ${j.sea ? "on " + seaAt(f) + " for the boat" : "at " + f.name}, then to ${shortName(j.dest)}${j.bond ? ` · $${j.bond} bond at pickup` : ""}`, pay: fmtCash(j.pay * (j.tour ? tourMul(AUR.v) : 1) * payMul()), mini: `${f.id}|${j.dest.id}${j.tour ? "|t" : ""}`, hud: d => ({ title: `Pick up: ${j.tour ? "tourists" : j.cargo}${j.dest ? ` for ${shortName(j.dest)}` : ""}`, sub: j.sea ? `Waiting on ${seaAt(f)} · ${fmtMi(d)} · ${afloat() ? "tie up alongside to load" : "it goes by boat"}` : `Waiting at ${f.name} · ${fmtMi(d)} · stop there to load` }) });
   }
   if (santaBought() && santaN() < 9) { const t = rareHint(); if (t) out.push({ obj: "santa", kind: "santa", tgt: t, col: "#ff5a4a", title: `Santa's team: ${santaN()}/9 found`, chips: chip("RARE", "due"), meta: `${santaN() >= 8 ? "Rudolph's out there: a red glow" : "one was last seen"} near ${nearestSiteName(t.x, t.z)} · listen for sleigh bells`, pay: "", hud: d => ({ title: `Santa's team · ${santaN()}/9`, sub: `Last seen near ${nearestSiteName(t.x, t.z)} · ${fmtMi(d)} · listen for bells` }) }); }
-  if (GS.mail.length) out.push({ obj: "mail", kind: "mail", tgt: depot, col: "var(--ice)", title: "Mail → Kjøllefjord quay", chips: chip("MAIL"), meta: `${mailCount()} letters to hand in at the quay`, pay: "~" + fmtCash(mailValue()), hud: d => ({ title: "Mail → Kjøllefjord quay", sub: `${mailCount()} letters · ${fmtMi(d)} · stop at the quay to hand in` }) });
+  if (GS.mail.length) out.push({ obj: "mail", kind: "mail", tgt: depot, col: "var(--ice)", title: "Mail → " + RG.quayName, chips: chip("MAIL"), meta: `${mailCount()} letters to hand in at ${RG.at}`, pay: "~" + fmtCash(mailValue()), hud: d => ({ title: "Mail → " + RG.quayName, sub: `${mailCount()} letters · ${fmtMi(d)} · stop at ${RG.at} to hand in` }) });
   for (const f of jobX()) { let r = null; try { r = f(); } catch (e) { } if (r && r.tgt) out.push(r); }   // expansion systems' jobs (3.5b3a: a trailer run)
   if (window.TLXR && TLXR.tripWarn) for (const r of out) { if (r.obj && r.obj.sea) continue; const w = TLXR.tripWarn(FOOT.on ? FOOT.x : P.x, FOOT.on ? FOOT.z : P.z, r.tgt); if (w) { r.meta += " · " + w; r.road = w; } }   // 3.2b: a snowed-in road on the way
   return out;
@@ -9629,7 +9645,7 @@ TABLET.register({
     let h = tabHead("JOBS · WHAT YOU'VE TAKEN ON", "Jobs", fmtCash(GS.cash));
     h += `<div class="tsub">${L.length ? `${L.length} job${L.length === 1 ? "" : "s"}` : "Nothing taken on"} · compass: ${tr ? "<b>" + tabEsc(tr.title) + "</b>" : "auto"} · <b>J</b> steps through them</div>`;
     if (SCHOOL.on) h += `<p class="tnote2">You're on a school course: the compass follows the checkpoints until it's over.</p>`;
-    h += `<div class="tcard${auto ? " jtrk" : ""}" data-tf="jb:auto"><div class="tcb"><div class="tct"><span>Auto</span>${auto ? chip("ON THE COMPASS", "ok") : ""}</div><div class="tcm">The compass picks for you: a rescue first, then a tour, the nearest drop-off, grooming, a pickup, the quay.${auto && JOBT.auto ? ` Now: ${tabEsc(JOBT.auto)}.` : ""}</div><div class="tca"><span class="tpay"></span><button type="button" class="tbtn${auto ? " ghost" : ""}" data-jt="-1">${auto ? "Following" : "Use auto"}</button></div></div></div>`;
+    h += `<div class="tcard${auto ? " jtrk" : ""}" data-tf="jb:auto"><div class="tcb"><div class="tct"><span>Auto</span>${auto ? chip("ON THE COMPASS", "ok") : ""}</div><div class="tcm">The compass picks for you: a rescue first, then a tour, the nearest drop-off, grooming, a pickup, ${RG.at}.${auto && JOBT.auto ? ` Now: ${tabEsc(JOBT.auto)}.` : ""}</div><div class="tca"><span class="tpay"></span><button type="button" class="tbtn${auto ? " ghost" : ""}" data-jt="-1">${auto ? "Following" : "Use auto"}</button></div></div></div>`;
     if (L.length) {
       h += sec("Accepted", "Track one and the compass points at it");
       L.forEach((r, i) => {
@@ -11486,7 +11502,7 @@ TABLET.register({
     const l = MKT.view && GS.mkt.list.find(q => q.id === MKT.view);
     if (l) { mktDetail(el, l); return; }
     MKT.view = null;
-    if (!RG.build.boards) { el.innerHTML = tabHead("BYTTEBODEN · KJØP, SALG, BYTTE · NORDKINN", "Bytteboden", fmtCash(GS.cash)) + `<p class="tnote2">${AWAY_LINE}</p>`; return; }
+    if (!RG.build.boards) { el.innerHTML = tabHead("BYTTEBODEN · KJØP, SALG, BYTTE", "Bytteboden", fmtCash(GS.cash)) + `<p class="tnote2">${AWAY_LINE}</p>`; return; }
     let h = tabHead("BYTTEBODEN · KJØP, SALG, BYTTE · NORDKINN", "Bytteboden", fmtCash(GS.cash));
     h += `<div class="tsub">Used gear from private sellers round the peninsula · ${HITCH_ON[GS.own.parts.hitch]}${ST.bays ? ` · ${ST.bays - baysUsed()} free bay${ST.bays - baysUsed() === 1 ? "" : "s"}` : ""} · receiver: ${GS.own.parts.recv === "heavy" ? "heavy-duty" : GS.own.parts.recv === "ball" ? "light" : "none"}</div>`;
     const held = GS.mkt.held;
@@ -12215,7 +12231,7 @@ function intTick(dt) {
 }
 
 function reBuy(id) {
-  const c = reCab(id); if (!c || GS.re.own[id]) return;
+  const c = reCab(id); if (!c || GS.re.own[id] || c.x === undefined) return;   // a cabin with no place in this land cannot be bought from it (16.1b2b2)
   if (SCHOOL.on) { toast("Finish the school course first.", "warn"); return; }
   if (GS.cash < c.price) { toast(`${c.name} is ${fmtCash(c.price)}. You have ${fmtCash(GS.cash)}.`, "warn"); return; }
   GS.cash -= c.price; GS.re.own[id] = { up: {}, acc: 0, nights: 0, rented: 0, L: 0, since: CAL.dayIndex() };
@@ -12264,6 +12280,11 @@ TABLET.register({
   badge: () => GS.re && GS.re.arrears ? "!" : "",
   render(el) {
     // property types (tlx-property.js, 6.1b): a strip of types on top; every type but the depot cabins draws its own page
+    if (!RG.build.re) {   // a land with no cabins on the books (16.1b2b2): what you own lets on without you, and the statements still come
+      const n = reOwned().length, st = GS.re.last.length ? sec("Statements", "") + `<div class="tsml2">${GS.re.last.map(s => `<div class="tsm2"><b>${tabEsc(s.d)}</b><span>Rent +${fmtCash(s.rent)} · ${s.rented}/${s.nights} nights · cache −${fmtCash(s.bill)} (${s.L} L)</span>${s.arrears ? chip("OWING " + fmtCash(s.arrears), "due") : chip("PAID", "ok")}</div>`).join("")}</div>` : "";
+      awayPage(el, "REAL ESTATE · FINNMARK EIENDOM", "Depot cabins", n ? `Your ${n === 1 ? "depot cabin lets" : n + " depot cabins let"} by the night while you are gone, and the rent is settled on Mondays as ever. ${n === 1 ? "It is" : "They are"} on the Nordkinn, with everything else on the books, a crossing away.` : "Nothing on the books here. The depot cabins are on the Nordkinn, a crossing away.", st);
+      return;
+    }
     const xp = window.TLX && TLX.prop && TLX.prop.rePage ? TLX.prop : null, xpg = xp ? xp.rePage() : "";
     if (xpg) { el.innerHTML = `<div class="tapp">${xpg}</div>`; xp.wire(el); tabMinis(el); return; }
     const own = reOwned(), sale = RE_CABINS.filter(c => !GS.re.own[c.id] && c.x !== undefined);
@@ -14427,7 +14448,7 @@ function updGame(dt, spd) {
   // the job board has no key for now (the tablet replaces it), so tourists simply climb on when you stop at
   // the quay while an aurora is up; once per visit
   if (near !== depot) GS.tourHere = false;
-  else if (!GS.tour && !GS.tourHere && spd < 4 && AUR.v > 0.38 && !GS.dead && !SCHOOL.on && !SAR.cur) {
+  else if (RG.build.views && !GS.tour && !GS.tourHere && spd < 4 && AUR.v > 0.38 && !GS.dead && !SCHOOL.on && !SAR.cur) {
     GS.tourHere = true; const v = pick(LOOKOUTS);
     acceptTour({ dest: v, pax: pick(TOUR_PAX), pay: tourBase(v) });
   }
@@ -14531,7 +14552,7 @@ function updGameHud() {
   if (TLX.hud) TLX.hud.compass(camState.yaw, rel, $("jobTitle").textContent, $("jobSub").textContent, $("arrow").style.color);   // the compass strip (tlx-hud.js) shows the same target and text
   const wx = GS.stormPhase === "storm" ? "Storm" : GS.warned ? "Storm coming" : GS.storm > 0.2 ? "Snow showers" : "Clear";
   const sh = steamerAt(GS.hour), shN = steamerNextCall(GS.hour, "arr"), shTxt = sh.s === "in" ? `Ferry in till ${fmtTime(sh.c.dep)}` : sh.s === "leaving" ? "Ferry sailing" : sh.s === "arriving" ? "Ferry arriving" : shN ? `Ferry ${fmtTime(shN.arr)}${shN.state === "delayed" ? " (late)" : ""}` : "No ferry";
-  $("clock").textContent = `${wx} · ${shTxt} · $${GS.cash}${godAny() ? " · GOD" : ""}`;
+  $("clock").textContent = `${wx}${RG.build.quay ? " · " + shTxt : ""} · $${GS.cash}${godAny() ? " · GOD" : ""}`;
   updCalHud();
   $("rig").textContent = `${sledDef().name}${TOW.kind ? " + " + (TOW.kind === "groomer" ? "groomer" : TOW.kind === "tiller" ? (TOW.wing > 0.5 ? "wing tiller (wide)" : "wing tiller") : TOW.kind === "akja" ? "rescue toboggan" : TOW.kind) : ""} · kit ${ST.warm.toFixed(1)}`;
   $("fuelFill").style.width = (GS.fuel / GS.cap * 100).toFixed(1) + "%"; $("fuelV").textContent = GS.fuel.toFixed(1) + " L";
@@ -17681,6 +17702,7 @@ TABLET.register({
   badge: () => SAR.ping ? "!" : SAR.cur && !SAR.cur.school ? "1" : SCHOOL.on && SCHOOL.sc === SCHOOLS.rescue ? "!" : "",
   render(el) {
     const sc = SCHOOLS.rescue, lic = licensed("rescue"), rk = sarRank(SAR.rep), nx = SAR_RANKS[SAR_RANKS.indexOf(rk) + 1];
+    if (!RG.build.schools) { awayPage(el, "RESCUE", "Rescue", "Nobody is on call here. The rescue service, its school and its call-outs are the Nordkinn's, a crossing away."); return; }
     let h = tabHead("RESCUE · NORDKINN REDNING", "Rescue", fmtCash(GS.cash));
     h += `<div class="tsub">${lic ? chip("RESCUE LICENCE", "ok") + " " : ""}${lic ? `${rk.name} · reputation ${Math.round(SAR.rep)}/100${nx ? ` · ${nx.name} at ${nx.at}` : ""}` : `${GS.rescues || 0} recoveries on file`}</div>`;
     if (!lic) { h += schoolCard(sc); h += sec("On duty", ""); h += `<p class="tnote2">Pass the school's four missions and you'll go on duty here: callouts ping the dash, and you've 30 seconds to take one. Until then, volunteer winch recoveries are posted in Trail Crew.</p>`; }
@@ -18206,7 +18228,7 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: RG.id, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
@@ -18925,7 +18947,7 @@ function boot() {
   const B = RG.build, L0 = RG.landing;
   genWorld(); RG.sites(); if (B.quay) placeQuay(); if (B.stations) computeStations(); if (B.villages) computeFuelCabins(); meltBuild();
   P.x = L0.x; P.z = L0.z; P.yaw = L0.yaw; camState.yaw = L0.yaw;
-  buildFar(); buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
+  buildFar(); buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); if (B.views) buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
   if (B.npcs) buildNpcs(); buildWalker(); buildWinchGear();
   if (B.fish) { buildFishShops(); initFishing(); } if (B.hospital) buildHospital(); if (B.lanes) buildLanes(); initExpansion(); if (B.town) townRoads(); if (B.rocks) buildRockField();
   NPCS.forEach((n, i) => {                       // start them out on the map, not in your lap

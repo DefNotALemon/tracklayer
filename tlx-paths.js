@@ -2,6 +2,9 @@
 // you can follow as a line saying where you stand, the next step in plain words and what it opens, and a "today"
 // card of three things worth doing now. It only READS the other systems (their saved state and their globals) and
 // never fails a path because one of them is missing or changed: a path that cannot be read is left out.
+// In a land without the Nordkinn's boards (api.world.has("boards") false: EXPANSION.md 16.1b2b2) the paths that are
+// lived there keep their "where you stand" line and say the path is a crossing away; the ones that go with the rider
+// (RIDES) read as at home, and the today card offers nothing that needs a village or a board.
 (() => {
 "use strict";
 let api = null;
@@ -10,6 +13,8 @@ const st = id => { try { return TLX.state(id) || {}; } catch (e) { return {}; } 
 const n = v => Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : +v || 0;
 const pl = (k, one, many) => k + " " + (k === 1 ? one : many || one + "s");
 const money = v => api.fmtCash(Math.round(v));
+const away = () => !!(api.world && api.world.has && !api.world.has("boards"));
+const RIDES = { courier: 1, machines: 1, money: 1 }, AWAY = "This path is lived on the Nordkinn, a crossing away.";
 
 /* each path: () => { id, name, where, next, opens, k (0..1 how far along), go (an app id to open) } or null */
 const PATHS = [
@@ -79,13 +84,13 @@ function today(rows) {
   if (n(G.load) > 0) add("Deliver what is aboard", `${pl(n(G.load), "parcel")} on the sled.`, 65);
   const tr = by("trails"); if (tr && tr.bad) add("Set " + tr.bad, "The track is poor and people are staying home.", 60);
   const stf = by("staff"); if (stf && /applicant/.test(stf.next)) add("Interview an applicant", "Staff app.", 45);
-  if (!n(G.load) && !n(G.jobs)) add("Take a job from the board", "The quay board has freight waiting.", 40); else if (n(G.jobs)) add("Collect a job you took", `${pl(n(G.jobs), "job")} waiting to be picked up.`, 50);
-  const vil = by("village"); if (vil && vil.k < 0.2) add("Say a word to somebody", "The village does not know you yet.", 30);
+  if (!n(G.load) && !n(G.jobs)) { if (!away()) add("Take a job from the board", "The quay board has freight waiting.", 40); } else if (n(G.jobs)) add("Collect a job you took", `${pl(n(G.jobs), "job")} waiting to be picked up.`, 50);
+  const vil = by("village"); if (vil && vil.k < 0.2 && !away()) add("Say a word to somebody", "The village does not know you yet.", 30);
   const hr = ((G.hour % 24) + 24) % 24; if (hr > 16 && hr < 22 && tr && tr.k > 0 && !tr.bad) add("Evening groom", "A track set in the evening frosts hard overnight and lasts.", 28);
-  add("Go and look at something", "A peak you have not stood on, the lighthouse, the far village.", 5);
+  add("Go and look at something", away() ? "A top you have not stood on, the shore, the far side of the fell." : "A peak you have not stood on, the lighthouse, the far village.", 5);
   out.sort((a, b) => b.pr - a.pr); return out.slice(0, 3);
 }
-function rows() { const out = []; for (const f of PATHS) { try { const r = f(); if (r) { r.k = Math.max(0, Math.min(1, +r.k || 0)); out.push(r); } } catch (e) { X.err = f.name + ": " + e; } } return out; }
+function rows() { const out = [], aw = away(); for (const f of PATHS) { try { const r = f(); if (r) { r.k = Math.max(0, Math.min(1, +r.k || 0)); if (aw && !RIDES[r.id]) { r.next = AWAY; r.opens = ""; r.go = ""; r.bad = ""; } out.push(r); } } catch (e) { X.err = f.name + ": " + e; } } return out; }
 X.rows = rows; X.today = () => today(rows());
 
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c4-1 4-6 8-7s4-6 8-9"/><circle cx="4" cy="20" r="1.300"/><circle cx="12" cy="13" r="1.300"/><circle cx="20" cy="4" r="1.300"/></svg>';
