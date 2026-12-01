@@ -22,6 +22,60 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 16:15 — 16.1b2b2 landed: the words abroad (no app, note, card or drawn label speaks of Kjøllefjord, the Nordkinn, a quay or a ferry in another land; v315, tlx-paths v2, tlx-boats v10) (G4) — d791930
+
+Triage: reports 0421-0423 read (423 now), no BLOCKER or BUG (0421 the books abroad hold against odd records; 0422
+the use-before-shop fix holds at the fish buyer too; 0423 the proving ground's apps, pad ride and reload hold, its
+POLISH #3, the tablet's home title "NORDKINN", is part of this slice and its scenario now passes). So the pass took
+lane A's next slice, 16.1b2b2.
+
+- **Test first**: `x16_words.mjs` was written before any fix and failed 28 lines on main: 13 of 17 apps, three App
+  Store pages, the tablet's title, the hidden clock line ("No ferry"), four of five blackout cards, and the place a
+  blackout puts you.
+- **Built** (tracklayer.js; the rule is a block comment above `awayPage`): place words read from the region's row
+  (`tab`, `at`, `on` beside `town` / `quayName` / `badge`); a page's ferry parts are left out without `build.quay`
+  (forecast chips and last sentence, the Map's sailing and mail rows, the Calendar's dots, legend and FERRY DAYS);
+  Freight, Trail Crew, Rescue, Real Estate and the App Store draw `awayPage`, one sentence ending "a crossing
+  away". `reBuy` and `storeGet` sell nothing that is not in this land. tlx-paths v2 marks the paths lived on the
+  Nordkinn through the new `api.world.has(flag)`.
+- **Found by the test beyond the words, fixed**: (1) a blackout in the proving ground set the sled down at the
+  Nordkinn quay's coordinates, 2,683 m from the landing: `SPAWN` now follows the landing there (6 m after the fix).
+  (2) The Nordkinn's three aurora lookouts were built on the proving fell and, under an aurora, tourists climbed on
+  at the landing for "Ifjordfjellet ridge" (seen as a toast in the first run): new row flag `build.views`.
+  (3) Stills showed what the text check could not: the Map's chart and the Weather radar labelled the landing
+  "KJØLLEFJORD QUAY", and the dash tablet's strip said "NORDKINN". The test now records every string painted on a
+  2D canvas (39-44 a run) and checks those too. (4) tlx-boats' first jetty is "jetty", not "quay jetty", where
+  there is no quay (one line in lane C's file, tlx-boats v10).
+- **Numbers** (`x16_words.mjs`, 39 checks, all pass): 28 failing lines on main -> 0. At home eight apps still say
+  their Nordkinn phrases before and after the trip, the three lookouts stand, a strong aurora posts two tours and
+  the tow card says "back to the quay". The fingerprint: ground `8448a19c`, fresh `ef41096f`, bio `8d258bbe`, 20
+  sites, 3,965 yards.
+- **Beta closed**: 0418 #3 (Real Estate's "NaN km from you"; `x16_monday_break` step 5 passes), 0415 #3
+  (Bytteboden's eyebrow), 0423 #3 (the tablet's title; `x16_proving_apps_pad_break_beta` passes), 0415 #4 confirmed
+  as the save's App Store state, not the region.
+- **Gate** (each run alone, one after another, no other headless Chrome on the Mac): smoke, x1_save, x16_words,
+  x16_proving, x16_region, x16_monday, x16_monday_break, x16_books, x16_proving_apps_pad_break_beta, g2_jobs,
+  g2_wxradar, g2_tablet_live, g2_aurora_plug, g7_appstore_detail, i8_paths, x14_boatsapp, ui_responsive: each exit
+  0, fails 0, page errors none. `x16_region` first failed one line, its own count of the row's build flags (12, now
+  13 with `views`): the test's number was changed, nothing else.
+
+Stills looked at: `~/.hermes/cache/scratch/tlloop/a16w/r1/` (01 weather: "reaches the landing", no ferry chips,
+and the radar's label that was still wrong then; 03 calendar: the grid, no ferry dots, the one away line in the
+right column; 05 the tow card: "back to the landing") and, after the canvas fixes, `r3/04_map_away.jpg` ("THE
+LANDING", no lookout triangles, no sailing strip). The weather radar's label after the fix was checked by the
+painted-string record, not by a second look at a still.
+
+No README change: no player can reach another land yet.
+
+Not verified: pad and touch (nothing here has a control); a save carrying mail, a claimed parcel or a tour in
+progress into another land (the words are right, what happens to the thing is 16.2's); the Boats app's pages for a
+rider who owns a boat there (they still say "quay jetty": tlx-boats' init runs in every land through the vehicle
+kind, written into 16.1b2b3); a Calendar with a rider system's event coming up (the `on` heading is only read
+then); the title menu and the How to play panel, which name Kjøllefjord for any save. Left as the Nordkinn's own
+words in the rider's log: "the met office in Vardø", "TIMES IN THE FJORD".
+
+Next for lane A: 16.1b2b3 (the site-id audit).
+
 ## 2026-12-01 15:40 — beta fix 0420 #2: by the tackle shop the strap, the coupler and a car's dig spot take the use control, as the hint says (v314, tlx-cars v7) (G4) — 38520ae
 
 Triage: report 0420 read (420 now). #2 is a BUG on milestone 2 (lane A's): taken, ahead of 16.1b2b2. #1 a stale
