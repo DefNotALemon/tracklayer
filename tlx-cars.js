@@ -221,8 +221,8 @@ function finish(c) {
 const PROV = {
   use() {
     const c = C.digNear(); if (!c) return null;
-    if (C.dig === c.i) return { label: "STOP", hint: () => `Digging out ${poss(c.owner)} car ${Math.round(100 * (1 - c.b / Math.max(0.01, c.b0)))}% · ${api.keyHint("use", "stop")}`, act: () => stopDig("Stopped digging. The car's still half in the drift.") };
-    return { label: "DIG", hint: () => `${api.keyHint("use", `dig out ${poss(c.owner)} car`)}${api.INP.dev === "touch" ? ` · ${poss(c.owner)} car` : ""} (about ${api.fmtCash(C.pay(Math.max(c.b0, c.b)))})`,
+    if (C.dig === c.i) return { label: "STOP", first: true, hint: () => `Digging out ${poss(c.owner)} car ${Math.round(100 * (1 - c.b / Math.max(0.01, c.b0)))}% · ${api.keyHint("use", "stop")}`, act: () => stopDig("Stopped digging. The car's still half in the drift.") };
+    return { label: "DIG", first: true, hint: () => `${api.keyHint("use", `dig out ${poss(c.owner)} car`)}${api.INP.dev === "touch" ? ` · ${poss(c.owner)} car` : ""} (about ${api.fmtCash(C.pay(Math.max(c.b0, c.b)))})`,
       act: () => { if (C.dig >= 0) stopDig(); C.dig = c.i; c.b0 = Math.max(c.b0, c.b); api.FOOT.dig = true; api.toast(`Digging out ${poss(c.owner)} car. Hold still.`); } };
   },
   digging: () => C.dig >= 0

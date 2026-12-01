@@ -1058,6 +1058,9 @@ Strapped, the sled won't drive (the throttle does nothing and it tells you so), 
 trailer goes, and it stays strapped through a reload. Unstrap it and back it down the ramp to
 unload. You can't raise the ramp while the sled is standing on it. The driving schools won't start a
 course while your sled is strapped to the trailer: unstrap it and ride it off the deck first.
+Parked by the tackle shop or the fish buyer, the thing in your hand's reach comes first: beside the
+deck the use control straps, at the coupler it hitches, at a buried car it digs, and the hint says
+so; a step away it is the shop's door again (on touch the SHOP button stays beside it throughout).
 
 **Towing the sled.** Strapped down, the sled is weight on the truck: the pickup's receiver takes
 1,500 kg, and the trailer (420 kg) plus the sled (280 kg, a little more with parcels in its rack)

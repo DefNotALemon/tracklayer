@@ -3076,6 +3076,7 @@ function rigHint(near) {
   const r = !BOG.on && VEH.rigFoot ? VEH.rigFoot() : null; if (!r) return "";
   return (r.label ? keyHint("use", r.what) : r.what) + (near ? " · " + keyHint("mount", VEH.board) : "");
 }
+function rigFootLabel() { const r = !BOG.on && VEH.rigFoot ? VEH.rigFoot() : null; return !!(r && r.label); }
 function towSnap() {
   if (!towLive()) return;                                // the rig stays where it is: on a parked vehicle, or standing free
   const H = HITCH[TOW.kind]; if (!H) return;
@@ -9652,7 +9653,7 @@ function gameKey(e) {
   if (typeof DMT !== "undefined" && DMT.on) return;                                        // nor mid-climb-off
   if (e.code === "KeyQ") { if (FOOT.on) mount(); else dismount(); return; }
   if (e.code === "KeyX") { if (!TABLET.open) footAssess(); return; }   /* behind the tablet "size it up" rests too, on keyboard, pad and touch: its answer is a line the tablet covers, and at a strap it changed the line to double or back unseen. Q stays live on purpose: getting on with the tablet in hand is plain to see and the tablet rides along */
-  if (e.code === "KeyE" && FOOT.on && !GS.garageOpen) { if (FISH && FISH.ctx()) return; if (TABLET.open) return; footAction(); return; }   /* behind the tablet the use control rests (it used to unhook the winch or start digging unseen) */
+  if (e.code === "KeyE" && FOOT.on && !GS.garageOpen) { if (!footUse() && FISH && FISH.ctx()) return; if (TABLET.open) return; footAction(); return; }   /* a thing in hand's reach (footUse: a strap, a coupler, a hook, a car to dig) comes before the tackle shop's or the fish buyer's 6 m ring: the hint named the strap and E opened the shop (beta 0420 #2) */   /* behind the tablet the use control rests (it used to unhook the winch or start digging unseen) */
   if (e.code === "KeyE") { if (!e.repeat && !rideUseTry() && !fishUse() && !(VEH.cur && VEH.cur.use && VEH.cur.use())) horn(); return; }   // E: go fishing / tackle shop / fish buyer when you're stopped at one, the boat's handline over deep water (tlx-seafish.js), the horn otherwise
   if (e.code === "KeyT") { if (GS.garageOpen) closeGarage(); else if (GS.near === garageSite) openGarage(); else toast(garageSite.x === undefined ? "No garage out here. The nearest is a crossing away, on the Nordkinn." : "The garage is the shed across the road from the quay.", "warn"); }
   if (e.code === "KeyB") { TABLET.toggle(undefined, "weather"); return; }   // B for barometer: the tablet's Weather app
@@ -16192,7 +16193,7 @@ function rideXHint() { for (const f of rideX()) { let h = ""; try { h = f(); } c
 function rideUseA() { return rideUseA.a || (rideUseA.a = []); }
 function rideUseX() { if (!started || FOOT.on || BOG.on || GS.dead || GS.garageOpen || (typeof HELP !== "undefined" && HELP.on)) return null; for (const p of rideUseA()) { let r = null; try { r = p.use(); } catch (e) { r = null; } if (r && r.label) return r; } return null; }
 function rideUseTry() { const r = rideUseX(); if (!r) return false; r.act(); return true; }
-function footXUse() { if (!FOOT.on || BOG.on || GS.dead || GS.garageOpen || tutHidden() || (FISH && FISH.ctxLabel && FISH.ctxLabel())) return null; for (const p of footX()) { const r = p.use(); if (r && r.label) return r; } return null; }   // the tackle shop / fish buyer take E first (gameKey), so they win here too
+function footXUse() { if (!FOOT.on || BOG.on || GS.dead || GS.garageOpen || tutHidden()) return null; const shop = !!(FISH && FISH.ctxLabel && FISH.ctxLabel()); for (const p of footX()) { const r = p.use(); if (r && r.label && (!shop || r.first)) return r; } return null; }   // inside the tackle shop's / fish buyer's ring the shop takes E (gameKey) before a provider's use, unless the use says `first` (something in hand's reach: a buried car's dig spot)
 function footXDig() { for (const p of footX()) if (p.digging && p.digging()) return true; return false; }
 // E on foot: hook, unhook, or start digging
 // What E would do right here on foot, as one word (the touch button wears it), or null when there's nothing to use.
@@ -16982,7 +16983,7 @@ function wnPrompt() {
       const cands = anchorsNear(FOOT.x, FOOT.z, 2.6), fl = fairlead(), reach = cands.find(c => Math.hypot(c.o.x - fl[0], c.o.z - fl[2]) <= wd.len - 0.4);
       h = reach ? `${INP.dev === "touch" ? "tap HOOK: strap" : btn("use") + ": strap"} the ${anchorName(reach.o)} (${anchorTag(reach.o)})` : WN.tight ? `Line's at its end (${wd.len} m). Hook what you can reach, or go back.` : `Walk the line out to a tree or boulder${BOG.on ? " · " + keyHint("assess", "size it up") : ""}${near ? " · " + keyHint("mount", "get on") : ""}`;
     } else if (BOG.on && near) h = FOOT.dig ? `Digging ${Math.round(BOG.dig * 100)}% · ${keyHint("use", "stop")}` : `${keyHint("use", "dig her out (slow)")} · ${keyHint("mount", "get on")}`;
-    else if (!tutHidden() && rigHint(near)) h = rigHint(near);         // at the rig's tongue: hitch or unhitch it
+    else if (!tutHidden() && rigHint(near) && (rigFootLabel() || !(FISH && FISH.hint()))) h = rigHint(near);         // at the rig's tongue: hitch or unhitch it (a rig line with nothing to press gives way to the shop's line inside the shop's ring, where the press is the shop's)
     else if (footXUse()) h = footXUse().hint() + (near && !FOOT.dig ? " · " + keyHint("mount", VEH.board) : "");   // expansion uses (a buried car)
     else if (tutHidden()) show = false;                              // tutorial: no sled to walk back to yet (the card says where to go)
     else h = (FISH && FISH.hint()) || (near ? keyHint("mount", VEH.board) : FOOT.ski ? `On skis · ${Math.round(Math.abs(FOOT.sp) * 2.237)} mph · ${sledWhere()} · glide back and ${INP.dev === "touch" ? "tap" : "press"} ${btn("mount")}` : `${sledWhere()} · walk back and ${INP.dev === "touch" ? "tap" : "press"} ${btn("mount")}`);

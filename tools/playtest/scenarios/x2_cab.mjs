@@ -1,4 +1,5 @@
 // Expansion slice 2.4: the tablet, map, jobs and parcels from the pickup's cab. Asserts, exit 1 on a failure.
+// The semi trailers standing about the peninsula (tlx-rig.js pins each one on the Map) are left out of the pin counts (beta 0420 #1).
 //   In the truck: Tab, pad d-pad up and the touch TABLET button open the tablet as the held overlay (the dash glass is on the
 //   parked sled, so the camera must not dip to it); first person in the cab keeps the HUD minimap; M opens the Map with a pin on
 //   the parked sled; parcels LOAD at the quay and CLAIM elsewhere from the cab (toasts say "in the bed"), claims load when the
@@ -61,7 +62,7 @@ await ev(`camMode = 0; camState.init = false; true`); await waitGame(0.5);
 
 // ---- 3. M: the Map, with the parked sled pinned
 await tap("KeyM"); await waitGame(0.8);
-s = await J(`({ app: TABLET.app, open: TABLET.open, me: tabMe(), p: { x: P.x, z: P.z }, pins: tabVehPts() })`);
+s = await J(`({ app: TABLET.app, open: TABLET.open, me: tabMe(), p: { x: P.x, z: P.z }, pins: tabVehPts().filter(p => !/trailer|curtainsider/i.test(p.name)) })`);
 ok(s.open && s.app === "map", "M opens the Map app from the cab");
 ok(Math.hypot(s.me.x - s.p.x, s.me.z - s.p.z) < 0.01, "on the chart YOU is the truck");
 ok(s.pins.length === 1 && s.pins[0].kind === "sled" && Math.hypot(s.pins[0].x - sledPose.x, s.pins[0].z - sledPose.z) < 0.5, `the Map pins the parked sled where it was left (${JSON.stringify(s.pins)})`);
@@ -135,7 +136,7 @@ ok(await waitUntil("!DMT.on && FOOT.on", 12), "Q gets out");
 await sleep(400);
 await ev(`FOOT.x += 6; FOOT.z += 6; FOOT.y = surf(FOOT.x, FOOT.z); true`); await sleep(500);
 await tap("KeyM"); await waitGame(0.6);
-s = await J(`({ open: TABLET.open, mode: TABLET.mode, me: tabMe(), foot: { x: FOOT.x, z: FOOT.z }, pins: tabVehPts().map(p => p.kind).sort() })`);
+s = await J(`({ open: TABLET.open, mode: TABLET.mode, me: tabMe(), foot: { x: FOOT.x, z: FOOT.z }, pins: tabVehPts().filter(p => !/trailer|curtainsider/i.test(p.name)).map(p => p.kind).sort() })`);
 ok(s.open && s.mode === "overlay", "on foot M opens the Map overlay");
 ok(Math.hypot(s.me.x - s.foot.x, s.me.z - s.foot.z) < 0.01, "on foot YOU on the chart is the walker, not the vehicle");
 ok(s.pins.join() === "sled,truck", `on foot both vehicles are pinned (${s.pins.join()})`);
@@ -147,7 +148,7 @@ await tap("KeyQ");
 ok(await waitUntil("!MNT.on && !FOOT.on && !VEH.cur", 12), "Q gets back on the sled");
 await sleep(400);
 await tap("Tab"); await waitGame(0.6);
-s = await J(`({ open: TABLET.open, mode: TABLET.mode, pins: tabVehPts().map(p => p.kind) })`);
+s = await J(`({ open: TABLET.open, mode: TABLET.mode, pins: tabVehPts().filter(p => !/trailer|curtainsider/i.test(p.name)).map(p => p.kind) })`);
 ok(s.open && s.mode === "dash", `on the sled again the tablet is on the dash glass (mode ${s.mode})`);
 ok(s.pins.length === 1 && s.pins[0] === "truck", "and the Map pins the parked truck");
 await closeTab();
