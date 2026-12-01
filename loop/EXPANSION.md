@@ -17,7 +17,7 @@ What comes after this expansion is already decided: The Northern Front, `loop/NO
 | 5 | Staff | 5.1 landed (v221): Staff app, applicants for caretaker jobs at your depot cabins, hire, let go, Monday wages pro rata, wages owed; 5.2 landed (tlx-staff v2): interviews in a chat, oversellers slip and get caught, references check out, wage offers and patience; beta 0173 #1 null entries fixed; 5.3 landed (tlx-staff v3): happiness, praise/criticism in person, raises and raise requests, notice and quitting, option walkout; next: milestone 6 (lane B; 5.4 plow drivers is lane A's) |
 | 6 | Upkeep and lighthouses (lane B) | 6.1a landed (v229, tlx-property v1): dust and grit at your depots, sweeping and dusting by hand, cleaning kits, caretakers clean; beta fix 0186 #1 the broom is one 1.45 m length instead of stretching 1.5-1.9 m with each stroke (tlx-property v2); 6.1b landed (v235, tlx-property v3): Real Estate has a page per property type, Slettnes lighthouse station is for sale (keeper's house + tower room, each room its own dirt, let by the night, caretaker); 6.1 done; 6.2a landed (v236, tlx-lights v1): the lamp at Slettnes burns paraffin while the sun is down, 180 L tank, drums ordered in the Lights app and hauled from the quay, pumped in by hand, relit by hand, Monday stipend by lamp hours; 0196 #3 dropped (no save holds a position: every reload, from anywhere, starts on the sled at the quay; a base-game design question, not a 6.1b bug); 6.2b landed (tlx-lights v2, tlx-property v4): two smaller sea lights for sale, Finnkirka ($4,400) and Kinnarodden ($5,200), a lantern hut each with its own flash, 80 L tank, $6 / $7 a lamp hour, drums ordered and hauled per light: 6.2 done; 6.3a landed (tlx-lights v3): a keeper's job at every light you own, hired in the Staff app, who pumps a drum into a low tank and relights the lamp on their rounds (every 4-25 h by how hard they work); 6.3b1 landed (tlx-lights v4): one oil driver's job on the run from the quay, hired in the Staff app, who hauls the drums you have paid for out to your lowest light two a trip, waits out weather over their limit (and is late), and with the standing order on orders the drums too: a kept light with a driver runs itself; 6.3b2a landed (v257, tlx-lights v5): the run to each light is a real line over the ground that never touches the sea, the haul goes at a sled's own pace (52 km/h loaded, 65 empty: 4 to 7.5 game hours out), and the driver's sled is there to meet (a dark red tourer, a freight sledge with the drums, the driver in the saddle, a headlamp at night, a pressed track, parked and solid at the quay between trips); beta 0330 #5 closed; 6.3b2b landed (v259, tlx-lights v6): the driver on foot: at a light they get off, carry the drums to the oil store's door one at a time on the shoulder (the walker's own gait, a trodden path behind; the stop is part of the trip, 1.4 to 1.9 game hours with two drums), stand by the parked sled at the quay, and can be hailed with the use control and talked to in person wherever they are stopped; 6.3b2c landed (tlx-lights v7): the driver swings off the saddle and back on (a simulated body: pinned boots and hands, a leg over the seat, no figure slid by its root) at a light and at the quay, and the sled brakes over its last 24 m instead of stopping dead; next: 6.3b2d (pulling away, turning round), 6.3c (options) |
 | 9 | Four seasons | 9.1-9.4 landed (v260, tlx-seasons v1, tlx-vehicles v38): the snow-free look as one uniform + two material colours (summer green, autumn gold and russet, frost), mud-season roads (grip, rolling, sled drag), playable summer and autumn with the skip on any day from the Seasons app and the winter's return on 1 Nov, the skip settling bills + dust + vehicle wear, and the four-wheeler / side-by-side / golf cart rows (pickup body for now) |
-| 16 | World streaming (lane A, claimed 1 Dec) | design written 1 Dec ("Design notes for 16"): one region loaded at a time, a region change is a save and a clean reload, a bigger region is the 8.2 km square as a window that moves 2 km at a time over absolute coordinates, the test region is `proving`; split into 16.1a (region table, Nordkinn only), 16.1b (the proving ground boots), 16.2 (travel and what stays where), 16.3a (the grid learns an origin), 16.3b (the window moves), 16.4 (wilder further out, edges), 16.5 (Map, sky, regression); the Nordkinn's fingerprint recorded for every slice to assert; 16.1a landed 1 Dec (v311, tlx.js v3): `REGIONS` with the Nordkinn as its only row, `RG` picked at boot from a peek at the save, `genWorld`, the sites and the builders go through it, a save naming an unknown region plays the Nordkinn and keeps the name; the fingerprint holds on a fresh game, an old save and three unknown names (`x16_region.mjs`); no player-facing change; next: 16.1b (the proving ground boots) |
+| 16 | World streaming (lane A, claimed 1 Dec) | design written 1 Dec ("Design notes for 16"): one region loaded at a time, a region change is a save and a clean reload, a bigger region is the 8.2 km square as a window that moves 2 km at a time over absolute coordinates, the test region is `proving`; split into 16.1a (region table, Nordkinn only), 16.1b (the proving ground boots), 16.2 (travel and what stays where), 16.3a (the grid learns an origin), 16.3b (the window moves), 16.4 (wilder further out, edges), 16.5 (Map, sky, regression); the Nordkinn's fingerprint recorded for every slice to assert; 16.1a landed 1 Dec (v311, tlx.js v3): `REGIONS` with the Nordkinn as its only row, `RG` picked at boot from a peek at the save, `genWorld`, the sites and the builders go through it, a save naming an unknown region plays the Nordkinn and keeps the name; the fingerprint holds on a fresh game, an old save and three unknown names (`x16_region.mjs`); no player-facing change; 16.1b1 landed 1 Dec (v312, tlx.js v4): the second row, `proving`, boots from a save that names it (bare fell, sea west, one landing; no page error on the first boot), `build.quay` and `build.boards` still the ferry, the mail clock, the boards and the market there, expansion systems switch on by region (`TLX.here`: 11 go with the rider, 22 are the Nordkinn's and ride in the save untouched), `x16_proving.mjs`; nothing a player can reach; next: 16.1b2 (Mondays abroad, the apps' wording, pad and touch, the landing's jetty) |
 | 4-19 | everything else | not started (split across lanes A-D, see Lanes) |
 | 10 | Stores and gear (lane D) | 10.1 layers (v222), 10.2 winter store Sport & Vinter (v225, tlx-gear v2) landed; next for lane D: milestone 11 (Owner 14 Nov), then 10.3-10.4 |
 | 11 | Firearms and hunting (lane D) | 11.1a rifle model + gun shop Jakt & Våpen (tlx-guns v1; fills 10.5) landed; 11.1b in the field (v231, tlx-guns v2): shoulder / aim / fire on foot, clean-kill range, spooked herds, people and houses never down-range, dress the animal, the Game tab pays; 11.2 landed (v232, tlx-gunwheel v1, an ad hoc session): hold R / D-pad left / GUN opens the quick-customize wheel; 11.3 landed (v233, tlx-guns v3, tlx-gunwheel v2): four loads for the .308 (soft point, surplus ball, match, subsonic), one load in the magazine at a time, changed at the counter or from the wheel's sixth slot; beta fix 0188 #1 the wheel shuts when the tablet comes up; beta fix 0190 #1 + 0192 #1 (tlx-guns v4): nothing fires under Settings and Settings slings the rifle, the pack stays at 120 when rounds come back out of the magazine; next: 11.1c the rifle seen on you, 11.4 parts + a second frame |
@@ -2292,7 +2292,7 @@ keeps half its parcels in summer), vehicle wear beyond the skip (nothing wears w
 ### 16-19
 - [ ] 16 World streaming, proven on a bare test region; the Nordkinn loads and plays exactly as before; sea west.
       Lane A (claimed 1 Dec). Design written 1 Dec, split into 16.1a / 16.1b / 16.2 / 16.3a / 16.3b / 16.4 / 16.5
-      below. 16.1a landed 1 Dec (v311); next 16.1b.
+      below. 16.1a landed 1 Dec (v311); 16.1b split into 16.1b1 (landed 1 Dec, v312) and 16.1b2; next 16.1b2.
 
 #### Design notes for 16 (lane A, 1 Dec 2026)
 
@@ -2378,7 +2378,58 @@ on main at feec608, v310, headless):
       save is not damaged by an older one); scene children and yard count within the run-to-run scatter (1,616-1,619
       children, 3,965 yards exactly); boot time within 10% of main's on the same machine in the same run
       (`git archive origin/main` + `TL_SRC`).
-- [ ] **16.1b The proving ground boots.** The second row. Its `base()` is seeded fbm on a plateau that climbs from
+- [x] **16.1b1 The proving ground boots** (the first part of 16.1b, split 1 Dec once it had been booted).
+      **Landed 1 Dec (v312, tlx.js v4).** As built: the second row, `proving`: `provingLand` (a shore running
+      north-south near x = -3000 that wanders by a few hundred metres, sea west of it), `provingBase` (a plateau that
+      climbs east to about 495 m, seeded fbm on top), no lobes, fjord, bays, shelves or lakes, every `build` flag
+      false. `provingSites` empties `SITES` in place (it is handed out by reference) and puts in one row, the landing
+      (`type: "depot"`, so `depot` is the landing and its readers hold; `flatSpot` within 260 m of (-2700, 0) found
+      (-2707, 28), 11 m up, 228 m from the shore); the garage's record stays but has no place (`garageSite.x`
+      undefined). **What fell over without a town: one thing.** The first boot ran with no page error; the only
+      crash was the ferry posting freight to a village that was not there (`steamerJob`), a day in. So the guards
+      are few: two new `build` flags, `quay` (no pier pressed into the ground, and `steamerCalls` /
+      `steamerNextCall` answer nothing, which stills the ferry, the mail clock and every "next sailing" readout
+      through their own null handling) and `boards` (`makeJobs`, `roamJobs`, `makeContracts`,
+      `postSteamerFreight` post nothing; `mktTick` does not run, so the Nordkinn's listings wait as saved;
+      Parcels and Bytteboden say "Nothing here. The Nordkinn's board is a crossing away."). The row also carries
+      what the game says: `town`, `quayName`, `badge` (the arrival toast, the place line, the compass title and the
+      HUD badge read them; the T key says there is no garage). **Systems by region** (tlx.js): `TLX.here(d)`,
+      `d.on`; a system away from its lands gets no `init`, no `tick` and no `save()` call, and its state is written
+      back as loaded; `monday` runs for a system that is on or says `mondayAway`. A system may name its own
+      `regions`; until each file does, tlx.js holds the list of the ones that go with the rider (`RIDER`: hud,
+      survival, wounds, vehicles, gear, guns, gunwheel, seasons, haptics, camera, paths); the other 22 are the
+      Nordkinn's. **Differs from the design above**: the list is in tlx.js rather than in eleven system files (one
+      shared line instead of eleven version bumps while other lanes land; a file's own `regions` wins); `post` and
+      `look` are not registered systems, so they need no entry; `YARDS` is 1, not 0 (the landing's own yard); the
+      landing is the base game's depot hut with its pump, not yet a jetty, a drum and a hut of its own.
+      Asserts (`x16_proving.mjs`, 44 checks): boots with no page error; the row, TLX and the api say `proving`;
+      the landing on land, the sea along 60 of 60 west-edge samples, fell along 60 of 60 east-edge samples, no
+      lake; one site, no door, road, quay, ferry, station, school, cabin, rider or garage, 210 scene children; the
+      11 rider systems on, the 22 others off with their saved state equal to the planted save's; boards post
+      nothing and say the line, the market's listings unchanged; every tablet app (17) opens with no page error;
+      nothing said names Kjøllefjord or a ferry; the sled rides 320 m and leaves a trench (pack 1.0 against 0.5),
+      the rider gets off, walks and gets on by keyboard; 36 h of clock with no ferry and no error; save and reload
+      stay in the proving ground; planted back to `nordkinn` the fingerprint holds and all 33 systems run.
+- [ ] **16.1b2 The proving ground, finished** (what 16.1b1 left). (a) No `mondayAway` is declared yet, so a Monday
+      in the proving ground pays no wages and takes no rent: go through every system with a `monday` (staff, prop,
+      lights, plow, housing, boats...), mark the ones whose Monday is pure bookkeeping, and make each safe to run
+      with no `init` (assert: a Monday abroad moves cash by the same amount as the same Monday at home, same seed).
+      (b) The apps that still speak of the Nordkinn there: Weather ("MET · NORDKINN", "reaches the quay"), Map
+      (the "NEXT SAILING" strip shows a dash, the mail sack row), Calendar ("FERRY DAYS"), Trail Crew ("lines out
+      from the quay", its locked rows), Jobs ("the quay"), Paths ("The quay board has freight waiting"), the App
+      Store's cards, the blackout card ("back to the quay"): each either says the away line or reads the row's
+      names. (c) SAR call-outs, aurora tours, the tutorial's replay, wildlife's Santa spots (`rareSpots`), the
+      mod menu's travel and "Fresh jobs" rows: audit each for a Nordkinn site id and guard it. (d) The same ride,
+      off, walk, on by a pad and by touch. (e) The landing's own look: a jetty out to the water, a fuel drum, a hut
+      (the depot hut stands in until then), with stills at noon and at night that show it. (f) `genWorld`'s birch
+      shelter test still reads the Nordkinn's x/z bounds (it gives the proving ground a wood by accident): move it
+      into the row. (g) The far terrain's skyline shows 8 m steps on the plateau's long even slopes (still
+      `04_fell_1km_in`): look at it once the landing is dressed.
+      Asserts (`x16_proving2.mjs`): the Monday sum; no app text contains "Kjøllefjord", "quay" or "ferry" in the
+      proving ground; pad and touch ride/off/walk/on; the jetty reaches water and the hut's door ring works; the
+      fingerprint.
+      The design as first written, for reference:
+- [ ] **16.1b The proving ground boots.** (split into 16.1b1 and 16.1b2 above; this text is the original design) The second row. Its `base()` is seeded fbm on a plateau that climbs from
       a west shore; no lobes, fjord, bays, shelves or lakes; `build` all false. What the base game needs to stand
       up without a town is found by booting it and is each a guard on `RG.build.*`, not a fake town: `depot` is the
       landing (so the 207 readers of `depot` hold), `SITES` is the landing alone, the Parcels board, contracts,

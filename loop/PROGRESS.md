@@ -22,6 +22,50 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 13:25 — 16.1b1 landed: the proving ground boots (a second land, reached only by a test save; v312, tlx.js v4) (G4) — d58e34e
+
+Triage: reports 0412-0414 read (414 now; 0414: the blade trip and road sparks rerun clean on v311), no BLOCKER or BUG (0412: driveways and lots by keyboard at night hold,
+one POLISH on what Enter does on a lot row; 0413: 16.1a's fingerprint and cost confirmed by the tester, and a note
+that the genWorld limit only means something in a paired run). So the pass took lane A's next slice, 16.1b, and split
+it after booting it: this is 16.1b1, the rest is written into EXPANSION.md as 16.1b2.
+
+- **Built**: `REGIONS.proving` in tracklayer.js (`provingLand`, `provingBase`, `provingSites`, `provingWild`): a shore
+  near x = -3000 with the sea west of it, a plateau climbing east to about 495 m, no lakes, every builder off; `SITES`
+  is the landing alone and `depot` is the landing. Two new `build` flags: `quay` (no pier; `steamerCalls` and
+  `steamerNextCall` answer nothing, which stills the ferry, the mail clock and each "next sailing" readout) and
+  `boards` (jobs, contracts and ferry freight are not posted, the market does not tick, Parcels and Bytteboden say
+  "Nothing here. The Nordkinn's board is a crossing away."). The row carries the names the game says (`town`,
+  `quayName`, `badge`). tlx.js: `TLX.here(d)` and `d.on`: a system away from its lands gets no init, no tick and no
+  save() call and its state is written back as loaded; `monday` honours `mondayAway`; 11 systems go with the rider
+  (hud, survival, wounds, vehicles, gear, guns, gunwheel, seasons, haptics, camera, paths), the other 22 are the
+  Nordkinn's.
+- **What fell over without a town**: one thing. The first boot had no page error and the sled rode; a day in, the
+  ferry tried to post freight to a village that was not there (`steamerJob` -> `jobGeom` of undefined). The rest was
+  wording ("Welcome to Kjøllefjord", "Kjøllefjord quay. Warm up and refuel.", the garage line).
+- **Numbers** (`x16_proving.mjs`, 44 checks, all pass): landing at (-2707, 28), 11 m up, slope 0.039, shore 228 m west;
+  sea on 60 of 60 west-edge samples, fell on 60 of 60 east-edge samples (lowest 439 m), no lake cell; 1 site, 0 doors,
+  1 yard (the landing's own), 210 scene children (the Nordkinn: about 1,600); 22 of 22 switched-off systems' state
+  equal to the planted save's; 0 jobs, 0 contracts, the market's 9 listings still 9; 17 of 17 tablet apps open with
+  no page error; a 323 m ride leaves pack 1.0 on 74 points of its line (limit 0.5); off, 2.5 m walked, back on by
+  keyboard; 36 h of clock with no ferry; save and reload stay in the proving ground; planted back to `nordkinn`:
+  ground `8448a19c`, fresh `ef41096f`, bio `8d258bbe`, 20 sites, 3,965 yards, 33 of 33 systems running.
+- **Gate**: smoke, x1_save, x16_region (25 checks; its "one row" and "10 builders" lines now read two rows and 12),
+  x16_proving, x5_savesafe: each exit 0, fails 0, page errors none.
+
+Stills looked at (`~/.hermes/cache/scratch/tlloop/m16b/s4/`): the landing at noon (open fell, the sled, the dog, a
+few trees on the skyline), Bytteboden's empty page with the line, the fell 1 km in, the landing at night under the
+headlamp. Seen and left for 16.1b2: the far skyline shows 8 m steps on the plateau's long even slope; no still
+shows the landing's hut (it is behind the camera), and it is the base game's depot hut, not a jetty and a drum.
+
+Not verified, and written into 16.1b2: a Monday in the proving ground settles nothing yet (no system declares
+`mondayAway`, so wages and rent would stop there: harmless while only the harness can get in, wrong the day 16.2
+opens a door); pad and touch; the apps that still speak of the quay and the ferry (Weather, Map strip, Calendar,
+Trail Crew, Jobs, Paths, the App Store, the blackout card); SAR, tours, Santa's spots and the mod menu's rows
+against a land with one site. Only one Nordkinn systems scenario (x5_savesafe) was run against the tlx.js change
+besides smoke and x1_save.
+
+Next for lane A: 16.1b2.
+
 ## 2026-12-01 12:55 — 16.1a landed: the region table, with only the Nordkinn in it (a refactor, nothing a player sees; v311, tlx.js v3) (G4) — e71fb30
 
 Triage: report 0411 read (411 now), no BLOCKER or BUG (driveways by pad at night hold; one POLISH: DROP on a snowed-in
