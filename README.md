@@ -818,6 +818,14 @@ cover it: the first pass leaves a soft white trough a little shallower than the 
 and the second pass over the same line, now on packed snow, leaves a crisp one. Snowfall takes the print
 with the trench. Like the trench itself it is not saved with the game.
 
+A dirty road takes the print too, dark instead of pressed. Where the road is soft under the belt (the mud
+season's mud on every road outside the paved town, which the road now shows as a brown film thick toward its
+edges; a thawing winter road's slush; the gravel shoulder and the gravel turning place at a road's end) the
+same lug bars are left as a dark wet band, darker the softer the road. The belt carries the dirt on: coming
+off a muddy stretch or the shoulder it prints the clean asphalt for the next 25 or 30 metres, fainter with
+every metre, and loose snow beside the road wipes it clean in a few. A dry, clean lane takes nothing. The
+print fades by itself over some minutes and rain or snowfall takes it much sooner.
+
 People live in the towns, so their cars are parked outside: about every other house in Kjøllefjord and
 the villages has one nosed in by the door, off the road. They're solid (ride into one and you stop; a
 good jump clears it). A storm buries them: snow on the roof first, then a drift up the doors, and after

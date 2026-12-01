@@ -558,8 +558,17 @@ function flushSnow() {
    up to PRT.sl of loose snow back over the trench floor (a target, so it happens once) and writes the print at crisp 0: the
    shader draws that as a soft powder trough. A second pass over the same line is on packed snow and leaves a crisp print.
    Snowfall takes the print with the trench (refill). Lives per chunk (c.p), not saved: like the trench, gone on a reload.
-   Only the sled you ride leaves one. PRT.on = false writes none; printU.uPrK 0 hides them. Test: g3_trackprint.mjs. */
-var PRT = { on: true, s: 0, cov: 1, x: 0, z: 0, n: 0, deep: [0.7, 1.05], firm: [0.35, 0.7], sl: [0.14, 0.16], keep: 240, kinds: { trail: 1, paddle: 2, stud: 3 } };
+   Only the sled you ride leaves one. PRT.on = false writes none; printU.uPrK 0 hides them. Test: g3_trackprint.mjs.
+   ON A DIRTY ROAD (Owner note 1 Dec, part 3: "and the track is also left on dirty muddy roads"): the road model draws the
+   road, so it draws this print too (tlx-roadkit.js, from the same texture through api.world.print). Where the surface
+   under the belt is soft (TLXRK.softAt: mud-season mud, a wet winter's slush, the gravel shoulder and turning places,
+   0..1; -1 off the road model) stamp() writes the cell's line as a MUD print: kind + 4 (g = q + 16 + 4 x kind), heading
+   length 0.04 + 0.96 x how strong. The belt also carries the dirt on (PRT.dirt): it fades over PRT.mud.carry metres of
+   clean road, so a sled coming off a muddy stretch prints the first metres of asphalt, and snow off the road wipes it in
+   PRT.mud.clean metres. A mud print fades by itself (PRT.mud.keep s to 1/e; rain or snowfall PRT.mud.wash x faster), swept
+   chunk by chunk in refill(); the snow shader ignores the mud kinds. PRT.mud.on = false writes none. Test: g3_mudprint.mjs. */
+var PRT = { on: true, s: 0, cov: 1, x: 0, z: 0, n: 0, deep: [0.7, 1.05], firm: [0.35, 0.7], sl: [0.14, 0.16], keep: 240, kinds: { trail: 1, paddle: 2, stud: 3 },
+  dirt: 0, soft: -1, mud: { on: true, min: 0.08, keep: 300, hold: 1200, carry: 12, clean: 2.5, wash: 4 } };
 let prData = new Float32Array(S * S * 4), prData2 = new Float32Array(S * S * 4);
 const printTex = new THREE.DataTexture(prData, S, S, THREE.RGBAFormat, THREE.FloatType);
 printTex.minFilter = printTex.magFilter = THREE.NearestFilter; printTex.generateMipmaps = false;
@@ -583,7 +592,7 @@ function fillPrint(arr, i, j, ix, iz) {
 function writePrint(ix, iz, s, q, dx, dz) {
   const c = getChunk(ix >> 5, iz >> 5), k = ((iz & 31) * CH + (ix & 31)) * 4;
   if (!c.p) c.p = new Float32Array(CH * CH * 4);
-  c.p[k] = s; c.p[k + 1] = q; c.p[k + 2] = dx; c.p[k + 3] = dz; c.pt = gameClock;
+  c.p[k] = s; c.p[k + 1] = q; c.p[k + 2] = dx; c.p[k + 3] = dz; c.pt = gameClock; if (q > 14) c.pm = 1;
   const i = ix - pox, j = iz - poz;
   if (i < 0 || j < 0 || i >= S || j >= S) return;
   const o = (j * S + i) * 4;
@@ -605,7 +614,13 @@ function printAt(x, z) {
   if (!c || !c.p) return null;
   const k = ((iz & 31) * CH + (ix & 31)) * 4, L = Math.hypot(c.p[k + 2], c.p[k + 3]); if (L < 0.02) return null;
   const ty = Math.floor((c.p[k + 1] + 2) / 4);
-  return { s: c.p[k], q: c.p[k + 1] - 4 * ty, kind: ty, dx: c.p[k + 2] / L, dz: c.p[k + 3] / L, crisp: clamp((L - 0.04) / 0.96, 0, 1) };
+  return { s: c.p[k], q: c.p[k + 1] - 4 * ty, kind: ty & 3, mud: ty >= 4, dx: c.p[k + 2] / L, dz: c.p[k + 3] / L, crisp: clamp((L - 0.04) / 0.96, 0, 1) };
+}
+// a chunk's mud prints (kinds 4-7) fade by themselves; rain or snowfall takes them faster. Called from refill() with the seconds since its last visit.
+function mudFade(c, dtc) {
+  const M = PRT.mud, p = c.p, m = Math.exp(-dtc * (1 + M.wash * clamp(WX.at(P.x, P.z) * 1.4 - 0.2, 0, 1)) / M.keep); let any = 0;
+  for (let k = 0; k < CH * CH; k++) { const o = k * 4; if (p[o + 1] < 14 || (!p[o + 2] && !p[o + 3])) continue; fadePrint(c, k, c.cx * CH + (k & 31), c.cz * CH + (k >> 5), m); if (p[o + 2] || p[o + 3]) any = 1; }
+  if (!any) c.pm = 0;
 }
 
 function buildGridIndex(n) {
@@ -766,7 +781,7 @@ patchMat.onBeforeCompile = sh => {
         vec2 prC = floor((vWP.xz - uPO) / ${CELL.toFixed(2)} + 0.5);
         vec4 prT = texture2D(uPrint, (prC + 0.5) / ${S}.0);
         float prL = length(prT.zw);
-        if (prL > 0.02) {
+        if (prL > 0.02 && prT.y < 14.0) {   /* 14 and up: a mud print, the road model's to draw */
           vec2 prD = prT.zw / prL, prR = vWP.xz - uPO - prC * ${CELL.toFixed(2)};
           float prTy = floor((prT.y + 2.0) / 4.0), prQ = abs(prT.y - 4.0 * prTy + dot(prR, vec2(prD.y, -prD.x))), prSs = prT.x + dot(prR, prD);
           float prCov = clamp((prL - 0.04) / 0.96, 0.0, 1.0);
@@ -2819,6 +2834,15 @@ function stamp(fx, fz, lx, lz, carve) {
     PRT.cov = lerp(PRT.cov, 1 - sstep(PRT.deep[0], PRT.deep[1], f0) * (1 - sstep(PRT.firm[0], PRT.firm[1], pk0)), 0.2);
     pcv = PRT.cov; const o = partDef("track", GS.own.parts.track), L = 0.04 + 0.96 * pcv;
     pkq = 4 * (PRT.kinds[o.look || o.id] || 0); pdx = fx * L; pdz = fz * L; psl = 1 - pcv; PRT.n++;
+    // a soft road under the belt (mud, slush, gravel), or dirt the belt still carries from one: a mud print, drawn by the road model
+    const K = window.TLXRK, M = PRT.mud, sf = M.on && K && K.softAt ? K.softAt(P.x - fx * 0.7, P.z - fz * 0.7, K.hardRoad) : -1, mva = mv > -3 && mv < 3 ? Math.abs(mv) : 0;
+    PRT.soft = sf;
+    if (sf < 0) PRT.dirt *= Math.exp(-mva / M.clean);
+    else {
+      PRT.dirt = Math.max(sf, PRT.dirt * Math.exp(-mva / M.carry));
+      const ms = Math.max(sf, 0.85 * PRT.dirt);
+      if (ms >= M.min) { const Lm = 0.04 + 0.96 * Math.min(1, ms); pkq += 16; pdx = fx * Lm; pdz = fz * Lm; psl = 0; }
+    }
   }
   for (let iz = Math.max(0, z0); iz <= Math.min(FN - 1, z1); iz++) {
     const wz = iz * CELL - HALF - P.z;
@@ -6412,12 +6436,13 @@ function refill() {
       const d0 = c.d[k], f = c.f[k], tg = c.y ? f * (1 - YARD_K * c.y[k]) : f, df = tg - d0;   // a yard fills back only to plowed
       if (df < 0.003 && df > -0.003) continue;
       const d = d0 + df * (c.g && c.g[k] ? ag : a); c.d[k] = d;
-      if (c.p && df > 0) fadePrint(c, k, c.cx * CH + (k & 31), c.cz * CH + (k >> 5), 1 - a);
+      if (c.p && df > 0 && c.p[k * 4 + 1] < 14) fadePrint(c, k, c.cx * CH + (k & 31), c.cz * CH + (k >> 5), 1 - a);
       if (Math.abs(tg - d) >= 0.003) done = false;
       writeCell(c.cx * CH + (k & 31), c.cz * CH + (k >> 5), d0, d, f);
     }
+    if (c.pm) mudFade(c, dtc);
     const far = Math.abs((c.cx + 0.5) * CH * CELL - HALF - P.x) > 12 || Math.abs((c.cz + 0.5) * CH * CELL - HALF - P.z) > 12;
-    if (done && far && !(c.p && gameClock - c.pt < PRT.keep)) { chunks[c.key] = undefined; activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); }
+    if (done && far && !(c.p && gameClock - c.pt < (c.pm ? PRT.mud.hold : PRT.keep))) { chunks[c.key] = undefined; activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); }
     else refillIdx++;
   }
 }
@@ -18103,6 +18128,7 @@ function initExpansion() {
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
     world: { id: TLX.HOME, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+      print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
       // roads (3.1): routing round houses, the doors to plow to, trees cleared for the road, the chart under the Map app

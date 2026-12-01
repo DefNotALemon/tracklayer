@@ -57,6 +57,7 @@ varying vec4 vRd; varying vec4 vEx; varying vec4 vFx; varying vec3 vWP;
 varying vec4 vPa; varying vec4 vPb;
 #endif
 uniform float uWinter; uniform float uWet; uniform float uDry;
+uniform sampler2D uPrint; uniform vec2 uPO; uniform float uPrK; uniform vec2 uPrC; uniform float uMud; uniform vec3 uTown;
 float rkh(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float rkn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rkh(i), rkh(i + vec2(1.0, 0.0)), f.x), mix(rkh(i + vec2(0.0, 1.0)), rkh(i + vec2(1.0, 1.0)), f.x), f.y); }
 float rkCrisp(float a, float n, float k){ float f = a + (n - 0.5) * k; float w = max(fwidth(f) * 0.8, 0.02); return smoothstep(0.5 - w, 0.5 + w, f); }
@@ -166,6 +167,14 @@ void rkSurface(inout vec3 col) {
   float rAsp = 0.9 - 0.3 * polish + 0.08 * (rkn(wp * 0.5) - 0.5);
   rAsp = mix(rAsp, 0.36, clamp(seal * 0.8 + pedge * 0.5, 0.0, 1.0));
   asp *= 1.0 - 0.28 * uWet; rAsp = mix(rAsp, 0.24, uWet * (0.75 + 0.25 * polish));
+  // ---- mud season (tlx-seasons.js mudK, the roads outside the paved town): a film of mud over the asphalt, thick toward the
+  // edges and between the wheel paths, thin where the tyres keep it wiped
+  float mudF = uMud * smoothstep(uTown.z - 6.0, uTown.z + 6.0, distance(wp, uTown.xy));
+  if (mudF > 0.01) {
+    float mc = clamp(mudF * (0.3 + 1.1 * (rkn(wp * 0.23) * 0.6 + rkn(wp * 1.1) * 0.4) + 0.6 * smoothstep(hw * 0.35, hw, au) - 0.5 * polish), 0.0, 1.0);
+    vec3 mudC = vec3(0.17, 0.125, 0.085) * (0.75 + 0.5 * rkn(wp * 3.3) + gF * (g2 - 0.5) * 0.3);
+    asp = mix(asp, mudC, mc * 0.85); rAsp = mix(rAsp, 0.42, mc * 0.8);
+  }
   // ---- the winter: packed snow and ice over the carriageway, bare wheel tracks, a ridge between and at the edges
   float trk = exp(-wd * wd / (2.0 * 0.06)) * (0.55 + 0.45 * rkn(vec2(S * 0.14, side * 2.0 + au) + wp * 0.05)) * jf;
   float cover = 0.5 + (rkn(wp * 0.17) - 0.5) * 0.7 + (rkn(wp * 0.09 + vec2(1.0, 2.0)) - 0.5) * 0.55 + (rkn(vec2(S * 0.07, U * 0.6)) - 0.5) * 0.5 * (1.0 - joint) + st * 0.9;
@@ -192,6 +201,34 @@ void rkSurface(inout vec3 col) {
   rough = mix(0.88, rough, asphalt);
   // ---- a road that ends fades into a gravel turning place
   if (endK > 0.0) { float eg = smoothstep(0.1, 0.85, endK + (rkn(wp * 1.4) - 0.5) * 0.5); vec3 tp = mix(grv, bankC * 0.9, wk * 0.85); col = mix(col, tp, eg * asphalt); }
+  // ---- the sled's track print in mud, slush and gravel (tracklayer.js PRT: the cell's line, kinds 4-7, carried to this pixel
+  // exactly as the snow patch's shader carries the snow print): a darker, wetter band the belt's width with the lug bars in it
+  float prH = 0.0;
+  if (uPrK > 0.0) {
+    vec2 prC = floor((wp - uPO) / uPrC.x + 0.5);
+    if (prC.x >= 0.0 && prC.y >= 0.0 && prC.x < uPrC.y && prC.y < uPrC.y) {
+      vec4 prT = texture2D(uPrint, (prC + 0.5) / uPrC.y);
+      float prL = length(prT.zw);
+      if (prL > 0.02 && prT.y > 14.0) {
+        vec2 prD = prT.zw / prL, prR = wp - uPO - prC * uPrC.x;
+        float prTy = floor((prT.y + 2.0) / 4.0), prQ = abs(prT.y - 4.0 * prTy + dot(prR, vec2(prD.y, -prD.x))), prSs = prT.x + dot(prR, prD);
+        prTy -= 4.0;
+        float prK = clamp((prL - 0.04) / 0.96, 0.0, 1.0) * uPrK;
+        bool prPad = prTy > 1.5 && prTy < 2.5;
+        float prP = prPad ? 0.089 : 0.064, prKf = 1.0 - smoothstep(prP * 0.3, prP * 0.85, fp);
+        float prCol = step(0.055, prQ), prU = fract(prSs / prP + (prPad ? 0.0 : 0.5 * prCol));
+        float prRib = prPad ? 0.0 : 1.0 - smoothstep(0.004, 0.012, abs(prQ - 0.055));
+        float prG = smoothstep(0.26, 0.4, prU) - smoothstep(0.6, 0.74, prU);
+        float prBelt = 1.0 - smoothstep(0.165, 0.2, prQ);
+        float prBar = prBelt * (1.0 - prRib) * mix(0.45, prG, prKf);
+        if (prTy > 2.5) { vec2 prS2 = vec2((fract(prSs / prP + 0.5 * prCol + 0.5) - 0.5) * prP, prQ - 0.12); prBar += prBelt * prKf * (1.0 - smoothstep(0.006, 0.013, length(prS2))); }
+        float prM = prK * min(1.0, 0.2 * prBelt + 0.8 * prBar * (prPad ? 1.15 : prTy > 0.5 && prTy < 1.5 ? 0.75 : 1.0));
+        col = mix(col, col * vec3(0.4, 0.36, 0.31) + vec3(0.022, 0.017, 0.012), prM);
+        rough = mix(rough, 0.3, prM * 0.75);
+        prH = prK * prBar * prKf;
+      }
+    }
+  }
   rkRough = rough; rkAlpha = clamp(alpha, 0.0, 1.0);
   // ---- height, for the normal: grain, cracks, rkPatch rims, frost heave, wheel ruts, snow ridges, gravel stones
   float h = 0.0;
@@ -202,6 +239,7 @@ void rkSurface(inout vec3 col) {
   h += sm * ((rkn(wp * 3.1) - 0.5) * 0.012 + (rkn(wp * 0.7) - 0.5) * 0.035) * mF - trk * 0.015 * wk;
   h += bk * ((rkn(wp * 1.3) - 0.5) * 0.02) * mF;
   h += (1.0 - asphalt) * (1.0 - wk * smoothstep(0.0, 0.6, o)) * (rkn(wp * 38.0) - 0.5) * 0.012 * gF;
+  h -= prH * 0.005;                                                                 // the lugs' grooves
   rkDH = vec2(dFdx(h), dFdy(h));
 }
 `;
@@ -214,6 +252,7 @@ function makeMaterial(patchMode) {
   m.defines = lowQ ? { RK_LOW: 1 } : {}; if (patchMode) m.defines.RK_PATCH = 1;
   m.onBeforeCompile = sh => {
     sh.uniforms.uWinter = RK.U.uWinter; sh.uniforms.uWet = RK.U.uWet; sh.uniforms.uDry = RK.U.uDry;
+    sh.uniforms.uPrint = RK.U.uPrint; sh.uniforms.uPO = RK.U.uPO; sh.uniforms.uPrK = RK.U.uPrK; sh.uniforms.uPrC = RK.U.uPrC; sh.uniforms.uMud = RK.U.uMud; sh.uniforms.uTown = RK.U.uTown;
     sh.uniforms.uPatch = (W && W.farPatch) || { value: new THREE.Vector4(-1e6, -1e6, -1e6, -1e6) };
     sh.vertexShader = "uniform vec4 uPatch; attribute vec4 aRd; attribute vec4 aEx; attribute vec4 aFx; varying vec4 vRd; varying vec4 vEx; varying vec4 vFx; varying vec3 vWP;\n#ifdef RK_PATCH\nattribute vec4 aPa; attribute vec4 aPb; varying vec4 vPa; varying vec4 vPb;\n#endif\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       vRd = aRd; vEx = aEx; vFx = aFx;
@@ -786,6 +825,11 @@ RK.init = function (a) {
   RK.surf = W.surf; RK.farSurf = W.farSurf || ((x, z) => W.surf(x, z));
   const G = a.GFX || {}; lowQ = !!(G.low || G.phone);
   RK.U = { uWinter: { value: 1 }, uWet: { value: 0 }, uDry: { value: 0 } };
+  // the sled's track print (tracklayer.js PRT): the same texture, origin and switch the snow patch's shader reads; without it, off
+  { const pr = W.print, U = RK.U, D = W.depot;
+    U.uPrint = pr ? pr.U.uPrint : { value: null }; U.uPO = pr ? pr.U.uPO : { value: new THREE.Vector2(-1e6, -1e6) }; U.uPrK = pr ? pr.U.uPrK : { value: 0 };
+    U.uPrC = { value: new THREE.Vector2(pr ? pr.cell : 0.25, pr ? pr.size : 1) };
+    U.uMud = { value: 0 }; U.uTown = { value: new THREE.Vector3(D ? D.x : 0, D ? D.z : 0, D && a.townR ? a.townR : -1e6) }; }
   MAT = makeMaterial(); MATP = makeMaterial(true); RK.mat = MAT; RK.low = lowQ;
 };
 let order = 0;
@@ -856,6 +900,7 @@ RK.tick = function (dt) {
   const wk = RK.winterK(); RK.U.uWinter.value = wk;
   const M = api.MELT, WX = api.WX, wet = clamp(((M && M.wet) || 0) * 0.8 + (api.GS && api.GS.storm ? 0.0 : 0) + (wk < 0.5 && WX ? clamp(WX.at(api.P.x, api.P.z) * 1.4 - 0.2, 0, 1) * 0.9 : 0), 0, 1);
   RK.U.uWet.value += (wet - RK.U.uWet.value) * Math.min(1, dt * 0.6);
+  { const SE = window.TLX && TLX.seasons, mk = SE && SE.mudK ? SE.mudK() : 0; RK.U.uMud.value += (mk - RK.U.uMud.value) * Math.min(1, dt * 0.6); }
   if (Math.abs(wk - RK.wk) > 0.07) { RK.wk = wk; RK.poleDirty = true; for (const ch of RK.chunks) ch.dirty = true; }
   // fill: one chunk a frame (about 5 ms) while any is dirty within 350 m of the player, one more every 4th frame for the rest
   const P = api.P, t0 = performance.now(); RK.fr = (RK.fr || 0) + 1;
@@ -985,6 +1030,39 @@ RK.hardAt = function (x, z, hint) {
   return 0;
 };
 RK.nearest = nearest; RK.hwOf = hwOf;
+/* ---- how soft the road is under a point, for the sled's track print (tracklayer.js PRT, Owner note 1 Dec 2026 part 3: "the
+   track is also left on dirty muddy roads"). TLXRK.softAt(x, z, hint) -> -1 off the road model (beyond a ribbon's shoulder and
+   not on a junction patch), else 0 (clean hard asphalt, hard-frozen snow) .. 1:
+     mud     the mud season's own number (TLX.seasons.mudK), on every road outside the paved town: the film the shader draws
+     slush   a wet winter: the road's snow cover gone to slush (the winter x the wet x what hardAt does not call bare)
+     gravel  the shoulder, a free end's turning place and the strewn edge of the asphalt, when the snow is off them: SOFT.gravel
+             dry, more when wet
+   Whichever is most. `hint` as in hardAt. */
+RK.SOFT = { gravel: [0.45, 0.55], dust: 0.4, slush: 0.9, patch: 0.7 };
+function softMud(x, z) {
+  const SE = window.TLX && TLX.seasons, T = RK.U.uTown.value;
+  return SE && SE.mudK && Math.hypot(x - T.x, z - T.y) >= T.z ? SE.mudK() : 0;
+}
+function softOn(A, x, z) {
+  const nb = nearest(A, x, z); if (!nb) return -1;
+  let sp = null; for (const s of A.spans) if (nb.i >= sp0(s) && nb.i <= s.i1) { sp = s; break; }
+  if (!sp || !sp.rings) return -1;
+  const ring = sp.rings[Math.max(0, Math.min(sp.rings.length - 1, nb.i - sp.i0))]; if (!ring) return -1;
+  const hw = A.hw * ring.hs + ring.flare, au = nb.d, SO = RK.SOFT; if (au > hw + A.K.sh + 0.15) return -1;
+  const wk = RK.U.uWinter.value, wet = RK.U.uWet.value, dw = Math.min(1, hw * 0.26);
+  const out = sst(hw - 0.05, hw + 0.15, au), grav = Math.max(out, SO.dust * sst(hw - dw, hw, au), ring.end > 0 ? sst(0.1, 0.85, ring.end) : 0) * (1 - wk) * (SO.gravel[0] + SO.gravel[1] * wet);
+  let slush = 0; if (wk * wet > 0.02) { const h = au <= hw + 0.1 ? hardOn(A, x, z) : 0; slush = wk * wet * (1 - Math.max(0, h)) * SO.slush; }
+  return clamp(Math.max(softMud(x, z), grav, slush), 0, 1);
+}
+RK.softAt = function (x, z, hint) {
+  if (!RK.ready) return -1;
+  if (hint) { const h = softOn(hint, x, z); if (h >= 0) return h; }
+  let best = -1, bd = Infinity;
+  for (const A of RK.roads) { if (x < A.bb[0] - 8 || x > A.bb[2] + 8 || z < A.bb[1] - 8 || z > A.bb[3] + 8) continue; const nb = nearest(A, x, z); if (!nb || nb.d > A.hw * 1.6 + 6 || nb.d >= bd) continue; const h = softOn(A, x, z); if (h >= 0) { best = h; bd = nb.d; } }
+  if (best >= 0) return best;
+  if (RK.inPatch(x, z, 0)) return clamp(Math.max(softMud(x, z), RK.U.uWinter.value * RK.U.uWet.value * RK.SOFT.patch), 0, 1);
+  return -1;
+};
 // is a point on a carriageway (a ribbon's asphalt, a free end's turning place, or a junction patch's asphalt), within pad metres?
 RK.onRoad = function (x, z, pad = 0.4) {
   for (const A of RK.roads) { const nb = nearest(A, x, z); if (!nb || nb.d > A.hw * 1.6 + 6) continue;
