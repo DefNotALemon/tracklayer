@@ -46,7 +46,7 @@ without locking Lemon out. A pass builds only from its own lane's list, in order
 
 | Lane | Worktree (`~/Documents/GitHub/`) | Branch | Owns, in this order |
 |---|---|---|---|
-| A | `tracklayer-expansion` | `expansion` | 3.5, then milestone 4 (plowing), then 5.4 (plow drivers) |
+| A | `tracklayer-expansion` | `expansion` | 3.5, then milestone 4 (plowing), then 5.4 (plow drivers): done. Then **16 (world streaming), claimed by lane A on 1 Dec** |
 | B | `tracklayer-expansion-b` | `expansion-b` | 5.1-5.3 (staff), then 6, 7, 8 (property, lodging, workshops) |
 | C | `tracklayer-expansion-c` | `expansion-c` | 14 (boats), then 15 (aircraft) |
 | D | `tracklayer-expansion-d` | `expansion-d` | 10, 11, 12, 13 (stores, hunting, fire watch, sap and berries) |
