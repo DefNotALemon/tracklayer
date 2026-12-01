@@ -898,4 +898,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       between (`buildFishShops`, `buildHospital`, `buildLanes`, every tlx system's `init`). The helsesenter's search
       reads the queued lamps since v306; check the others when a route or a lamp moves.
 
-Last triaged report: 398
+Last triaged report: 401

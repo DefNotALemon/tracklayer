@@ -22,6 +22,32 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 10:40 — Beta 0401 #1/#2: a door heap keeps its size through a reload; x4_bladedoors green again (tlx-plow v37, lane A) (G4) — 27eba33
+
+Triage: reports 0399-0401 read (401 now). 0399 and 0400: no BLOCKER or BUG (0399 #3 POLISH, the far road riding on
+0.3-1 m of far snow, left in its report). 0401 #1/#2: `x4_bladedoors` red on main in sections F and G, on lane A's 4.2b2.
+Reproduced first (2 fails, the report's numbers). 0402 arrived while the pass ran: left for the next pass.
+
+- **#2 was a game bug, not only a strict test.** `winMeasure()` leaves `WIN.eps` (3 cm) off every cell, so a saved heap of
+  v m3 laid back after a reload measured v minus 3 cm over its disc (about 0.10 m3 on a 1 m radius), and that smaller
+  number was saved as the complaint's size. Every reload shaved the heap again: 1.64 -> 1.54 m3 in the test, and a heap
+  just over the 0.3 m3 block line would be under the 0.12 m3 "clear" line after a few reloads, complaint gone. Fix
+  (`winStep`, the relay branch): after laying the heap back, the shortfall against the saved m3 is laid on top once.
+  Numbers: 1.64 before, 1.64 after one reload, 1.64 after a second (was 1.54 after one). The test now allows 0.03 m3
+  and reloads twice.
+- **#1 was the test.** After the drive is plowed out its mouth read `yardAt` 0.743 against a fixed 0.8. The mouth's
+  middle is 3.55 m from the street's centre line, on the shoulder where the street's own plowing (0.9, half width 2.4 m)
+  is easing off; a fresh game reads 0.743 at the same spot, and 0.37 with the drive snowed in. The check now compares
+  with the fresh game's value (and asks that the snowed-in reading was at least 0.2 under it). When the fresh value
+  fell under 0.8 was not bisected (the street's 0.9 is older than 4.2b2, so something round that house moved later).
+- **Gate** (gate.sh): smoke, x1_save, x4_bladedoors, x4_bladedoors_break, x4_driveways each exit 0, fails 0, page errors
+  none.
+
+Left, and not verified: the same eps shortfall may shave a street heap (`strRelay`) and a lot's heap on
+reload (not measured, not changed: their measures and limits differ); nobody has looked at a relaid heap in a still
+this pass (asserts only, the heap's shape is unchanged: one more thin layer on the same disc); a heap near the 0.8 m
+cap could come back short (the top-up shares the cap).
+
 ## 2026-12-01 09:55 — Bare asphalt slows a sled and metal strikes sparks off it (v308, tlx-roadkit v4, tlx-haptics v2, lane A; Owner note 1 Dec part 4) (G4) — 5419119
 
 Triage: nothing new above 398 when the pass began (0399 and 0400 arrived while it ran: left for the next pass). Lane A's
