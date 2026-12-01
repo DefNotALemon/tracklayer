@@ -314,10 +314,16 @@ cash), Aurora 478 (rig player). Gaps 4/4/5/5/6/8/14/14 deliveries.
       grid's height, not the 8 m triangle that is drawn. Seen share of the road at 60 m 0.75 -> 0.99, stretches over 40%
       buried 8 of 34 -> 0. Left: a thin shadow line across the road where it steps up at the patch's edge (about 45 m out);
       street lamps, snow poles and parked cars were not checked for the same far/near step.
+      Checked by a supervising session 1 Dec (`rd_snowband.mjs`, per 10 m band visible share, low view behind the rider, a town
+      street and 3 plowed roads, fresh and after riding 60 m): v306 had road at 0.39-0.9 visible in the bands from 30 m to 100 m
+      (the wall of far snow across the trench, 0.2-0.5 m, at the patch edge, 48-66 m from the rider); v307 (200cb53) reads 0.98-1.00
+      everywhere. Stills `proof_*` show it (normal / no ribbon / no patch / no far terrain). Wide-ramp variant tried, no visible gain,
+      not built. Still waits on Lemon's own look.
 - [ ] G8 RD (test, lane A's v307 pass): `rd1_roads` fails one line per run on main too, a different one each time: J
       (pole reflector contrast 1.28-1.88 against 1.5), L (junction tone 0.131-0.133 against a limit that flips between
       0.130 and 0.171 with its own plain-street reading), E once under load. Make J and L measure against a fixed
       reference before the roads builder trusts it as a gate.
+- [ ] G8 RD (test + world, found 1 Dec by the rd_snowband pass): `x3_roadbed` "houses/boulders near the roads stand where they did" fails on main (v306 and v307 alike): 1.875 m over 687, worst = ski-trail furniture (`fu`, tlx-trails.js) at -1108,-624 on fv888 standing 1.9 m off the old ground (a trail sign floating or buried beside the road bed); skipping `fu` the next worst is 0.742 m (unidentified). Find each object, move or ground it, keep the assert.
 - [ ] G3 (OWNER, 1 Dec): bare cement/asphalt slows the sled; studded belt / carbide runners spark on it (extend P.scr drag + sparks to all bare hard road). Owner notes 1 Dec part 4.
 - [ ] G3 (OWNER, 1 Dec): lugged track imprint in snow, filled back in behind the sled in very deep powder. Owner notes 1 Dec part 2.
 - [ ] G3 (OWNER, 1 Dec): dark lugged track print left on muddy/slushy/dirt roads. Owner notes 1 Dec part 3.
