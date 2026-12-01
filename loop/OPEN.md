@@ -91,4 +91,4 @@ running beside this under the governor.
 - [x] Road snow LOD pop: no snow on a road at a distance that isn't there up close. On main v307 (200cb53, test rd_snowband 26aa299); stills checked by the supervisor 1 Dec; Lemon to try in play. Built v307 (lane A), not yet checked by a supervising session.
 - [ ] Lugged snowmobile track print in snow; covered back in behind you in very deep snow.
 - [ ] Track print left on dirty/muddy roads.
-- [ ] Bare cement/asphalt slows a snowmobile; studs/metal runners throw sparks.
+- [ ] Bare cement/asphalt slows a snowmobile; studs/metal runners throw sparks. Built v308 (lane A, 1 Dec, test `g3_hardroad`); NOT yet checked by a supervising session or tried by Lemon (keep this line until then).

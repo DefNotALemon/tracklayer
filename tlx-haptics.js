@@ -88,7 +88,7 @@ function mix(dt) {
     if (fuel) { out.weak += 0.035 + 0.16 * rpm * (0.35 + 0.65 * thr); out.strong += 0.05 * rpm * thr; }
     // the ground, by what the track is on
     const bog = api.BOG && api.BOG.on, vk = clamp(v / 22, 0, 1);
-    let surf = air ? "air" : bog ? "bog" : P.ice ? "ice" : (P.bare || 0) > 0.5 ? "bare" : (P.pack || 0) > 0.55 ? "packed" : "powder";
+    let surf = air ? "air" : bog ? "bog" : P.ice ? "ice" : (P.bare || 0) > 0.5 || (P.hard || 0) > 0.4 ? "bare" : (P.pack || 0) > 0.55 ? "packed" : "powder";
     if (cab) surf = air ? "air" : "road";
     out.surf = surf; S.ph = (S.ph || 0) + dt * (6 + v * 1.7);
     if (surf === "powder") out.strong += vk * (0.1 + 0.16 * clamp((P.exc || 0) + (P.sink || 0) * 2, 0, 1)) * (0.75 + 0.25 * Math.sin(S.ph * 0.6));       // soft, slow, heavy

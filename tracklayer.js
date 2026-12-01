@@ -2036,6 +2036,37 @@ const sparks = new THREE.Points(skGeo, new THREE.PointsMaterial({ size: 0.16, ma
 sparks.frustumCulled = false; scene.add(sparks);
 let skHead = 0, sparkAcc = 0, scrSparkAcc = 0;
 var SCR_DRAG = [400, 70];   // scraped road (3.2b2): rolling drag at full scrape, N + N per m/s (var: physics may run before this line)
+/* ---- a bare hard road (Owner note 1 Dec 2026, part 4): "the cement roads should slow down a snowmobile and spit some sparks
+   if you have a tread with spikes or metal". Wherever the road model shows bare asphalt (tlx-roadkit.js TLXRK.hardAt: the
+   picture's own winter cover, so a winter road's bare wheel tracks and bare patches, and all of a summer road) the sled has
+   no snow to glide on: P.hardT is how bare it is under the track (read half a metre behind the sled's middle), P.hardS under
+   the two skis (a metre ahead, HARD.ski m either side; off the road with the skis in the air), P.hard = half and half.
+   Drag: HARD.drag (N + N per m/s) x P.hard, never on top of a scraped stretch's own (the larger of the two counts) or of
+   melted-out ground's. Sparks only off metal: a studded track throws them back off the belt (more under power), carbide and
+   ice-racing skis strike them off the runners, stock skis' wear bars a few. The HUD says "Bare asphalt", the hiss turns to
+   a scrape, a pad rumbles as on bare ground (tlx-haptics.js). Nothing is saved. Test: scenarios/g3_hardroad.mjs. */
+var HARD = { drag: [420, 60], ski: 0.55, stud: 9, studThr: 9, carb: 7, stock: 0.25, acc: 0, accS: 0 };
+function roadHardStep(off, fx, fz, lx, lz) {
+  const K = window.TLXRK;
+  if (off || !K || !K.hardAt) { P.hard = P.hardT = P.hardS = P.hardL = P.hardR = 0; return; }
+  const t = K.hardAt(P.x - fx * 0.5, P.z - fz * 0.5, K.hardRoad), A = K.hardRoad, up = 1 - clamp(P.wh * 1.4, 0, 1), k = HARD.ski;
+  P.hardT = t;
+  P.hardL = up > 0 ? K.hardAt(P.x + fx + lx * k, P.z + fz + lz * k, A) * up : 0; P.hardR = up > 0 ? K.hardAt(P.x + fx - lx * k, P.z + fz - lz * k, A) * up : 0;
+  P.hardS = (P.hardL + P.hardR) / 2; P.hard = 0.5 * t + 0.5 * P.hardS;
+}
+function roadHardSparks(dt, spd, thr, fx, fz, lx, lz, vx, vz) {
+  if (spd < 2.5) return;
+  const pr = GS.own.parts, v = Math.min(spd, 20);
+  if (pr.track === "stud" && P.hardT > 0.1) {                         // the belt's studs: a rooster tail of sparks off the back of the track
+    HARD.acc += P.hardT * v * (HARD.stud + HARD.studThr * thr) * dt;
+    while (HARD.acc > 1) { HARD.acc -= 1; const s = (Math.random() - 0.5) * 0.36, a = 0.9 + Math.random() * 0.9, k = 0.25 + Math.random() * 0.3; spark(P.x - fx * a + lx * s, P.y + 0.07, P.z - fz * a + lz * s, vx * 0.3 - fx * spd * k + lx * s * 5, 1.2 + Math.random() * 2.6 + thr * 1.5, vz * 0.3 - fz * spd * k + lz * s * 5); }
+  }
+  const sk = pr.skis, rate = sk === "carbide" || sk === "ice" ? HARD.carb : HARD.stock, sc = Math.max(0, P.hardS - P.scr);   // a scraped stretch's own ski sparks are not doubled
+  if (sc > 0.05) {
+    HARD.accS += sc * v * rate * dt;
+    while (HARD.accS > 1) { HARD.accS -= 1; const s = (Math.random() * (P.hardL + P.hardR) < P.hardL ? 1 : -1) * HARD.ski, a = 0.6 + Math.random() * 0.8; spark(P.x + fx * a + lx * s, P.y + 0.16, P.z + fz * a + lz * s, vx * 0.55 + lx * s * (1 + Math.random() * 2.5), 1.4 + Math.random() * 2, vz * 0.55 + lz * s * (1 + Math.random() * 2.5)); }
+  }
+}
 function spark(x, y, z, vx, vy, vz) {
   const i = skHead; skHead = (skHead + 1) % SKN;
   skPos[i * 3] = x; skPos[i * 3 + 1] = y; skPos[i * 3 + 2] = z; skVel[i * 3] = vx; skVel[i * 3 + 1] = vy; skVel[i * 3 + 2] = vz;
@@ -3536,7 +3567,7 @@ function gbReset() { GB.dir = 1; }
 // a crash (see the health-centre block): the sled carries on riderless, nobody on the controls, while the body flies
 function physStep(dt) {
   if (noControl()) { P.vx = P.vy = P.vz = 0; P.yr = 0; return; }   // garage/settings up, or dead: hands off, sled stops dead instead of coasting on whatever was held
-  if (VEH.cur) { P.scr = 0; VEH.cur.core(dt); if (towLive()) towStep(dt); return; }   // in a vehicle: its own physics drives P (and pulls the rig if it's on this one)
+  if (VEH.cur) { P.scr = 0; P.hard = P.hardT = P.hardS = 0; VEH.cur.core(dt); if (towLive()) towStep(dt); return; }   // in a vehicle: its own physics drives P (and pulls the rig if it's on this one)
   if (!CRASH.on) { if (CRASH.cool > 0) CRASH.cool -= dt; physCore(dt); return; }
   const th = input.thr, br = input.brk, st = input.steer, ln = input.lean, wh = input.wheelie;
   input.thr = input.steer = input.lean = 0; input.wheelie = 0; input.hop = false; input.brk = 1;   // riderless: brakes on hard until you get back on
@@ -3567,6 +3598,7 @@ function physCore(dt) {
   P.bare = bareFx; P.slush = slush;
   // a freshly plowed road in a cold snap: the wheel tracks are scraped bare (tlx-roads.js 3.2b2, TLXR.scraped); the crown and shoulders stay hard pack
   P.scr = onDk || wet || P.ice || !window.TLXR || !TLXR.scraped ? 0 : TLXR.scraped(P.x, P.z, lx, lz) * (1 - bareFx);
+  roadHardStep(onDk || wet || !gnd, fx, fz, lx, lz);                       // a bare hard road: the road model's bare asphalt under the track and the skis
   P.thin = !sea && gnd && P.ice ? iceThin(P.x, P.z) : 0;
   if (P.thin > 0 && started && !GS.dead) thinIceStep(dt, Math.hypot(vx, vz), MASS + TOW.mass, fx, fz);
   else MELT.crack = Math.max(0, MELT.crack - 0.8 * dt);
@@ -3603,7 +3635,7 @@ function physCore(dt) {
     // bare ground: track and skis on heather and gravel. It rises with speed so a sled crawls across a melted-out
     // patch (a stock sled tops out near 16 mph on it) instead of stopping dead
     const rolling = (wet ? 420 : P.ice ? 140 : lerp(260, 60, P.rock)) + slush * 600 + bare * (1400 + 700 * Math.min(Math.hypot(vx, vz), 30))
-      + P.scr * (SCR_DRAG[0] + SCR_DRAG[1] * Math.min(Math.hypot(vx, vz), 30));   // carbides and track on a scraped road: no snow to glide on, slider drag rises with speed
+      + Math.max(P.scr * (SCR_DRAG[0] + SCR_DRAG[1] * Math.min(Math.hypot(vx, vz), 30)), P.hard * (1 - bare) * (HARD.drag[0] + HARD.drag[1] * Math.min(Math.hypot(vx, vz), 30)));   // carbides and track on a scraped road, or on bare asphalt: no snow to glide on, slider drag rises with speed
     // Climbing. Power is power: a hill never makes a sled faster than the flat would. What a
     // climb gets is the clutch backshifting under load: the track pulls whatever the hill and the
     // snow ask for plus a little to spare (more on stronger sleds), so any sled can pull away
@@ -3701,6 +3733,7 @@ function physCore(dt) {
       const sk = GS.own.parts.skis; scrSparkAcc += P.scr * Math.min(spd, 20) * (sk === "carbide" || sk === "ice" ? 12 : 7) * dt;
       while (scrSparkAcc > 1) { scrSparkAcc -= 1; const s = Math.random() < 0.5 ? -0.55 : 0.55, a = 0.6 + Math.random() * 0.8; spark(P.x + fx * a + lx * s, P.y + 0.16, P.z + fz * a + lz * s, vx * 0.55 + lx * s * (1 + Math.random() * 2.5), 1.4 + Math.random() * 2, vz * 0.55 + lz * s * (1 + Math.random() * 2.5));   /* shed off the moving ski, they trail a metre or two behind it */ }
     }
+    if (P.hard > 0.03) roadHardSparks(dt, spd, thrE, fx, fz, lx, lz, vx, vz);   // bare asphalt: studs off the belt, carbides off the skis
   } else P.drag *= 0.9;
   if (WN.pullV) { vx = WN.pullV.x; vz = WN.pullV.z; }                         // the winch has the sled
   else if (FOOT.on || strapOn) { vx = vz = 0; }                                  // parked with the brake on, or strapped down
@@ -3884,6 +3917,7 @@ function updAudio(spd) {
   audio.hiss.b.frequency.setTargetAtTime(P.wet ? 1700 : P.ice ? 2600 : P.bare > 0.5 ? 3600 : P.slush > 0.35 ? 700 : 1000, t, 0.2);
   if (P.gnd && P.bare > 0.5) audio.hiss.g.gain.setTargetAtTime(Math.min(0.45, 0.06 + spd / 40), t, 0.06);   // the scrape of carbides on gravel
   else if (P.gnd && P.scr > 0.15) { audio.hiss.b.frequency.setTargetAtTime(3200, t, 0.2); audio.hiss.g.gain.setTargetAtTime(Math.min(0.4, 0.04 + P.scr * spd / 40), t, 0.06); }   // and on a scraped road (3.2b2)
+  else if (P.gnd && P.hard > 0.15) { audio.hiss.b.frequency.setTargetAtTime(3400, t, 0.2); audio.hiss.g.gain.setTargetAtTime(Math.min(0.42, 0.04 + P.hard * spd / 36), t, 0.06); }   // and on bare asphalt
   if (P.wet) audio.hiss.g.gain.setTargetAtTime(Math.min(0.55, 0.12 + spd / 60), t, 0.08);
   audio.wind.g.gain.setTargetAtTime(0.05 + Math.min(0.3, spd / 45 * 0.3), t, 0.2);
 }
@@ -4253,7 +4287,7 @@ function updHud(spd) {
   } else {
   const stt = P.wet ? "WATER" : P.thin > 0 ? "THIN ICE" : P.ice ? "ICE" : P.bare > 0.5 ? "BARE" : P.slush > 0.35 ? "SLUSH" : (P.pack > 0.62 ? "PACKED" : "POWDER");
   const pill = $("pill"); if (pill.dataset.s !== stt) { pill.dataset.s = stt; pill.textContent = stt; }
-  $("bonus").textContent = P.wet ? (P.sink > 0.08 ? "Sinking! Pin it!" : "Skipping water") : stt === "THIN ICE" ? (MELT.crack > 0.3 ? "It's cracking! Go!" : "Keep moving") : stt === "BARE" ? "Scraping rock" : stt === "SLUSH" ? "Heavy slush" : P.scr > 0.15 ? "Scraped road" : P.rut > 0.5 && P.pack > 0.5 && P.wh < 0.5 ? "In the groove" : P.wh > 0.7 ? "Wheelie " + Math.round(P.whRun) + " m" + (P.whBest > 5 ? " · best " + Math.round(P.whBest) : "") : P.dumped > 0 ? "Snow dump!" : stt === "PACKED" ? (yardAt(P.x, P.z) > 0.5 ? "Plowed yard" : "On your tracks") : (stt === "ICE" ? "Low grip" : (P.exc > 0.2 ? "Breaking trail" : ""));
+  $("bonus").textContent = P.wet ? (P.sink > 0.08 ? "Sinking! Pin it!" : "Skipping water") : stt === "THIN ICE" ? (MELT.crack > 0.3 ? "It's cracking! Go!" : "Keep moving") : stt === "BARE" ? (P.hard > 0.5 ? "Bare asphalt" : "Scraping rock") : stt === "SLUSH" ? "Heavy slush" : P.scr > 0.15 ? "Scraped road" : P.hard > 0.3 ? "Bare asphalt" : P.rut > 0.5 && P.pack > 0.5 && P.wh < 0.5 ? "In the groove" : P.wh > 0.7 ? "Wheelie " + Math.round(P.whRun) + " m" + (P.whBest > 5 ? " · best " + Math.round(P.whBest) : "") : P.dumped > 0 ? "Snow dump!" : stt === "PACKED" ? (yardAt(P.x, P.z) > 0.5 ? "Plowed yard" : "On your tracks") : (stt === "ICE" ? "Low grip" : (P.exc > 0.2 ? "Breaking trail" : ""));
   }
   $("dragFill").style.width = clamp((P.drag + TOW.drag) / 2600 * 100, 0, 100) + "%";
   $("dragN").textContent = Math.round(P.drag + TOW.drag) + " N";

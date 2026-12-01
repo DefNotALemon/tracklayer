@@ -934,6 +934,56 @@ RK.inPatch = function (x, z, pad = 0.4) {
       for (const t of nd.asph) { const d = (t[2] - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (t[3] - t[1]); if (Math.abs(d) < 1e-7) continue; const u = ((px - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (pz - t[1])) / d, v = ((t[2] - t[0]) * (pz - t[1]) - (px - t[0]) * (t[3] - t[1])) / d; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) return true; } } }
   return false;
 };
+/* ---- how bare the asphalt is under a point, for the physics (tracklayer.js P.hard: a sled's drag and sparks on a bare hard
+   road). The picture decides: this is the surface shader's own winter cover (`sm` in rkSurface: the wheel tracks, the ridge
+   between them, the snow lapping in from the edges, the road's snow st, the two slow noises that leave bare patches), worked
+   out again here for one point with the shader's hash in 32-bit floats, without its two fine noises (a few cm of grain).
+   TLXRK.hardAt(x, z, hint) -> 0 (snow or ice on the road, or not on a carriageway) .. 1 (bare asphalt: all of a summer road).
+   `hint` is the ribbon to try first (TLXRK.hardRoad is the one the last call found). A junction patch reads as a flat share
+   (its wheel wear follows the corner arcs in the shader; not worked out here). */
+const f32 = Math.fround;
+function rkhJ(x, y) {
+  x = f32(f32(x) * f32(0.1031)); x = f32(x - Math.floor(x)); y = f32(f32(y) * f32(0.1030)); y = f32(y - Math.floor(y));
+  const d = f32(f32(x * f32(y + f32(33.33))) + f32(y * f32(x + f32(33.33)))); x = f32(x + d); y = f32(y + d);
+  const r = f32(f32(x + y) * x); return r - Math.floor(r);
+}
+function rknJ(x, y) {
+  x = f32(x); y = f32(y); const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  const a = rkhJ(ix, iy), b = rkhJ(ix + 1, iy), c = rkhJ(ix, iy + 1), d = rkhJ(ix + 1, iy + 1);
+  return (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+}
+function hardOn(A, x, z) {
+  const nb = nearest(A, x, z); if (!nb) return -1;
+  let sp = null; for (const s of A.spans) if (nb.i >= sp0(s) && nb.i <= s.i1) { sp = s; break; }
+  if (!sp || !sp.rings) return -1;
+  const ring = sp.rings[Math.max(0, Math.min(sp.rings.length - 1, nb.i - sp.i0))]; if (!ring) return -1;
+  const hw = A.hw * ring.hs + ring.flare, au = nb.d; if (au > hw + 0.1) return -1;
+  const wk = RK.U ? RK.U.uWinter.value : RK.winterK(), edge = 1 - sst(hw - 0.05, hw + 0.1, au);
+  if (ring.end > 0 && ring.end > 0.8) return 0;
+  if (wk < 0.01) return edge;
+  const side = nb.side < 0 ? -1 : 1, U = au * side, S = nb.s + A.seed * 131.7, st = A.snow ? clamp(A.snow(nb.s), 0, 1) : 0, joint = ring.joint || 0, jf = 1 - joint * 0.9;
+  const lc = hw * 0.5, wo = Math.min(0.78, lc - 0.2), wom = wo * (0.6 + 0.4 * sst(0.2, 0.8, rknJ(S * 0.045, side * 1.3 + 4)));
+  const aw = au + (rknJ(S * 0.09, side * 4) - 0.5) * 0.55 + (rknJ(S * 0.37, side * 2 + 8) - 0.5) * 0.22, wd = Math.min(Math.abs(aw - (lc - wom)), Math.abs(aw - (lc + wom)));
+  const trk = Math.exp(-wd * wd / 0.12) * (0.55 + 0.45 * rknJ(S * 0.14 + x * 0.05, side * 2 + au + z * 0.05)) * jf;
+  const lapN = sst(0.48, 0.78, rknJ(S * 0.23, side * 9 + 2) * 0.7 + rknJ(S * 0.9, side * 3) * 0.3);
+  let cover = 0.5 + (rknJ(x * 0.17, z * 0.17) - 0.5) * 0.7 + (rknJ(x * 0.09 + 1, z * 0.09 + 2) - 0.5) * 0.55 + (rknJ(S * 0.07, U * 0.6) - 0.5) * 0.5 * (1 - joint) + st * 0.9;
+  const ridgeB = sst(0.36, 0.64, rknJ(S * 0.21, 1.7) * 0.75 + rknJ(x * 0.5, z * 0.5) * 0.3);
+  cover += 0.42 * Math.exp(-U * U / 0.3) * ridgeB * (1 - 0.9 * joint) + (0.1 + 0.62 * lapN) * sst(hw * 0.5, hw, au);
+  cover *= 1 - 0.95 * trk * (1 - st) * sst(0.2, 0.5, rknJ(S * 0.11, au * 0.8 + side * 5));
+  return edge * (1 - sst(0.45, 0.62, cover * wk));
+}
+const sp0 = s => s.i0 - 1;
+RK.hardRoad = null;
+RK.hardAt = function (x, z, hint) {
+  if (!RK.ready) return 0;
+  if (hint) { const h = hardOn(hint, x, z); if (h >= 0) return h; }
+  let best = -1, bd = Infinity, bA = null;
+  for (const A of RK.roads) { if (x < A.bb[0] - 8 || x > A.bb[2] + 8 || z < A.bb[1] - 8 || z > A.bb[3] + 8) continue; const nb = nearest(A, x, z); if (!nb || nb.d > A.hw * 1.6 + 6 || nb.d >= bd) continue; const h = hardOn(A, x, z); if (h >= 0) { best = h; bd = nb.d; bA = A; } }
+  if (best >= 0) { RK.hardRoad = bA; return best; }
+  RK.hardRoad = null;
+  if (RK.inPatch(x, z, 0)) { const wk = RK.U ? RK.U.uWinter.value : 1; return 1 - wk * 0.7; }
+  return 0;
+};
 RK.nearest = nearest; RK.hwOf = hwOf;
 // is a point on a carriageway (a ribbon's asphalt, a free end's turning place, or a junction patch's asphalt), within pad metres?
 RK.onRoad = function (x, z, pad = 0.4) {

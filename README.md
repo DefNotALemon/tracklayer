@@ -797,8 +797,18 @@ stuck in a drifted road tells you plainly: the road's drifted shut, wait for the
 A road the plow has just been down in a cold snap (a clear day from December to March; a clear November
 day hardly does it) is scraped to the ice in its wheel tracks. Ride a sled in a wheel track and you feel
 it: the carbides grind (more drag, about a fifth off your speed), sparks come off the skis and the HUD
-says "Scraped road". The hard pack between the ruts and out on the shoulders rides as well as ever. It
+says "Scraped road". The hard pack between the ruts and out on the shoulders rides as well as ever (where
+the road still wears its snow: see bare asphalt, below). It
 lasts the best part of a day after the plow (or until fresh snow covers it), and is saved with the game.
+
+Bare asphalt is no surface for a sled at all. Wherever a road shows its asphalt (the bare wheel tracks and
+bare patches of a plowed winter road, the whole road in summer; where the road still wears its snow it
+rides as before) there is no snow to glide on: the sled drags (a plowed, mostly bare winter road costs
+about a third of the speed you would make on it; the snow beside the road is the faster way), the hiss
+turns to a scrape, a pad rumbles as on bare ground and the HUD says "Bare asphalt". Metal on the road
+strikes sparks: a studded track throws a tail of them back off the belt, more under power; carbide and
+ice-racing skis strike them off the runners; a stock sled, on rubber and plain wear bars, only the odd
+one. What you see is what you ride: the drag and the sparks follow the road's picture patch by patch.
 
 People live in the towns, so their cars are parked outside: about every other house in Kjøllefjord and
 the villages has one nosed in by the door, off the road. They're solid (ride into one and you stop; a

@@ -13,6 +13,9 @@ const NOSTILLS = !!process.env.NOSTILLS;
 await boot();
 const JAN = 24 * 65 + 11;   // 5 Jan, 11:00 (calendar from 1 Nov)
 await ev(`tutSkip(); crashCancel(); FOOT.on = false; WX.at = () => 0; GS.storm = 0; GS.hour = ${JAN}; true`); await sleep(1500);
+// v308: bare asphalt drags and sparks too (P.hard, scenarios/g3_hardroad.mjs), on and between the wheel tracks wherever the road's
+// picture is bare. This test is about the scraped stretch alone, so the bare-asphalt read is switched off here.
+await ev(`TLXRK.hardAt = () => 0; true`);
 ok(await ev(`TLXR.ready && !TLXR.err`), "roads ready");
 const temp = await ev(`TLXR.scrTemp()`); console.log("January clear temp", temp);
 ok(temp <= -9, "a clear January day reads " + temp + " degrees");
