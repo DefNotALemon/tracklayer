@@ -22,6 +22,52 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 18:50 — 16.1b2c1 landed: the other two ways to ride abroad, and three things the Nordkinn left behind there (no wood on another land's fell, no NO FERRY under the minimap, a mail sack is not handed in at a landing; v317) (G4) — 4aa4d5c
+
+Triage: reports 0431-0432 read (432 now). 0431 the used blades hold on v316. 0432 the boat kind abroad holds; its
+#2 (a boat left afloat at home, towable from another land) is the item already carried to 16.2, with the tester's
+suggestion to refuse the tow; its #3 (a boat record with `cond` null is read as it is) is noted under 16.1b2c2.
+No BLOCKER or BUG. So the pass took lane A's next slice, 16.1b2c, and split it: this part, and the landing's own
+look (16.1b2c2: world content, its own pass).
+
+- **Test first**: `x16_ways.mjs` run on the tree as it was on main (20b7a2e): 6 failing lines, then it stopped on
+  an error of the test's own. The proving ground had 263,303 ground cells of birch wood, 26,000 birches and 22,000
+  pines; the minimap's line read "NO FERRY · MAIL empty"; a mail sack planted at the landing was gone within a
+  second (handed in: the landing is `depot`).
+- **Built** (tracklayer.js only):
+  1. `woods` in the region row (`NORDKINN_WOODS`: `shelter`, `birch`, `pine`, `pineZ`), read by genWorld,
+     buildTrees and buildPines; null for the proving ground. The Nordkinn's are the old numbers in the old order.
+  2. `updMailHud`: with no quay the line names no ferry and no empty sack, and hides when it has nothing to say.
+  3. `mailHandIn` only with `build.quay`.
+  4. Pad and touch needed no game change: they worked.
+- **Numbers** (`x16_ways.mjs`, 42 checks): 6 failing lines on main -> 0. Home, before and after: ground `8448a19c`,
+  fresh `ef41096f`, bio `8d258bbe`, 25,560 birches (hash `31bd63ba`), 14,291 pines (hash `59829fa4`): identical.
+  Proving ground: wood cells 263,303 -> 0, birches 26,000 -> 0, pines 22,000 -> 0; the minimap's line 19 px
+  -> 0 px; with a sack "MAIL 3 $40", cash unchanged. Pad: 175 m ridden on the trigger, pack 1.0 behind, "LB: get
+  on the sled" / "L1: get on the sled", "LB: get in the skiff". Touch: 178 m on the GAS pedal, "tap GET ON".
+- **Gate** (one run each): smoke, x1_save, x16_ways, x16_proving, x16_region, x16_boats, x16_words, x16_audit,
+  g3_pines, g1_treewell, x16_monday: each exit 0, fails 0, page errors none. Not run: x16_books, the `_break`
+  scenarios, any scenario of the mail sack at home (the hand-in's new condition is true there).
+
+Stills looked at (`~/.hermes/cache/scratch/tlloop/a19/r2/`): `01_landing_foot_minimap` (on foot at the landing,
+the dial with nothing under it but its own caption, bare fell), `04_touch_aboard` (seated in the skiff beside the
+jetty, GET OFF pill, pedals). Before, `a19/r0/03_touch_fell`: trees on the far right of the fell.
+
+Found and not fixed:
+- Aboard the skiff on touch the HOP, LEAN and WHEELIE chips still show (`04_touch_aboard`). The same at home; it
+  is the boat kind's (lane C). For a tester to file.
+- The on-foot line on touch is "tap GET ON" beside the skiff too: it does not say what you get on. That is
+  `keyHint`'s rule for touch everywhere; left.
+
+Not verified: the Switch pad's names there; a real finger or a phone-sized viewport (the test dispatches pointer
+events on the controls at 1280x720); `01`'s grey lumps far out on the fell were not identified (rocks are off in
+that row); the proving ground's snow where the wood stood was sampled for numbers, not looked at.
+
+No README change: no player can reach another land yet.
+
+Next for lane A: 16.1b2c2 (the landing's own look: jetty, hut, fuel drum, noon and night stills, the far
+skyline), then 16.2.
+
 ## 2026-12-01 18:10 — 16.1b2b3b landed: the boat kind abroad (one jetty at the landing, no village jetties, no boatyard; a boat on the hard at home is left alone; the words name the jetty that is there; tlx-boats v11, tlx-seafish v3) (G4) — cc2f806
 
 Triage: reports 0428-0430 read (430 now): 0428 the Staff app holds (lane B's), 0429 the driveway statement carries
