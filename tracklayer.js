@@ -835,6 +835,20 @@ function farRefresh() {
   }
   pa.needsUpdate = true; far.geometry.computeVertexNormals();
 }
+/* The far terrain's height AS DRAWN at any point: the flat triangle of its 8 m grid that lies over (x, z), split the way
+   buildGridIndex splits it. Not groundAt + fresh snow: that reads the 4 m grid the far mesh skips every second node of,
+   and on a road bench cut into a hillside the drawn triangle stands up to a metre above it. A road that rode up to the
+   4 m reading lay under the far snow from the patch's edge outward, and the snow "loaded out" as the fine patch came
+   (Owner note 1 Dec 2026). The road kit (tlx-roadkit.js) rides on this past the patch. */
+function farMeshY(x, z) {
+  const n = (GN - 1) / 2 + 1;
+  const gx = clamp((x + HALF) / (GRES * 2), 0, n - 1.001), gz = clamp((z + HALF) / (GRES * 2), 0, n - 1.001);
+  const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j;
+  const Y = (ii, jj) => { const k = jj * 2 * GN + ii * 2; return bio[k] === 3 ? Math.min(ground[k], SEA - 1.5) : ground[k] + freshG[k]; };
+  const a = Y(i, j), b = Y(i + 1, j), c = Y(i, j + 1), d = Y(i + 1, j + 1);
+  if ((i + j) & 1) return fz >= fx ? a + (d - c) * fx + (c - a) * fz : a + (b - a) * fx + (d - b) * fz;   // split a-d
+  return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);    // split b-c
+}
 function buildFar() {
   const step = 2, n = (GN - 1) / step + 1;   // 8 m far-terrain grid
   const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), mlt = new Float32Array(n * n * 3), mlT = new Float32Array(n * n);
@@ -17938,7 +17952,7 @@ function initExpansion() {
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
     world: { id: TLX.HOME, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
-      farSurf: (x, z) => groundAt(x, z) + sampleG(freshG, x, z),   /* the far terrain's own height (ground + fresh snow, 8 m grid): the road kit rides up to it at a distance */
+      farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
       // roads (3.1): routing round houses, the doors to plow to, trees cleared for the road, the chart under the Map app
       laneRoute, townStreetNear, doors: KIT.doors, STATIONS, clearTree, map: { canvas: mapBg, scale: M2SRC },

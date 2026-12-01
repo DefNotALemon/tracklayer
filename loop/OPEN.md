@@ -11,7 +11,7 @@ the cron list and the usage governor):
 
 ## Build order (Lemon, 27 Nov 2026: "i wanat the older asks done first")
 The chat builder (one at a time) takes the oldest open asks before any newer direction, oldest first:
-0. FIX (1 Dec, Lemon, same distance-band family as 1 and 2): far roads show snow on the asphalt that disappears as you ride closer; it must not be there at any distance (LOOP.md Owner notes 1 Dec part 1).
+0. FIX (1 Dec, Lemon, same distance-band family as 1 and 2): far roads show snow on the asphalt that disappears as you ride closer; it must not be there at any distance (LOOP.md Owner notes 1 Dec part 1). BUILT by lane A (v307, 1 Dec, test `g3_roadfar`): stays listed until a supervising session and Lemon have looked at it in play.
 1. FIX (a defect, not a feature): get rid of the visible line 9-12 m out where the snow changes; no ring or band at any distance (26 Oct).
 2. FIX (a defect, not a feature): mountains now look grey from far and turn white up close; they must stay the same snow colour at every distance (26 Oct; Lemon 27 Nov: "the mountains should stay the same color ... those two are bad things").
 3. Upgrade every old animation to the realistic rule: walker, wader, crash/get-up, skier, passengers (30 Oct).
@@ -89,7 +89,7 @@ running beside this under the governor.
 - G7 leftovers: two flaky tests under load (`h1_life` fire prompt null, `h2_reels` aurora place), reel defects (H2R-b), ski rescue odds never measured in real play.
 
 ## 1 Dec 2026 asks (Lemon)
-- [ ] Road snow LOD pop: no snow on a road at a distance that isn't there up close (fix, in build order as 0).
+- [ ] Road snow LOD pop: no snow on a road at a distance that isn't there up close (fix, in build order as 0). Built v307 (lane A), not yet checked by a supervising session.
 - [ ] Lugged snowmobile track print in snow; covered back in behind you in very deep snow.
 - [ ] Track print left on dirty/muddy roads.
 - [ ] Bare cement/asphalt slows a snowmobile; studs/metal runners throw sparks.

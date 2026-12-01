@@ -214,13 +214,21 @@ function makeMaterial(patchMode) {
   m.defines = lowQ ? { RK_LOW: 1 } : {}; if (patchMode) m.defines.RK_PATCH = 1;
   m.onBeforeCompile = sh => {
     sh.uniforms.uWinter = RK.U.uWinter; sh.uniforms.uWet = RK.U.uWet; sh.uniforms.uDry = RK.U.uDry;
-    sh.vertexShader = "attribute vec4 aRd; attribute vec4 aEx; attribute vec4 aFx; varying vec4 vRd; varying vec4 vEx; varying vec4 vFx; varying vec3 vWP;\n#ifdef RK_PATCH\nattribute vec4 aPa; attribute vec4 aPb; varying vec4 vPa; varying vec4 vPb;\n#endif\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+    sh.uniforms.uPatch = (W && W.farPatch) || { value: new THREE.Vector4(-1e6, -1e6, -1e6, -1e6) };
+    sh.vertexShader = "uniform vec4 uPatch; attribute vec4 aRd; attribute vec4 aEx; attribute vec4 aFx; varying vec4 vRd; varying vec4 vEx; varying vec4 vFx; varying vec3 vWP;\n#ifdef RK_PATCH\nattribute vec4 aPa; attribute vec4 aPb; varying vec4 vPa; varying vec4 vPb;\n#endif\n" + sh.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
       vRd = aRd; vEx = aEx; vFx = aFx;
       #ifdef RK_PATCH
       vPa = aPa; vPb = aPb;
       #endif
-      float rkD = distance((modelMatrix * vec4(position, 1.0)).xyz, cameraPosition);
-      transformed.y += aFx.y * smoothstep(40.0, 105.0, rkD) + 0.0022 * rkD;
+      /* the road sits on whatever ground is DRAWN under it: the fine snow patch near the rider (its real, plowed height),
+         the far terrain past the patch (aFx.y is how far that stands above the road). The patch is a rectangle round the
+         rider, so the ride-up is by that rectangle, complete from 5 m inside its edge outward (the far terrain only
+         sinks away under the patch a few metres in), and no longer a slow ease by camera distance that left the road
+         under the far snow from 45 to 100 m out (Owner note 1 Dec 2026: snow on the road that vanished as you rode up). */
+      vec3 rkW = (modelMatrix * vec4(position, 1.0)).xyz;
+      float rkD = distance(rkW, cameraPosition);
+      float rkIn = min(min(rkW.x - uPatch.x, uPatch.z - rkW.x), min(rkW.z - uPatch.y, uPatch.w - rkW.z));
+      transformed.y += aFx.y * max(smoothstep(40.0, 105.0, rkD), 1.0 - smoothstep(5.0, 12.0, rkIn)) + 0.0022 * rkD;
       vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader.replace("void main() {", GLSL_HELP + "\nvoid main() {")
       .replace("#include <color_fragment>", `#include <color_fragment>

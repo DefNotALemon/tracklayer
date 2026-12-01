@@ -773,7 +773,8 @@ In winter the council keeps them plowed: a 6.2 m crowned asphalt road (RD1: worn
 faded yellow centre line and white edge lines, gravel shoulders, packed snow and ice with bare tracks in winter, a plow bank
 each side, bare asphalt in summer, a rounded turning place where it ends) sunk below the snow either side, with red snow poles in
 pairs every fifty metres (every 25 m in bends) with a white reflector field that glows in your headlight, to steer by when the
-light goes flat. The pickup is at home on them. The one exception is the road over **Ifjordfjellet**
+light goes flat. A road shows the same from 300 m as from 5 m: past the fine snow round you it lies on top of the far snow,
+never under it, so no snow sits on a far stretch that isn't there when you reach it. The pickup is at home on them. The one exception is the road over **Ifjordfjellet**
 from Lebesby to Ifjord: it is shut for the winter, so it is just a line of poles across deep snow.
 The roads are drawn on the Map and the minimap in orange; the shut one is dashed.
 
