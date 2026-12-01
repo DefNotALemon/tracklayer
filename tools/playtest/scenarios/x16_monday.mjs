@@ -76,7 +76,7 @@ const a3 = await J(`({ rg: RG.id, marked: TLX.systems.filter(d => d.mondayAway).
   cash: GS.cash, crew: TLX.state("staff").crew.length, own: Object.keys(TLX.state("prop").own), re: Object.keys(GS.re.own), reX: RE_CABINS.filter(c => c.x !== undefined).length, layer: 0 })`);
 console.log("3", JSON.stringify(a3));
 ok(a3.rg === "proving" && errors.length === 0, "3 the same save boots in the proving ground with no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 400) : ""));
-ok(JSON.stringify(a3.marked) === JSON.stringify(["police", "prop", "staff"]) && a3.on.every(v => v === false), "3 three systems are off here and marked to settle their Monday: " + a3.marked.join(", "));
+ok(JSON.stringify(a3.marked) === JSON.stringify(["housing", "plow", "police", "prop", "staff"]) && a3.on.every(v => v === false), "3 the systems that are off here and marked to settle their Monday (three since 16.1b2a, housing and plow since 16.1b2b1): " + a3.marked.join(", "));
 ok(a3.apps.length === 0 && a3.reX === 0, "3 none of their apps is on the tablet and no cabin stands here");
 ok(a3.cash === 20000 && a3.crew === 2 && a3.own.join() === "slettnes" && a3.re.join() === "fjellbu", "3 the books came along: $20,000, two on the payroll, the listing, the cabin");
 {
@@ -96,7 +96,7 @@ const A = await twoMondays();
 console.log("4 away", JSON.stringify(A));
 ok(errors.length === 0, "4 two weeks of clock abroad with no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 400) : ""));
 ok(A.mon.length === 2 && A.mon[0].d === H.mon[0].d && A.mon[1].d === H.mon[1].d, "4 the same two Mondays (" + A.mon.map(m => m.d).join(", ") + ")");
-ok(A.wages.length === 2 && A.wages[0] === H.wages[0] && Math.abs(A.wages[1] - H.wages[1]) <= 2 && A.owedW === 0, "4 wages: $" + A.wages[1] + " then $" + A.wages[0] + " abroad, $" + H.wages[1] + " then $" + H.wages[0] + " at home");
+ok(A.wages.length === 2 && Math.abs(A.wages[0] - H.wages[0]) <= 2 && Math.abs(A.wages[1] - H.wages[1]) <= 2 && Math.abs(sum(A.wages) - sum(H.wages)) <= 1 && A.owedW === 0, "4 wages: $" + A.wages[1] + " then $" + A.wages[0] + " abroad, $" + H.wages[1] + " then $" + H.wages[0] + " at home (paid by the hour: the first Monday falls inside one 1.5 h step of the test's clock, so a dollar may land in either week; the two weeks' sum is the same)");
 {
   // the listing's nights: a night counted just before or just after the Monday's statement lands in this week or the next, so the weeks are compared as a whole
   const tA = sum(A.lets.map(q => q.rent)) + A.pend.acc, tH = sum(H.lets.map(q => q.rent)) + H.pend.acc, nA = sum(A.lets.map(q => q.n)) + A.pend.n, nH = sum(H.lets.map(q => q.n)) + H.pend.n;

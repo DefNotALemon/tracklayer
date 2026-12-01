@@ -939,7 +939,52 @@ function stShow(a) {
   out.push(...run.reverse());
   return out;
 }
-function conMonday(week) {
+/* ---- 16.1b2b1: a road contract's Monday in another land ----
+   The roads' snow is the Nordkinn's and is not simulated while you are abroad (tlx-roads is off there), so nobody can
+   count the stretches a hired driver opened. A driver who is working (wages paid) earns the road its RECORD instead:
+   the mean, over the statements on file for that road (the last three weeks at most), of what the driver's own
+   stretches brought you. From this build a statement line carries that sum (`dc`); an older line gives it from its
+   metres and the driver's count. A driver in a truck of YOURS burns its diesel and wears its cutting edge for the
+   metres of the record, and does only the share of it the tank allows (dry or ragged: nothing). A road with no
+   record yet earns nothing, and a road with no driver, or one whose wages are owed, waits: its clocks stand still
+   and the week neither strikes a warning off nor adds one; the return home is a long sleep to conStep, which applies
+   the contract's own rule once. conAway adds the week's sum to the contract's week and conMonday writes the line
+   (marked `away`). Called from the system's monday when TLX.here("plow") is false; touches nothing in the scene. */
+function conAwayEst(s, c, m) {
+  const pos = v => (Number.isFinite(v) && v > 0 ? v : 0), SEG = (window.TLXR && TLXR.ROADS && TLXR.ROADS.seg) || 400, sh = pdrShare(m);
+  const lines = stKeep(s.conLast).filter(q => q.road === c.name && !q.gone);
+  if (!lines.length) return { pay: 0, m: 0, dn: 0, n: 0 };
+  let pay = 0, mm = 0, dn = 0;
+  for (const q of lines) {
+    const tm = pos(+q.m), n = pos(+q.dn), md = Math.min(tm, n * SEG), my = tm - md;
+    pay += Number.isFinite(q.dc) ? Math.min(pos(+q.pay), pos(q.dc)) : md > 0 ? pos(+q.pay) * sh * md / (my + sh * md) : 0;
+    mm += md; dn += n;
+  }
+  return { pay: pay / lines.length, m: mm / lines.length, dn: dn / lines.length, n: lines.length };
+}
+function conAway(week) {
+  const s = S(); if (!s || !obj0(s.con) || !api) return;
+  conTidy(s); if (!obj0(s.pdr)) s.pdr = {};
+  for (const id of Object.keys(s.con)) {
+    const c = s.con[id], m = pdrOf(id), k = pdrSkill(m, id); c.aw = -1;                   /* -1: nobody worked it, the week waits */
+    if (!(k > 0)) continue;
+    c.aw = 0;
+    const e = conAwayEst(s, c, m); let q = obj0(s.pdr[id]) ? s.pdr[id] : null, f = 1;
+    if (!q) q = s.pdr[id] = { st: "home", p: 0, w: 0, n: 0, cash: 0, wkN: 0, wkCash: 0, who: m.id, truck: null, f0: 0, told: "", why: "", rc: false, hold: false };   /* as pdrRun makes it: the week's count and sum live here */
+    if (pdrMine(m)) {
+      const T = pdrRec(q.truck), b = T ? s.blades[T.uid] : null;
+      if (!T || !bladeOf(T.uid) || condOf(T.uid) < BL.ragged) continue;
+      const burn = pdrDef(T).burn || 1, pas = pdrPasses(T.uid), L = e.m / 1000 * burn * (PDR.lkm[1] * pas + PDR.lkm[0]);
+      f = L > 0 ? Math.max(0, Math.min(1, (T.fuel - PDR.spare) / L)) : 0;
+      T.fuel = Math.max(0, T.fuel - L * f); if (b) b.cond = Math.max(0, condOf(T.uid) - e.m * f * pas / BL.wearM);
+    }
+    const pay = Math.round(e.pay * f); if (!(pay > 0)) continue;
+    api.GS.cash += pay; c.wk += pay; c.wkM += e.m * f; s.conPaid = (s.conPaid || 0) + pay; c.aw = 1;
+    q.wkN = (+q.wkN || 0) + Math.round(e.dn * f); q.wkCash = (+q.wkCash || 0) + pay;
+  }
+  conMonday(week, true);
+}
+function conMonday(week, abroad) {
   const s = S(); if (!s || !s.con) return; const ids = Object.keys(s.con), kept = Array.isArray(s.conWk) ? s.conWk.filter(obj0) : []; s.conWk = [];
   if (!ids.length && !kept.length) return;                                       /* beta 0337: a week's pay on a road no longer held still gets its line */
   const d = week && week.label || "", pos = v => (Number.isFinite(v) && v > 0 ? v : 0); let pay = 0, m = 0, off = 0;
@@ -950,14 +995,16 @@ function conMonday(week) {
     pay += pos(e.pay); m += pos(e.m);
   }
   for (const id of ids) {
-    const c = s.con[id], lapsed = c.clean && c.strikes > 0; if (lapsed) { c.strikes--; off++; }
-    const q = s.pdr && s.pdr[id]; let dn = q ? q.wkN : 0; if (q) { q.wkN = 0; q.wkCash = 0; }
+    const c = s.con[id], aw = abroad ? c.aw | 0 : 1, lapsed = c.clean && c.strikes > 0 && aw >= 0; if (lapsed) { c.strikes--; off++; }   /* 16.1b2b1: abroad a week nobody worked strikes nothing off */
+    delete c.aw;
+    const q = s.pdr && s.pdr[id]; let dn = q ? q.wkN : 0; const dc = q ? Math.round(pos(q.wkCash)) : 0; if (q) { q.wkN = 0; q.wkCash = 0; }
     for (const e of kept) if (e.id === id) { c.wk += pos(e.pay); c.wkM += pos(e.m); dn += Math.floor(pos(e.dn)); }
-    s.conLast.unshift({ d, road: c.name, pay: c.wk, m: Math.round(c.wkM), w: c.strikes, lapsed, dn });
-    pay += c.wk; m += c.wkM; c.wk = 0; c.wkM = 0; c.clean = true;
+    const line = { d, road: c.name, pay: c.wk, m: Math.round(c.wkM), w: c.strikes, lapsed, dn, dc }; if (abroad) { if (aw > 0) line.away = 1; else if (!(c.wk > 0)) line.away = 2; }   /* dc: what the driver's stretches brought you; away 1 = paid by the record, 2 = nothing earned abroad */
+    s.conLast.unshift(line);
+    pay += c.wk; m += c.wkM; c.wk = 0; c.wkM = 0; if (aw >= 0) c.clean = true;
   }
   s.conLast = stKeep(s.conLast); api.save(); conRefresh();
-  setTimeout(() => { try { api.TABLET.notify({ app: "plow", kind: "good", title: `Kommunen · week to ${d}`, body: `Plow contracts: ${api.fmtCash(pay)} for ${(m / 1000).toFixed(1)} km opened${off ? " · a warning struck off" : ""}`, ttl: 8 }); } catch (e) { } }, 1500);
+  setTimeout(() => { try { api.TABLET.notify({ app: abroad ? undefined : "plow", kind: "good", title: `Kommunen · week to ${d}`, body: abroad ? `Plow contracts while you are away: ${api.fmtCash(pay)}, your drivers' roads by their record${off ? " · a warning struck off" : ""}` : `Plow contracts: ${api.fmtCash(pay)} for ${(m / 1000).toFixed(1)} km opened${off ? " · a warning struck off" : ""}`, ttl: 8 }); } catch (e) { } }, 1500);
 }
 function conWork(c, r) {                                                         // what is waiting on a contract road: { n, m, shut, h (longest clock), near (the stretch nearest you) }
   const P = api.FOOT.on ? api.FOOT : api.P, o = { n: 0, m: 0, shut: 0, h: 0, near: null }; let bd = Infinity;
@@ -2164,7 +2211,7 @@ function appRender(el) {
   }
   h += drvCards(U, s, has, mul, cash);                                           // 4.2b1: the driveways
   h += lotCards(U, s, has, mul, cash);                                           // 4.2c1: the lots
-  if (s.conLast.length) h += U.sec("Statements", "") + `<div class="tsml2">${stShow(s.conLast).map(q => `<div class="tsm2 tprow"><b>${U.esc(String(q.d || ""))}</b><span>${U.esc(String(q.road || ""))} · ${Number.isFinite(q.n) ? Math.round(q.n) + " cleared" : ((+q.m || 0) / 1000).toFixed(1) + " km"} · +${cash(+q.pay || 0)}${q.dn > 0 ? ` · ${Math.round(q.dn)} by your driver` : ""}${q.lapsed ? " · a warning struck off" : ""}${q.gone === "taken" ? " · taken back by the kommune" : q.gone === "back" ? " · handed back" : ""}</span>${q.w ? U.chip(`WARNINGS ${q.w}`, "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
+  if (s.conLast.length) h += U.sec("Statements", "") + `<div class="tsml2">${stShow(s.conLast).map(q => `<div class="tsm2 tprow"><b>${U.esc(String(q.d || ""))}</b><span>${U.esc(String(q.road || ""))} · ${Number.isFinite(q.n) ? Math.round(q.n) + " cleared" : ((+q.m || 0) / 1000).toFixed(1) + " km"} · +${cash(+q.pay || 0)}${q.dn > 0 ? ` · ${Math.round(q.dn)} by your driver` : ""}${q.away === 1 ? " · while you were away, by the road's record" : q.away === 2 ? " · you were away: nothing earned" : ""}${q.lapsed ? " · a warning struck off" : ""}${q.gone === "taken" ? " · taken back by the kommune" : q.gone === "back" ? " · handed back" : ""}</span>${q.w ? U.chip(`WARNINGS ${q.w}`, "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
   h += `<p class="tnote2">A road you sign for is yours: the council's plow stays home on it. Every 400 m stretch your blade opens (both sides of the centre line, or one pass with a blade 3 m wide) pays at once, in full inside ${PLC.fullH} hours of the weather easing and down to half after ${PLC.lowH}. A stretch left shut ${PLC.lateH} hours, or slept through, is opened by the kommune's own truck and is a warning. ${PLC.strikes} warnings and the road is taken back; a week without one strikes a warning off. Handing a road back does not clear its warnings (the kommune keeps them on file for when you sign again), and handing one back with a stretch shut ${PLC.lateH / 2} hours or more is a warning itself. A plow driver hired in the Staff app works a road of yours whenever snow lies on it. One with their own truck keeps ${Math.round(PDR.cut * 100)}% of what the kommune pays for the stretches they open, the rest yours; one without drives a truck of yours that you assign on their card, and then all the pay is yours and so are the diesel and the cutting edge. Either way a slow driver's late stretches are still your warnings.</p>`;
   el.innerHTML = `<div class="tapp">${h}</div>`;
   for (const b of el.querySelectorAll("[data-act^='pls:']")) b.addEventListener("click", () => conSign(b.dataset.act.slice(4)));
@@ -2995,7 +3042,11 @@ TLX.register({
       badge: () => { const s = S(); return s && ((s.con && Object.keys(s.con).some(id => Object.keys(s.con[id].due || {}).some(k => s.con[id].due[k][1]))) || winOpen().length || strOpen().length) ? "!" : ""; },
       render: appRender });
   },
-  monday(week) { conMonday(week); drvMonday(week); lotMonday(week); winMonday(); strMonday(); },
+  /* 16.1b2b1: in another land the road contracts settle by conAway. The drives, the lots and the two window clocks
+     pay for snow you moved yourself: nothing accrues abroad and their week stays open until you are home. */
+  mondayAway: true,
+  away(a) { api = a; },
+  monday(week) { if (TLX.here && !TLX.here("plow")) { conAway(week); return; } conMonday(week); drvMonday(week); lotMonday(week); winMonday(); strMonday(); },
   tick,
   save() { tidy(); }
 });

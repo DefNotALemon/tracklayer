@@ -467,6 +467,16 @@ TLX.register({
     tAcc += dt; if (tAcc >= 1) { const d = tAcc; tAcc = 0; try { dayStep(); } catch (e) { if (!window.TLXH.err) console.error("TLX housing", e); window.TLXH.err = String(e); } fxSync(false); void d; }
     warmth(dt);
   },
+  /* 16.1b2b1: in another land the flat is still yours and the days still go by for it: the rent and the property
+     charge are taken on Mondays, arrears and a notice to quit run, the landlord mends (or does not), things break.
+     dayStep is hooked to the midnight (no tick runs here); nothing is built, no door, no app. Home again the tick's
+     dayStep finds the day already counted. */
+  mondayAway: true,
+  away(a) {
+    api = a; clean();
+    const s = S(); if ((s.dT === null || s.dT === undefined) && (s.ten || Object.keys(s.own).length) && a.CAL) s.dT = day();   /* a save made before the first day was counted: the count starts today, as the tick would have started it at home */
+    if (a.CAL && a.CAL.onDayChange) a.CAL.onDayChange(() => { if (!on()) return; try { dayStep(); } catch (e) { if (!window.TLXH.err) console.error("TLX housing away", e); window.TLXH.err = String(e); } });
+  },
   monday() { }
 });
 window.TLXH = { H, LL, UNITS, state: S, sign, buy, sell, report, fix, complain, canComplain, moveOut, payDebt, dayStep, settle, dayOf, lease, canSign, defsOf, openDefs, heatOk, weekOf, PROV, err: null };
