@@ -22,6 +22,37 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 13:10 — Milestone 16 (world streaming) claimed by lane A and designed: seven slices, nothing built (docs only) (G4) — feec608
+
+Triage: reports 0409 and 0410 read (410 now), no BLOCKER or BUG. 0409: the mud print holds on all six tracks and through a
+reload. 0410: `x4_lots` green on v310; `x4_lots_break` sections 3-4 and `x4_lots_night_pad_beta` step 4 fail from the
+tests' own setup (a snowed-in lot handed back is a miss; a held heap is not paid), not from the game: test debt, not done
+this pass. Lane A's list (3.5, 4, 5.4) is done and no lane had claimed the unowned work, so by the Lanes rule lane A wrote
+its claim on milestone 16 into the Lanes table, pushed that alone (feec608), then wrote the design, which is the pass.
+
+- **Measured first** (`~/.hermes/cache/scratch/tlloop/m16d/probe.mjs`, two runs): the world is one fixed 8192 m square,
+  five whole-map arrays of about 46 MB filled once (`baseH` 0.44 microseconds a sample: 1.9 s for the square, 0.46 s for
+  a 2 km strip), built once with no teardown (about 9,560 objects, 3,965 yards, 33 systems, 11 s from title to play),
+  `farRefresh()` 95 ms, the fine snow already streamed (49-51 chunks alive). East and west edges are all sea, north
+  342 of 400 samples, south 135 of 400. The edge is a silent clamp at `HALF - 24`.
+- **The Nordkinn's fingerprint**, the same on both runs: ground `8448a19c`, freshG `ef41096f`, bio `8d258bbe`, 20 sites
+  (sum 3x + 7z = -97304.756), 3,965 yards. Every slice of 16 asserts it: that is the test for "plays exactly as before".
+- **Decided** (defaults, in EXPANSION.md "Design notes for 16" and its Decisions list): one region loaded at a time, a
+  region change is a save and a clean reload under the slot lock (no live swap: nothing has a teardown); a bigger region
+  is the same square as a window that moves 2048 m at a time over absolute coordinates (not a floating origin); `wild()`
+  0..1 for "wilder the further out"; edges warn then turn back; "sea west" read as the Nordkinn's western sea being the
+  way out; the test region `proving` is reachable only from the mod menu and the harness.
+- **Slices**: 16.1a region table with only the Nordkinn (refactor), 16.1b the proving ground boots, 16.2 travel and what
+  stays where, 16.3a the grid learns an origin (refactor), 16.3b the window moves, 16.4 wilder further out + edges,
+  16.5 Map, sky and the full regression. Each has its asserts written.
+
+Not verified, and said so in the design: how many base-game readers fall over without a town (16.1b's size; it splits by
+subsystem if the first boot shows too many); whether milestone 9's skip settlement can be reused for a crossing; what
+`blackout()` charges (the turn-back's default cost); the 120 ms worst-frame budget for a window move is a target, not a
+measurement. No game file changed: no gate run beyond the probe (exit 0, page errors none), no version bump.
+
+Next for lane A: 16.1a.
+
 ## 2026-12-01 12:40 — x9_seasons green again: the four-wheeler's test line is clear for its whole length (test only, lane A) (G4) — 0d5f42d
 
 Triage: reports 0407 and 0408 read (408 now), no BLOCKER or BUG (0407: firing a roped driver drops the rope cleanly, two

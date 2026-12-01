@@ -352,6 +352,7 @@ cash), Aurora 478 (rig player). Gaps 4/4/5/5/6/8/14/14 deliveries.
       and that slot's own game is lost: `go` must return at once while `TLSLOT.lock` is set, and the panel's buttons go dead on
       the first click. #2: an imported file is only checked for a `save` object (`cash: "lots"` loads as a string): coerce the
       numeric fields on import and load. Tester's scenario: `i9_slots_break_beta.mjs`.
+- [ ] G4 4.2c1 (beta 0410 #2-#5, test only + one POLISH, lane A): `x4_lots_break` sections 3-4 fail from their own setup (section 1's storm leaves the lot snowed in, so the drop is a second miss and the retake is refused: clear `lot.hosp.s` and `due` before the drop, retake a lot not on the penalty list); `x4_lots_night_pad_beta` step 4 predates held heaps (`TLX.setOn("plowheaps", false)` in its setup) and step 1 expects pad B to close the tablet from a lot card in one press (it is back one level since v303: accept two); check that a retake refused for a week says why in a toast.
 - [ ] G4 5.4c2b2 (beta 0363 #4 POLISH, lane A): the tow rope on a bogged driver's truck is drawn by which vehicle is current: on
       the sled (`swapTo(null)`, scripted) the rope mesh goes while the tow stays on. Needs a still from a real Q press first.
 - [x] G4 (builder, lane A, stale scenarios found gating 0320; fixed tlx-vehicles v41, lane A): `x2_standstart.mjs` and
@@ -902,4 +903,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       between (`buildFishShops`, `buildHospital`, `buildLanes`, every tlx system's `init`). The helsesenter's search
       reads the queued lamps since v306; check the others when a route or a lamp moves.
 
-Last triaged report: 408
+Last triaged report: 410

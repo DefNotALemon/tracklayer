@@ -17,6 +17,7 @@ What comes after this expansion is already decided: The Northern Front, `loop/NO
 | 5 | Staff | 5.1 landed (v221): Staff app, applicants for caretaker jobs at your depot cabins, hire, let go, Monday wages pro rata, wages owed; 5.2 landed (tlx-staff v2): interviews in a chat, oversellers slip and get caught, references check out, wage offers and patience; beta 0173 #1 null entries fixed; 5.3 landed (tlx-staff v3): happiness, praise/criticism in person, raises and raise requests, notice and quitting, option walkout; next: milestone 6 (lane B; 5.4 plow drivers is lane A's) |
 | 6 | Upkeep and lighthouses (lane B) | 6.1a landed (v229, tlx-property v1): dust and grit at your depots, sweeping and dusting by hand, cleaning kits, caretakers clean; beta fix 0186 #1 the broom is one 1.45 m length instead of stretching 1.5-1.9 m with each stroke (tlx-property v2); 6.1b landed (v235, tlx-property v3): Real Estate has a page per property type, Slettnes lighthouse station is for sale (keeper's house + tower room, each room its own dirt, let by the night, caretaker); 6.1 done; 6.2a landed (v236, tlx-lights v1): the lamp at Slettnes burns paraffin while the sun is down, 180 L tank, drums ordered in the Lights app and hauled from the quay, pumped in by hand, relit by hand, Monday stipend by lamp hours; 0196 #3 dropped (no save holds a position: every reload, from anywhere, starts on the sled at the quay; a base-game design question, not a 6.1b bug); 6.2b landed (tlx-lights v2, tlx-property v4): two smaller sea lights for sale, Finnkirka ($4,400) and Kinnarodden ($5,200), a lantern hut each with its own flash, 80 L tank, $6 / $7 a lamp hour, drums ordered and hauled per light: 6.2 done; 6.3a landed (tlx-lights v3): a keeper's job at every light you own, hired in the Staff app, who pumps a drum into a low tank and relights the lamp on their rounds (every 4-25 h by how hard they work); 6.3b1 landed (tlx-lights v4): one oil driver's job on the run from the quay, hired in the Staff app, who hauls the drums you have paid for out to your lowest light two a trip, waits out weather over their limit (and is late), and with the standing order on orders the drums too: a kept light with a driver runs itself; 6.3b2a landed (v257, tlx-lights v5): the run to each light is a real line over the ground that never touches the sea, the haul goes at a sled's own pace (52 km/h loaded, 65 empty: 4 to 7.5 game hours out), and the driver's sled is there to meet (a dark red tourer, a freight sledge with the drums, the driver in the saddle, a headlamp at night, a pressed track, parked and solid at the quay between trips); beta 0330 #5 closed; 6.3b2b landed (v259, tlx-lights v6): the driver on foot: at a light they get off, carry the drums to the oil store's door one at a time on the shoulder (the walker's own gait, a trodden path behind; the stop is part of the trip, 1.4 to 1.9 game hours with two drums), stand by the parked sled at the quay, and can be hailed with the use control and talked to in person wherever they are stopped; 6.3b2c landed (tlx-lights v7): the driver swings off the saddle and back on (a simulated body: pinned boots and hands, a leg over the seat, no figure slid by its root) at a light and at the quay, and the sled brakes over its last 24 m instead of stopping dead; next: 6.3b2d (pulling away, turning round), 6.3c (options) |
 | 9 | Four seasons | 9.1-9.4 landed (v260, tlx-seasons v1, tlx-vehicles v38): the snow-free look as one uniform + two material colours (summer green, autumn gold and russet, frost), mud-season roads (grip, rolling, sled drag), playable summer and autumn with the skip on any day from the Seasons app and the winter's return on 1 Nov, the skip settling bills + dust + vehicle wear, and the four-wheeler / side-by-side / golf cart rows (pickup body for now) |
+| 16 | World streaming (lane A, claimed 1 Dec) | design written 1 Dec ("Design notes for 16"): one region loaded at a time, a region change is a save and a clean reload, a bigger region is the 8.2 km square as a window that moves 2 km at a time over absolute coordinates, the test region is `proving`; split into 16.1a (region table, Nordkinn only), 16.1b (the proving ground boots), 16.2 (travel and what stays where), 16.3a (the grid learns an origin), 16.3b (the window moves), 16.4 (wilder further out, edges), 16.5 (Map, sky, regression); the Nordkinn's fingerprint recorded for every slice to assert; nothing built yet; next: 16.1a |
 | 4-19 | everything else | not started (split across lanes A-D, see Lanes) |
 | 10 | Stores and gear (lane D) | 10.1 layers (v222), 10.2 winter store Sport & Vinter (v225, tlx-gear v2) landed; next for lane D: milestone 11 (Owner 14 Nov), then 10.3-10.4 |
 | 11 | Firearms and hunting (lane D) | 11.1a rifle model + gun shop Jakt & Våpen (tlx-guns v1; fills 10.5) landed; 11.1b in the field (v231, tlx-guns v2): shoulder / aim / fire on foot, clean-kill range, spooked herds, people and houses never down-range, dress the animal, the Game tab pays; 11.2 landed (v232, tlx-gunwheel v1, an ad hoc session): hold R / D-pad left / GUN opens the quick-customize wheel; 11.3 landed (v233, tlx-guns v3, tlx-gunwheel v2): four loads for the .308 (soft point, surplus ball, match, subsonic), one load in the magazine at a time, changed at the counter or from the wheel's sixth slot; beta fix 0188 #1 the wheel shuts when the tablet comes up; beta fix 0190 #1 + 0192 #1 (tlx-guns v4): nothing fires under Settings and Settings slings the rifle, the pack stays at 120 when rounds come back out of the magazine; next: 11.1c the rifle seen on you, 11.4 parts + a second frame |
@@ -2290,6 +2291,164 @@ keeps half its parcels in summer), vehicle wear beyond the skip (nothing wears w
 
 ### 16-19
 - [ ] 16 World streaming, proven on a bare test region; the Nordkinn loads and plays exactly as before; sea west.
+      Lane A (claimed 1 Dec). Design written 1 Dec, split into 16.1a / 16.1b / 16.2 / 16.3a / 16.3b / 16.4 / 16.5
+      below. Nothing built yet.
+
+#### Design notes for 16 (lane A, 1 Dec 2026)
+
+**What the world is today** (read from the code and measured with `~/.hermes/cache/scratch/tlloop/m16d/probe.mjs`
+on main at feec608, v310, headless):
+- One square, 8192 m a side, fixed at load: `WORLD` / `HALF` / `GN` = 2049 nodes a side on a 4 m grid. Five whole-map
+  arrays (`ground`, `freshG` Float32; `bio`, `lakeId`, `lakeT` Uint8), about 46 MB, filled once by `genWorld()` from
+  `baseH(x, z)` (0.44 microseconds a sample, so about 1.9 s for the 4.2 million nodes; a 2 km strip is about 0.46 s).
+- `boot()` builds everything once and never takes anything down: 1,616 scene children, about 9,560 objects, 7,470
+  meshes, 3,965 plowed yards and lanes, 20 sites, 33 tlx systems. Title to a playable frame is about 11 s here.
+- The far terrain is one 8 m mesh over the whole square (`buildFar`; `farRefresh()` costs 95 ms). The fine snow is
+  already streamed: 8 m chunks made on demand by `getChunk`, 49-51 alive at a time, in a table sized for the square.
+- The edge is a clamp: `P.x`, `FOOT` and the cab stop at `HALF - 24` with no word said. East and west edges are sea
+  along their whole length (400 of 400 samples), the north edge 342 of 400, the south edge 135 of 400 (the rest is fell).
+- The square's size is written into the code 175 times as `HALF` in tracklayer.js (17 in tlx files), `GN` 50 (36).
+- Position is not saved: every load starts on the sled at the quay (the 6.1b finding). So "arriving" in a region
+  needs no saved position either: you land at its landing.
+- The Nordkinn's fingerprint after boot (FNV-1a over the arrays' 32-bit words / bytes, the same on two runs):
+  ground `8448a19c`, freshG `ef41096f`, bio `8d258bbe`, 20 sites with sum(3x + 7z) = -97304.756, depot (-1300, -385),
+  3,965 yards. **This is what "the Nordkinn loads and plays exactly as before" means in a test**: every slice of 16
+  asserts these numbers, plus smoke and x1_save.
+
+**Decided here** (each a default; Lemon can overturn any of them):
+1. **One region is loaded at a time, and changing region is a save and a clean reload**, not a live swap. Nothing in
+   46,000 lines has a teardown, and a live swap would have to give one to 9,500 objects and 33 systems; the reload
+   is the path the save slots already use (v286, with a lock so the old game cannot write over the new one), it
+   costs about the 11 s a journey screen wants anyway (the ship's crossing, later the flight), and it leaves the
+   Nordkinn's own boot untouched, which is the cheapest way to prove it plays as before.
+2. **Inside a region that is bigger than the square, the square is a window that moves.** World coordinates stay
+   absolute (a house at x = 14,200 is always at 14,200; saves, seeds and the Map never see the window); only the
+   grid index maths learns an origin, `WO = { x, z }`, a multiple of 2048 m. The Nordkinn has `stream: false`, its
+   origin is (0, 0) for good, and `x - 0 + HALF` is the same float as `x + HALF`, so its arithmetic does not change.
+   Rejected: a floating origin (shifting every position when the window moves): every system that holds a place
+   would need a shift hook, and positions in a save would mean nothing.
+3. **The window moves a chunk (2048 m) at a time**, when the player is more than 1536 m from its centre on an axis:
+   there is always at least 2.5 km of built land ahead. The new strip is generated ahead of time in slices of at most
+   4 ms a frame into a spare buffer, then committed in one frame (a `copyWithin` of the kept three quarters, the
+   strip copied in, the far mesh's heights from a second buffer filled the same way).
+4. **"Wilder the further out"** is one number, `wild(x, z)` 0..1, from the distance to the region's settled core:
+   it scales relief, tree and rock density, animal density, and at 1 there are no roads, no cabins and no radio.
+5. **A region has an extent and edges** (Decision 9): past the extent the land goes on as drawn, the radio warns at
+   400 m, and a rider who carries on is turned back at a cost (the default: what `blackout()` charges a
+   rider who goes down out there today; 16.4 reads that rule and names the number). The Nordkinn's square keeps its silent clamp until 16.4, which gives it the same warning.
+6. **"Sea west"**, as read here: the Nordkinn's west edge is all sea already, and that sea is the way out (the ship
+   in 17, Decision 8); every later region is laid out with open sea on the side you arrive from. In 16 nothing
+   sails: the only door to the test region is the mod menu's Travel page and the test harness.
+7. **The test region is `proving`** ("the proving ground"): bare seeded fell, 16 km a side, sea along its west
+   side, one landing (a jetty, a fuel drum, a hut) and nothing else. It never shows in normal play. It stays in the
+   build after 16 as the place every later region slice is tested first.
+8. **Money, the calendar, the rider, the options and what you own are one game across regions.** Weather and the
+   sun are the region's own (its latitude; `WX` seeded by region). Things that stand somewhere carry the region
+   they stand in.
+
+**Slices** (each lands with its `x16_*.mjs`, smoke and x1_save; the fingerprint assert is in every one):
+
+- [ ] **16.1a The region table, with only the Nordkinn in it** (a pure refactor, proven by the fingerprint).
+      `REGIONS` beside the world constants in tracklayer.js: `{ id, name, lat, stream, extent, seed, lobes, fjord,
+      bays, shelf, lakes, land(x, z), base(x, z), sites(), landing, wild(x, z), build: { town, villages, stations,
+      schools, re, npcs, fish, hospital, lanes, rocks } }`. The Nordkinn's row is the constants and functions that
+      exist, by reference. `RG` = the current row, picked at the top of `boot()` from a peek at the save's
+      `x.region` (`TLX.peekRegion()`: read-only, never throws, unknown id = home). `genWorld`, `computeSites` and
+      the `build*` calls in `boot()` go through `RG`. `api.world.id` reads `RG.id`. No second row yet.
+      Asserts (`x16_region.mjs`): the fingerprint above to the last digit on a fresh game and on an old save (the
+      no-`x` save x1_save plants); `TLX.region()` is `nordkinn`; a save whose `x.region` names a region the
+      build does not know boots the Nordkinn, says nothing, and writes the same id back untouched (a newer build's
+      save is not damaged by an older one); scene children and yard count within the run-to-run scatter (1,616-1,619
+      children, 3,965 yards exactly); boot time within 10% of main's on the same machine in the same run
+      (`git archive origin/main` + `TL_SRC`).
+- [ ] **16.1b The proving ground boots.** The second row. Its `base()` is seeded fbm on a plateau that climbs from
+      a west shore; no lobes, fjord, bays, shelves or lakes; `build` all false. What the base game needs to stand
+      up without a town is found by booting it and is each a guard on `RG.build.*`, not a fake town: `depot` is the
+      landing (so the 207 readers of `depot` hold), `SITES` is the landing alone, the Parcels board, contracts,
+      NPC riders, SAR call-outs, tours, Bytteboden and Real Estate post nothing and their apps say "Nothing here.
+      The Nordkinn's board is a crossing away." `TLX.register` gains `regions` (default `["nordkinn"]`; `"*"` for
+      the systems that go with the rider: vehicles' own machine, gear, guns, gunwheel, seasons, haptics, camera,
+      paths, post, look): a system outside its region gets no `init` and no `tick`, its state rides in the save
+      untouched, and its `monday` still runs if it declares `mondayAway: true` (wages and rent do not stop because
+      you are abroad; such a `monday` may not touch the scene, and 16.2's audit checks each). Entry: the harness
+      (`reload()` on a save with `x.region = "proving"`) only.
+      Asserts (`x16_proving.mjs`): boots with page errors none; ground under the landing is land, the sea is west;
+      no house, lamp, road or yard in the scene (`KIT.doors` empty, `YARDS` 0, `TLXR.routes` absent or empty); the
+      sled rides 300 m, presses a trench (`packOf` > 0.5 behind it), the rider gets off, walks, gets on, on
+      keyboard, a pad and touch; every tablet app opens without a page error; a Monday passes; save, reload: still
+      the proving ground; a save planted back to `nordkinn` gives the fingerprint. Stills: the landing at noon and
+      at night, the fell 1 km in.
+- [ ] **16.2 Going between regions, and what stays where.** `TLX.travel(id, how)`: saves, sets the region, shows
+      the crossing card (name, how you went, the fare, hours on the clock), reloads under the slot lock. The mod
+      menu's Travel page lists regions (the only door in 16). What you take: the machine you are on or in, its
+      trailer and load (Lemon, 10 Nov: "the ship carries vehicles"); the clock moves on by the crossing's hours and
+      every skipped Monday settles (milestone 9's skip settles bills on a jump of days: read it and reuse it, or write
+      the settlement here if it is tied to the season skip). What stays: every other
+      vehicle record gets `rg` (missing = `nordkinn`) and is drawn, listed as "on the Nordkinn" and reachable only
+      in its own region; base-game place state that is saved (claims in hand, an accepted job) is handed back or
+      failed by its own rule at the gangway, with a card that lists what you are leaving before you confirm.
+      The audit: every tlx system's `regions`, `mondayAway` and saved positions are listed in a table here, and each
+      `mondayAway` system's `monday` is run in the proving ground by the scenario.
+      Asserts (`x16_travel.mjs`): out and back leaves cash, rank, licences, gear, options, the calendar (plus the
+      crossing hours), staff and property state equal; the sled and its sledge arrive, the pickup left at the
+      depot is there on return at the same spot with the same fuel; a Monday abroad pays the same wages and rent
+      as one at home (same seed, same week); an accepted parcel job is on the "leaving behind" card; a reload
+      mid-crossing lands in the destination; the fingerprint on return.
+- [ ] **16.3a The grid learns an origin** (a pure refactor again). `WO`, and three helpers that replace the roughly
+      280 hand-written index and edge expressions: `gI(x)` / `gJ(z)` (node index), `fI(x)` / `fJ(z)` (fine cell), and
+      `inWorld(x, z, margin)` for every `Math.abs(x) > HALF - n`. The fine chunk table becomes a `Map` keyed by
+      absolute chunk coordinates (it is a 1024 x 1024 sparse array today). `api.world` gains `origin()`, `inWorld`
+      and `half` stays the window's. tlx files take the same helpers through the api (53 uses).
+      Asserts: the fingerprint; `groundAt`, `surf`, `depthAt`, `bioAt`, `farMeshY`, `yardAt` at 20,000 seeded points
+      equal main's to the bit (dumped from a `git archive` of main in the same run); frame time p10 on the quay
+      ride within 0.2 ms of main; the whole gate list of milestone 2-4 (`x2_*`, `x3_roadbed`, `x4_bladeroad`,
+      `g3_trackprint`, `g3_mudprint`, `rd1_roads`) still green, since they read the grid hardest.
+- [ ] **16.3b The window moves** (streamed regions only; the proving ground turns `stream: true`). The staged strip
+      and commit of decision 3; props (trees, rocks, boulders) per 2048 m chunk from `mulberry32(hash(seed, cx,
+      cz))`, built on entry in slices and dropped on exit (instanced pools per chunk); `api.world.onChunk(enter,
+      leave)` for systems that place things; wildlife, the fine snow and the track print follow the player as they
+      do now; fine chunks further than 3 km from the player are let go (their trenches with them: said in the
+      README). Parked vehicles outside the window are records, not meshes.
+      Asserts (`x16_stream.mjs`): a puppet ride 9 km east from the landing crosses at least four window moves; the
+      ground under the sled is continuous across each (no step over 0.3 m between frames, `P.gnd` never false for
+      more than 3 frames); `groundAt` at 200 fixed absolute points reads the same before a move, after it, and
+      after riding back (the land is the same land); the same points on a second boot (seeded); no frame over
+      120 ms during a move and p10 frame time within 0.3 ms of the ride before it; arrays' memory unchanged
+      (`performance.memory` where present, else geometry and texture counts back to within 5% after out and back);
+      a trench pressed at the landing is still there after 2 km out and back, and gone (said so) after 9 km; the
+      Nordkinn never moves its window (fingerprint, `WO` (0, 0) after a ride to each edge). Stills: the horizon
+      before and after a move from the rider's view (no pop of the far line).
+- [ ] **16.4 Wilder further out, and the edges.** `wild()` drives relief amplitude, prop and animal density by
+      chunk; the extent's warning and turn-back of decision 5 (radio line through the news bus where the radio
+      system is on, a toast and the compass otherwise; the cost on a card), in the proving ground and, as the same
+      rule, at the Nordkinn's two land edges (north tip 58 samples of 400, south 265 of 400) in place of the silent
+      clamp; the sea edges stay the boats' business (14).
+      Asserts (`x16_wild.mjs`): mean slope, trees and animals per square km rise with `wild` in three bands (0-0.3,
+      0.3-0.7, 0.7-1), each band's numbers logged; the warning shows 400 m from the extent on keyboard, pad and
+      touch wording; carrying on turns the rider back at the stated cost once, not every frame; at the Nordkinn's
+      south edge the same, and the fingerprint.
+- [ ] **16.5 The Map, the sky and the full regression.** The Map app's chart is built per region and per window
+      (a streamed region's chart is drawn for the chunks you have been in: fog of war on a blank sheet; the
+      proving ground starts with the landing's chunk); `MAP_SPAN_MAX` and the pan clamp from the region's extent;
+      the sun, the polar night and `WX` from `RG.lat` and the region's seed (the proving ground sits at 62 N so a
+      December day has a sun, which also tests that nothing assumed the Nordkinn's dark); the README's section on
+      regions; then the whole gate list of every landed milestone on the Nordkinn, frame time and draw calls on the
+      default and the low preset before and after 16 as a whole, and the table of what is left for 17 (the ship,
+      the county's content).
+      Asserts (`x16_chart.mjs` + the regression run): chart pins at absolute coordinates land on their places after
+      two window moves; an unvisited chunk is blank; noon sun elevation matches the latitude within a degree in both
+      regions on 21 Dec and 21 Jun; the regression table (every scenario, exit, fails) is written into PROGRESS.
+
+**Order and size.** 16.1a and 16.3a are refactors over a 46,000-line file with no player-facing change: each is one
+pass if it stays mechanical, and each must land alone (no feature riding along) so a regression is easy to pin.
+16.1b is the unknown: its size is the number of base-game readers that fall over without a town. If the first boot
+shows more than a pass can guard, it splits by subsystem (jobs and boards / NPCs and SAR / the apps) and the split
+is written here. 16.3b is the largest slice and will split at the props (terrain window first, props and `onChunk`
+second).
+
+**Not in 16**: the ship and its timetable to another region, any content of the county or Greenland (17, 18), a
+second player-reachable region, aircraft range (15), boats crossing a window edge (the skiff stays a Nordkinn
+machine until 17 says otherwise).
 - [ ] 17 The Maine-style county. 18 Greenland. 19 Final balance pass and full regression.
 
 ## Economy targets
@@ -2322,3 +2481,7 @@ holds for the Nordkinn).
 **Decided while building** (reasons in PROGRESS.md):
 - Expansion files are `tlx.js` + `tlx-<system>.js`; state rides in save key `x` (milestone 1).
 - Options are stored with the save, not with the look-and-sound settings, because they change the game's rules.
+- Milestone 16 (1 Dec, defaults, Lemon can overturn): one region is loaded at a time and changing region is a save
+  and a clean reload; a region bigger than 8.2 km is that square as a moving window over absolute coordinates;
+  "sea west" is read as: the Nordkinn's western sea is the way out and every region is entered from open sea; the
+  test region (`proving`) is reachable only from the mod menu. Reasons in "Design notes for 16".

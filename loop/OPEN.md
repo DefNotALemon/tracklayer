@@ -56,7 +56,7 @@ running beside this under the governor.
 ## Big updates
 | Ask | Date | State |
 |---|---|---|
-| G4 Four Seasons & Enterprise, 19 milestones | 10 Nov | 1, 2, 3, 9 done. Part done: 4 plowing, 5 staff (options left), 6 upkeep and lighthouses (6.3 keepers and oil drivers left), 10 stores (10.3, 10.4 left), 11 guns and hunting (11.1 only), 14 boats (part). **Not started: 7 inns and hotel, 8 a garage to own, 12 fire watch and trails, 13 sap and berries, 15 aircraft and bush mail, 16 world streaming, 17 the Maine-style county, 18 Greenland, 19 balance pass.** |
+| G4 Four Seasons & Enterprise, 19 milestones | 10 Nov | 1, 2, 3, 9 done. Part done: 4 plowing, 5 staff (options left), 6 upkeep and lighthouses (6.3 keepers and oil drivers left), 10 stores (10.3, 10.4 left), 11 guns and hunting (11.1 only), 14 boats (part). **Not started: 7 inns and hotel, 8 a garage to own, 12 fire watch and trails, 13 sap and berries, 15 aircraft and bush mail, 17 the Maine-style county, 18 Greenland, 19 balance pass.** 16 world streaming: claimed by lane A on 1 Dec, design and slices written (EXPANSION.md "Design notes for 16"), nothing built yet. |
 | Guns with Tarkov-style customisation ("frustrated at slow progress") | 14 Nov | 11.1a/b landed; the rest of milestone 11 stopped when lane D died |
 | Living world, GTA-flavoured events | 17 Nov | release 1 in v243; direction open, nothing since |
 | G5 The Northern Front | 11 Nov | not started (waits on G4 by his own rule) |
