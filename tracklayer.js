@@ -65,6 +65,35 @@ const LAKES = [
   { x: -1500, z: -1100, r: 160 }, { x: 2200, z: 2800, r: 220 }, { x: -200, z: 3300, r: 200 }
 ];
 const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
+/* ---------------- Regions (milestone 16.1a): the table of lands, with only the Nordkinn in it ----------------
+   A row is everything that makes one land: its shape (lobes, fjord, bays, shelves, lakes, the land field and the height
+   function), where its places come from (sites), where a rider arrives (landing), how wild it is at a spot (wild, 0..1),
+   and which of the base game's builders it wants (build). The Nordkinn's row is the constants and functions above and
+   below BY REFERENCE: nothing is copied, so the Nordkinn generates to the bit as it did before the table existed
+   (tools/playtest/scenarios/x16_region.mjs holds its fingerprint).
+   RG is the row the game booted; it is picked once at the top of boot() from a read-only peek at the save's x.region
+   and never changes while the page lives (a region change is a save and a clean reload: loop/EXPANSION.md, "Design
+   notes for 16"). A save naming a region this build doesn't know boots the Nordkinn and keeps the name (tlx.js).
+   Read through RG today: genWorld (land, base, lakes), computeSites (sites) and boot()'s build calls (build.*).
+   Not yet: lat (CAL_LAT / LAT still hold 70.9; 16.5), stream / extent (16.3, 16.4), wild (16.4), build.villages
+   (the villages are built inside buildSites / buildTown; 16.1b splits them out). Nothing is saved here. */
+const REGIONS = {
+  nordkinn: {
+    id: "nordkinn", name: "The Nordkinn", lat: 70.9, stream: false, extent: HALF, seed: 0,
+    lobes: LOBES, fjord: FJORD, bays: BAYS, shelf: SHELF, lakes: LAKES,
+    land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild,
+    build: { town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
+  }
+};
+function nordkinnWild() { return 0; }
+let RG = REGIONS.nordkinn;
+TLX.regionIds = Object.keys(REGIONS);
+// which row to boot: the current save's x.region if this build has that land, else the Nordkinn. Reads, never writes.
+function regionPeek() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem("tracklayer.save.v2") || "null"); } catch (e) { }
+  return REGIONS[TLX.peekRegion(d && d.x)] || REGIONS.nordkinn;
+}
 
 function segDist(x, z, a, b) {
   const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
@@ -171,6 +200,7 @@ function bioAt(x, z) { const i = clamp(Math.round((x + HALF) / GRES), 0, GN - 1)
 const isSea = (x, z) => bioAt(x, z) === 3;
 
 function genWorld() {
+  const landF = RG.land, baseH = RG.base, LAKES = RG.lakes;             // the booted region's own (16.1a); the Nordkinn's are the functions of these names
   for (let j = 0; j < LGN; j++) for (let i = 0; i < LGN; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF, j * LGRES - HALF); landG[k + 1] = LF.lobe; }
   for (const L of LAKES) {
     let lv = baseH(L.x, L.z);
@@ -18127,7 +18157,7 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: TLX.HOME, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
@@ -18842,11 +18872,13 @@ addEventListener("keydown", e => {
 });
 
 function boot() {
-  genWorld(); computeSites(); placeQuay(); computeStations(); computeFuelCabins(); meltBuild();
-  P.x = SPAWN.x; P.z = SPAWN.z; P.yaw = SPAWN.yaw; camState.yaw = SPAWN.yaw;
-  buildFar(); buildProps(); buildSites(); buildSchools(); buildRE(); buildViews(); buildTown(); buildTownSigns(); buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
-  buildNpcs(); buildWalker(); buildWinchGear();
-  buildFishShops(); buildHospital(); initFishing(); buildLanes(); initExpansion(); townRoads(); buildRockField();
+  RG = regionPeek();                                                     // the land this page is (16.1a); every call below that is a place's goes through its row
+  const B = RG.build, L0 = RG.landing;
+  genWorld(); RG.sites(); placeQuay(); if (B.stations) computeStations(); computeFuelCabins(); meltBuild();
+  P.x = L0.x; P.z = L0.z; P.yaw = L0.yaw; camState.yaw = L0.yaw;
+  buildFar(); buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
+  if (B.npcs) buildNpcs(); buildWalker(); buildWinchGear();
+  if (B.fish) { buildFishShops(); initFishing(); } if (B.hospital) buildHospital(); if (B.lanes) buildLanes(); initExpansion(); if (B.town) townRoads(); if (B.rocks) buildRockField();
   NPCS.forEach((n, i) => {                       // start them out on the map, not in your lap
     const s0 = SITES[2 + i * 2] || SITES[1];
     n.x = s0.x + 40; n.z = s0.z + 40; n.y = surf(n.x, n.z); n.yaw = Math.random() * 6.28; npcPickTarget(n);

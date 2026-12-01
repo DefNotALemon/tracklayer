@@ -84,8 +84,16 @@ const TLX = {
     if (was !== v && o.change) try { o.change(v); } catch (e) { console.error("TLX option " + id, e); }
   },
 
-  region: () => region,
+  // The region the game is IN: always one this build has a world for. A save that names a region this build
+  // doesn't know (a newer build's save) plays on the home region; regionSaved() still holds the name as it came and
+  // dump() writes that back untouched, so an older build never eats a newer one's place. tracklayer.js fills
+  // regionIds from its REGIONS table before anything is loaded.
+  regionIds: [HOME],
+  region: () => TLX.regionIds.indexOf(region) >= 0 ? region : HOME,
+  regionSaved: () => region,
   setRegion(id) { if (typeof id === "string" && id) region = id; },
+  // read-only: which region a save's x would boot, without loading anything. Never throws; unknown or broken = home.
+  peekRegion(x) { try { return isObj(x) && typeof x.region === "string" && TLX.regionIds.indexOf(x.region) >= 0 ? x.region : HOME; } catch (e) { return HOME; } },
 
   // x from the save (or nothing, for a new game or an old save). Never throws.
   load(x) {
