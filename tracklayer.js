@@ -75,6 +75,9 @@ const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
    and never changes while the page lives (a region change is a save and a clean reload: loop/EXPANSION.md, "Design
    notes for 16"). A save naming a region this build doesn't know boots the Nordkinn and keeps the name (tlx.js).
    Read through RG today: genWorld (land, base, lakes), computeSites (sites) and boot()'s build calls (build.*);
+   since 16.1b2b3a build.rare (Santa's nine: rareSpots is empty without it), and the audit's three rules: rescue is
+   dispatched only with build.schools (sarHere), the first ride runs only with build.town (tutHold), and the mod menu's
+   Career page leaves out the rows whose work this land lacks;
    since 16.1b2b2 build.views (the aurora lookouts and their tours); since 16.1b1 also build.quay (the pier, and with it the ferry's timetable and the mail clock: steamerCalls /
    steamerNextCall answer nothing without one), build.boards (the parcels board, contracts and Bytteboden post
    nothing without one, and their apps say AWAY_LINE), and the names the game says (town, quayName, badge).
@@ -87,7 +90,7 @@ const REGIONS = {
     lobes: LOBES, fjord: FJORD, bays: BAYS, shelf: SHELF, lakes: LAKES,
     land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild,
     town: "Kjøllefjord", quayName: "Kjøllefjord quay", badge: "KJØLLEFJORD", tab: "NORDKINN", at: "the quay", on: "On the Nordkinn",
-    build: { quay: true, boards: true, views: true, town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
+    build: { quay: true, boards: true, views: true, rare: true, town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
   },
   /* The proving ground (16.1b): the bare test land every region slice is tried on first. Seeded fell on a plateau
      that climbs east from a west shore (the sea is the whole west side: the way in), no lobes, fjord, bays, shelves or
@@ -98,7 +101,7 @@ const REGIONS = {
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
     land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
-    build: { quay: false, boards: false, views: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
+    build: { quay: false, boards: false, views: false, rare: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
   }
 };
 function nordkinnWild() { return 0; }
@@ -7141,7 +7144,7 @@ function saveClean(d) {
   }
   return d;
 }
-function save() { if (SLOT.lock) return; SLOT.touch(); try { localStorage.setItem("tracklayer.save.v2", JSON.stringify({ cash: GS.cash, delivered: GS.delivered, rescues: GS.rescues || 0, own: SCHOOL.saved || GS.own, hour: +GS.hour.toFixed(3), calOff: CAL.off, wx: WX.seed, log: { m: Math.round(LOG.m), trees: LOG.trees, air: +LOG.air.toFixed(2), jump: +LOG.jump.toFixed(2), fjord: LOG.fjord, mail: LOG.mail, sar: LOG.sar, sarLost: LOG.sarLost, crashes: LOG.crashes, hosp: LOG.hosp }, sar: { duty: SAR.duty, rep: +SAR.rep.toFixed(1), n: SAR.n, lost: SAR.lost, ign: SAR.ign }, mail: GS.mail, mailT: GS.mailT, mailSeq: GS.mailSeq, fish: GS.fish || null, apps: GS.apps, lic: GS.lic, signed: GS.signed, sdone: GS.sdone, tut: TUT ? TUT.stage : 99, tutA: TUT ? TUT.a : null, tutB: TUT ? TUT.b : null, mkt: GS.mkt || null, re: GS.re || null, x: TLX.dump() })); } catch (e) { } }
+function save() { if (SLOT.lock) return; SLOT.touch(); try { localStorage.setItem("tracklayer.save.v2", JSON.stringify({ cash: GS.cash, delivered: GS.delivered, rescues: GS.rescues || 0, own: SCHOOL.saved || GS.own, hour: +GS.hour.toFixed(3), calOff: CAL.off, wx: WX.seed, log: { m: Math.round(LOG.m), trees: LOG.trees, air: +LOG.air.toFixed(2), jump: +LOG.jump.toFixed(2), fjord: LOG.fjord, mail: LOG.mail, sar: LOG.sar, sarLost: LOG.sarLost, crashes: LOG.crashes, hosp: LOG.hosp }, sar: { duty: SAR.duty, rep: +SAR.rep.toFixed(1), n: SAR.n, lost: SAR.lost, ign: SAR.ign }, mail: GS.mail, mailT: GS.mailT, mailSeq: GS.mailSeq, fish: GS.fish || null, apps: GS.apps, lic: GS.lic, signed: GS.signed, sdone: GS.sdone, tut: TUT ? (TUT.held ? TUT.held.stage : TUT.stage) : 99, tutA: TUT ? TUT.a : null, tutB: TUT ? TUT.b : null, mkt: GS.mkt || null, re: GS.re || null, x: TLX.dump() })); } catch (e) { } }
 addEventListener("pagehide", () => { if (started) save(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && started) save(); });
 function load() {
@@ -7153,7 +7156,7 @@ function load() {
     else { const old = JSON.parse(localStorage.getItem("tracklayer.save.v1") || "null"); if (old) { GS.cash = old.cash || 0; GS.delivered = old.delivered || 0; } }
   } catch (e) { }
   // the first-ride tutorial: older saves (anyone who's played before) skip it
-  TUT.stage = d0 && typeof d0.tut === "number" ? d0.tut : (d0 || GS.delivered > 0) ? 99 : 0; TUT.a = d0 && d0.tutA || null; TUT.b = d0 && d0.tutB || null;
+  TUT.stage = d0 && typeof d0.tut === "number" ? d0.tut : (d0 || GS.delivered > 0) ? 99 : 0; TUT.a = d0 && d0.tutA || null; TUT.b = d0 && d0.tutB || null; tutHold();
   migrateEngines(); migrateO6(d0);
   TLX.load(d0 && d0.x);                                                  // the expansion's systems (tlx.js): an old save has none and starts them fresh
   restat(); GS.fuel = GS.cap;
@@ -10398,6 +10401,12 @@ function restat() { ST = stats(); if (VEH.cur) VEH.cur.restat(ST); if (GOD.turbo
    Button names on the card come from the device you last touched (keyboard, Xbox / PlayStation / Nintendo pad, touch). */
 var TUT = { stage: 99, a: null, b: null, key: "", ttl: "", doneT: 0, park: null, padA: false, skipT: 0 };
 function tutHidden() { return !!TUT && TUT.stage < 2; }
+/* The first ride is the Nordkinn's (16.1b2b3a): the garage, the forecourt, a village to carry the package to. In a land
+   without the town it does not run: a save that arrives with it unfinished plays as a plain ride (stage 99 while the
+   page lives) and TUT.held keeps the stage it came with, which is what save() writes, so it picks up at home where it
+   stopped. Before this, stage 0-1 there parked the sled at the garage's coordinates (undefined: everybody at NaN) and
+   stage 3 posted the package from the landing to the landing and called the tutorial done. */
+function tutHold() { TUT.held = null; if (!RG.build.town && TUT.stage < 99) { TUT.held = { stage: TUT.stage }; TUT.stage = 99; } }
 /* ---- button names: btn(action) ----
    Every control named in player-facing text goes through btn(action), never a hard-coded key (Lemon's standing rule,
    27 Oct). It answers for the device last touched: keyboard and mouse, a pad by brand (Xbox, PlayStation, Nintendo;
@@ -10584,6 +10593,7 @@ function tutSkip() {
   toast(FOOT.on ? "Tutorial skipped. Your sled's right beside you." : "Tutorial skipped.");
 }
 function tutRestart() {
+  if (!RG.build.town) { toast("Nothing to start over here. The first ride begins at the garage in Kjøllefjord, a crossing away."); return; }
   GS.claims = GS.claims.filter(j => !j.tut); GS.load = GS.load.filter(j => !j.tut);
   TUT.stage = 0; TUT.a = TUT.b = null; TUT.doneT = 0; TUT.key = "";
   tutPark(); tutWalker(); applyLoadout(); TABLET.refresh(); save();
@@ -13674,6 +13684,7 @@ const santaBought = () => santaOwned() || !!(GS.mkt && GS.mkt.held.some(h => h.c
 // where the nine wait: fixed for the map (seeded), spread out, away from villages; Rudolph on the highest open ground
 function rareSpots() {
   if (RARE.spots) return RARE.spots;
+  if (!RG.build.rare) return (RARE.spots = []);   // the nine were lost on the Nordkinn (16.1b2b3a): this seed laid over another land's fell would hide them there too, and finding one counts at home
   const r = mulberry32(40917), cand = [];
   for (let k = 0; k < 1400 && cand.length < 220; k++) {
     const x = (r() * 2 - 1) * 3500, z = (r() * 2 - 1) * 3600;
@@ -14733,6 +14744,7 @@ function newGame() {
   GS.hour = 9.6; CAL.off = 0; CAL.lastDay = null; WX.seed = (Math.random() * 2 ** 31) | 0; WX.fc = null; WX.force = null;                 // a new game starts at 09:36 on 1 November
   try { localStorage.removeItem("tracklayer.save.v1"); } catch (e) { }
   TUT.stage = 0; TUT.a = TUT.b = null; TUT.doneT = 0; TUT.key = "";       // a new game gets the first-ride tutorial
+  tutHold();
   restat(); GS.fuel = GS.cap; applySettings(); save();
 }
 function titleWipe() {
@@ -17446,13 +17458,17 @@ function sarStormNear() { let s = WX.at(P.x, P.z); for (const [dx, dz] of [[1500
 function sarOdds() { return (1 / 210) * (1 + 2 * sarStormNear()) * (CAL.isPolarNight() ? 1.25 : 1); }   // per real second
 const sarPerHour = () => 1 - Math.pow(1 - sarOdds(), GAMEHOUR);
 function sarBusy() { return !!(SAR.cur || SCHOOL.on || GS.tour || GS.rescueJob || GS.dead || HELP.on || (typeof SEASON !== "undefined" && SEASON.card)); }
+// the rescue service is the Nordkinn's (16.1b2b3a): in a land without its base nothing is dispatched, offered or called in,
+// whatever the duty switch says (it rides in the save as it was set: on duty again the moment you are home)
+function sarHere() { return !!RG.build.schools; }
 function sarDispatch(dt) {
-  if (!SAR.duty || !sarLic() || SAR.ping || sarBusy() || gameClock - SAR.coolT < 40) return;
+  if (!sarHere() || !SAR.duty || !sarLic() || SAR.ping || sarBusy() || gameClock - SAR.coolT < 40) return;
   SAR.odT += dt; if (SAR.odT < 1) return;
   const p = 1 - Math.pow(1 - sarOdds(), SAR.odT); SAR.odT = 0;
   if (Math.random() < p) sarOffer();
 }
 function sarOffer(force) {
+  if (!sarHere()) return null;
   const pool = [{ k: "search", w: 3 }, { k: "rescue", w: 3 }];
   if (ST.winch >= 1) pool.push({ k: "tow", w: 2.5 });
   if (GS.own.parts.hitch === "akja") pool.push({ k: "save", w: 3 });
@@ -17474,7 +17490,7 @@ function sarOffer(force) {
 // Same pipe as a dispatch call (the Rescue app's ping, Jobs row, compass, Map mark, the case clock) with the casualty and the place chosen by the caller.
 // accepted: true opens it without the ping (a reload that finds a call you had taken). Returns the case, or null if you are tied up.
 function sarCallIn(spec) {
-  if (sarBusy() || SAR.ping) return null;
+  if (!sarHere() || sarBusy() || SAR.ping) return null;
   const K = SAR_KINDS.rescue, from = { x: P.x, z: P.z }, out = Math.hypot(spec.x - from.x, spec.z - from.z), back = Math.hypot(spec.x - spec.dest.x, spec.z - spec.dest.z);
   const c = { id: ++SAR.seq, kind: "rescue", ski: true, school: false, name: spec.name, who: spec.who || "skier", v: null, s: null, res: null, x: spec.x, z: spec.z, near: spec.near || nearestSiteName(spec.x, spec.z), dest: spec.dest, out, back, hosp: false, why: spec.why, person: spec.person, onEnd: spec.onEnd, onAccept: spec.onAccept, onMiss: spec.onMiss };
   c.T0 = Math.round(spec.T0 || (out / 11 + K.work + K.back * back / 10) * K.slack * (1.12 - SAR.rep / 100 * 0.3));
@@ -18796,12 +18812,12 @@ function modCareerPage() {
       if (GS.contracts) makeContracts(depot); save();
     } },
     { label: "Grant both licences", sub: "Freight and Rescue, and their apps", val: licensed("freight") && licensed("rescue") ? "HELD" : "", on: licensed("freight") && licensed("rescue"), go: () => { GS.apps.freight = GS.apps.rescue = GS.apps.realestate = 1; GS.signed.freight = GS.signed.rescue = true; GS.lic.freight = GS.lic.rescue = true; GS.own.partsOwned[ownKey("hitch", "akja")] = true; GS.contracts = null; TABLET.refresh(); save(); toast("Freight and Rescue licences granted, and the rescue toboggan."); } },
-    { label: "Fresh jobs", sub: "Parcels, Freight and Trail Crew", go: () => { makeJobs(depot); makeContracts(depot); TABLET.refresh(); toast("New work posted in Parcels, Freight and Trail Crew."); } },
-    { label: "Bytteboden: new listings", sub: "Reshuffle the marketplace", go: () => { GS.mkt.list = []; mktReseed(CAL.abs()); TABLET.refresh("market"); save(); toast("Bytteboden: a fresh batch of listings."); } },
-    { label: "Rescue callout now", sub: "On duty, licensed", go: () => { if (!licensed("rescue")) { toast("Grant the licences first.", "warn"); return; } if (SAR.cur || SAR.ping) { toast("Already on one.", "warn"); return; } SAR.duty = true; if (!sarOffer()) toast("No spot found for a callout here.", "warn"); } }
-  ];
+    RG.build.boards && { label: "Fresh jobs", sub: "Parcels, Freight and Trail Crew", go: () => { makeJobs(depot); makeContracts(depot); TABLET.refresh(); toast("New work posted in Parcels, Freight and Trail Crew."); } },
+    RG.build.boards && { label: "Bytteboden: new listings", sub: "Reshuffle the marketplace", go: () => { GS.mkt.list = []; mktReseed(CAL.abs()); TABLET.refresh("market"); save(); toast("Bytteboden: a fresh batch of listings."); } },
+    sarHere() && { label: "Rescue callout now", sub: "On duty, licensed", go: () => { if (!licensed("rescue")) { toast("Grant the licences first.", "warn"); return; } if (SAR.cur || SAR.ping) { toast("Already on one.", "warn"); return; } SAR.duty = true; if (!sarOffer()) toast("No spot found for a callout here.", "warn"); } }
+  ].filter(Boolean);   // a land without the boards, the rescue base or the town leaves their rows out (16.1b2b3a)
   if (TUT.stage < 99) rows.push({ label: "Skip the tutorial", go: () => tutSkip() });
-  rows.push({ label: "Restart tutorial", sub: "On foot at the quay, sled back in the garage", go: () => { toggleGod(false); tutRestart(); } });
+  if (RG.build.town) rows.push({ label: "Restart tutorial", sub: "On foot at the quay, sled back in the garage", go: () => { toggleGod(false); tutRestart(); } });
   return { title: "Career", rows };
 }
 

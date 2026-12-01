@@ -60,7 +60,7 @@ console.log("1 row", JSON.stringify(row));
 ok(row.ids.length === 2 && row.ids[0] === "nordkinn" && row.ids[1] === "proving" && row.tlxIds.length === 2 && row.tlxIds[0] === "nordkinn" && row.same, "the table has two rows, the Nordkinn and the proving ground (16.1b), and the Nordkinn is the one booted");
 ok(row.lobes && row.fjord && row.bays && row.shelf && row.lakes && row.land && row.base && row.sites, "the row is the Nordkinn's own tables and functions by reference (nothing copied)");
 ok(row.stream === false && row.extent === row.half && row.lat === row.calLat && row.wild[0] === 0 && row.wild[1] === 0, "not streamed, its extent is the square, its latitude is the calendar's, nowhere on it is wild");
-ok(Object.keys(row.build).length === 13 && Object.values(row.build).every(v => v === true), "the Nordkinn wants every builder (" + Object.keys(row.build).join(", ") + ")");
+ok(Object.keys(row.build).length === 14 && Object.values(row.build).every(v => v === true), "the Nordkinn wants every builder (" + Object.keys(row.build).join(", ") + ")");
 ok(row.peek.every(p => p === "nordkinn"), "peekRegion: no x, nordkinn, an unknown name, a number, junk and an object's own property name all boot the Nordkinn");
 const kids0 = a.kids;
 
