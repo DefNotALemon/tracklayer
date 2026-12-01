@@ -65,6 +65,21 @@ const LAKES = [
   { x: -1500, z: -1100, r: 160 }, { x: 2200, z: 2800, r: 220 }, { x: -200, z: 3300, r: 200 }
 ];
 const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
+/* Where a land's trees stand (16.1b2c1): a region row's `woods`, or null for a land with none (the proving ground is
+   bare fell). These were x/z numbers written into genWorld, buildTrees and buildPines, so every land got the Nordkinn's
+   sheltered south laid over it: the proving ground grew 26,000 birches and 22,000 pines by accident.
+     shelter(x, z, h)  0..1, how sheltered the ground is: genWorld marks the birch wood (bio 2) from it
+     birch(x, z, h)    may a stray birch stand here, outside the wood (the stragglers up the valleys)
+     pine(x, z, h)     may a lone pine stand here, outside the wood
+     pineZ             the pines are only sampled south of this z
+   The Nordkinn's are its old numbers in the old order of evaluation: its trees stand to the bit where they stood
+   (tools/playtest/scenarios/x16_ways.mjs holds their fingerprint). */
+const NORDKINN_WOODS = {
+  shelter: (x, z, h) => sstep(500, 1500, z) * sstep(2200, 600, x) * (1 - sstep(130, 200, h)),
+  birch: (x, z, h) => !(z < 400 || h > 150),
+  pine: (x, z, h) => !(z < 300 || h > 140),
+  pineZ: -800
+};
 /* ---------------- Regions (milestone 16.1a, 16.1b1): the table of lands: the Nordkinn and the proving ground ----------------
    A row is everything that makes one land: its shape (lobes, fjord, bays, shelves, lakes, the land field and the height
    function), where its places come from (sites), where a rider arrives (landing), how wild it is at a spot (wild, 0..1),
@@ -74,7 +89,8 @@ const SPAWN = { x: -30, z: 200, yaw: Math.PI * 0.92 };
    RG is the row the game booted; it is picked once at the top of boot() from a read-only peek at the save's x.region
    and never changes while the page lives (a region change is a save and a clean reload: loop/EXPANSION.md, "Design
    notes for 16"). A save naming a region this build doesn't know boots the Nordkinn and keeps the name (tlx.js).
-   Read through RG today: genWorld (land, base, lakes), computeSites (sites) and boot()'s build calls (build.*);
+   Read through RG today: genWorld (land, base, lakes; since 16.1b2c1 woods, which buildTrees and buildPines read too:
+   see NORDKINN_WOODS above; and with no build.quay the minimap's line names no ferry and the landing takes no mail), computeSites (sites) and boot()'s build calls (build.*);
    since 16.1b2b3a build.rare (Santa's nine: rareSpots is empty without it), and the audit's three rules: rescue is
    dispatched only with build.schools (sarHere), the first ride runs only with build.town (tutHold), and the mod menu's
    Career page leaves out the rows whose work this land lacks;
@@ -88,7 +104,7 @@ const REGIONS = {
   nordkinn: {
     id: "nordkinn", name: "The Nordkinn", lat: 70.9, stream: false, extent: HALF, seed: 0,
     lobes: LOBES, fjord: FJORD, bays: BAYS, shelf: SHELF, lakes: LAKES,
-    land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild,
+    land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild, woods: NORDKINN_WOODS,
     town: "Kjøllefjord", quayName: "Kjøllefjord quay", badge: "KJØLLEFJORD", tab: "NORDKINN", at: "the quay", on: "On the Nordkinn",
     build: { quay: true, boards: true, views: true, rare: true, town: true, villages: true, stations: true, schools: true, re: true, npcs: true, fish: true, hospital: true, lanes: true, rocks: true }
   },
@@ -99,7 +115,7 @@ const REGIONS = {
   proving: {
     id: "proving", name: "The proving ground", lat: 62, stream: false, extent: HALF, seed: 1601,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
-    land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild,
+    land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
     build: { quay: false, boards: false, views: false, rare: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
   }
@@ -256,7 +272,7 @@ function bioAt(x, z) { const i = clamp(Math.round((x + HALF) / GRES), 0, GN - 1)
 const isSea = (x, z) => bioAt(x, z) === 3;
 
 function genWorld() {
-  const landF = RG.land, baseH = RG.base, LAKES = RG.lakes;             // the booted region's own (16.1a); the Nordkinn's are the functions of these names
+  const landF = RG.land, baseH = RG.base, LAKES = RG.lakes, WD = RG.woods;   // the booted region's own (16.1a); the Nordkinn's are the functions of these names
   for (let j = 0; j < LGN; j++) for (let i = 0; i < LGN; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF, j * LGRES - HALF); landG[k + 1] = LF.lobe; }
   for (const L of LAKES) {
     let lv = baseH(L.x, L.z);
@@ -302,7 +318,7 @@ function genWorld() {
         d = 0.42 + 0.5 * sstep(-2, 30, h) * (1 - scour) + 0.1 * sstep(40, 200, h);
         d *= 1 - sstep(0.62, 1.0, s);
         d *= sstep(0.5, 3.5, h);                                     // the tideline is bare rock and shingle
-        const shelter = sstep(500, 1500, z) * sstep(2200, 600, x) * (1 - sstep(130, 200, h));
+        const shelter = WD ? WD.shelter(x, z, h) : 0;                 // the land's own wood, if it has one (16.1b2c1)
         if (shelter > 0.25 && s < 0.5) { const fd = fbm(x / 300 + 40, z / 300 - 3, 3); if (fd > 0.46 && fd * shelter > 0.28) { bio[k] = 2; d *= 0.9; } }
       }
       freshG[k] = d;
@@ -1278,9 +1294,9 @@ function buildPines(birch) {
   const rnd = mulberry32(51770);
   const taken = new Set(); for (const [x, z] of birch) taken.add(Math.floor(x / 3) * 8192 + Math.floor(z / 3));
   const busy = (x, z) => { const i = Math.floor(x / 3), j = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (taken.has((i + a) * 8192 + j + b)) return true; return false; };
-  const pines = [];
-  for (let n = 0; n < 1200000 && pines.length < 22000; n++) {        // the forest is all in the south, so only sample there
-    const x = (rnd() * 2 - 1) * (HALF - 120), z = -800 + rnd() * (HALF - 120 + 800);
+  const pines = [], WD = RG.woods;
+  for (let n = 0; WD && n < 1200000 && pines.length < 22000; n++) {  // the forest is all in the south, so only sample there
+    const x = (rnd() * 2 - 1) * (HALF - 120), z = WD.pineZ + rnd() * (HALF - 120 - WD.pineZ);
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z); if (h > 165 || h < 3) continue;
     const s = Math.hypot(groundAt(x + 2, z) - groundAt(x - 2, z), groundAt(x, z + 2) - groundAt(x, z - 2)) / 4;
@@ -1291,7 +1307,7 @@ function buildPines(birch) {
       // groves where the pocket noise is high and the ground is low, a steady scatter everywhere else in the forest
       const grove = (pocket - 0.38) * 7 * (h < 130 ? 1 : 0.4);
       if (rnd() > Math.max(0.16, grove)) continue;
-    } else if (z < 300 || h > 140 || rnd() > (pocket > 0.52 ? 0.03 : 0.006)) continue;
+    } else if (!WD.pine(x, z, h) || rnd() > (pocket > 0.52 ? 0.03 : 0.006)) continue;
     if (nearSite(x, z, 24) || busy(x, z)) continue;
     taken.add(Math.floor(x / 3) * 8192 + Math.floor(z / 3));
     pines.push([x, z, 0.7 + rnd() * 0.65]);
@@ -1387,8 +1403,8 @@ function buildProps() {
   }
   const treeLo = mergeGeos(loParts), capLoG = mergeGeos(loCaps);
   // birch stands only in the sheltered south. A few stragglers reach up the valleys; the open fell has none.
-  const trees = [];
-  for (let n = 0; n < 900000 && trees.length < 26000; n++) {
+  const trees = [], WD = RG.woods;                                      // a land with no woods (16.1b2c1) grows none
+  for (let n = 0; WD && n < 900000 && trees.length < 26000; n++) {
     const x = (rnd() * 2 - 1) * (HALF - 120), z = (rnd() * 2 - 1) * (HALF - 120);
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z); if (h > 175) continue;
@@ -1397,7 +1413,7 @@ function buildProps() {
     const lake = LAKES.some(L => L.ok && Math.hypot(x - L.x, z - L.z) < L.r * 1.02 && bioAt(x, z) !== 0);
     if (lake) continue;
     if (b === 2) { const fd = fbm(x / 300 + 40, z / 300 - 3, 3); if (rnd() > (fd - 0.44) * 5) continue; }
-    else if (z < 400 || h > 150 || rnd() > 0.012) continue;
+    else if (!WD.birch(x, z, h) || rnd() > 0.012) continue;
     if (nearSite(x, z, 24)) continue;
     trees.push([x, z, 0.7 + rnd() * 0.7]);
   }
@@ -12476,13 +12492,16 @@ const MAILHUD = { k: "", t: 0 };
 function updMailHud(dt) {
   if ((MAILHUD.t += dt) < 0.25) return; MAILHUD.t = 0;
   const f = ferryInfo(), r = GS.mail.length ? mailRisk() : null, c = f.c;
-  const fer = c ? `<b>FERRY ${fmtTime(c.dep)}</b> ${f.st.s === "in" ? "in · " : ""}${fmtLeftS(f.left)}${c.state === "delayed" ? ` <em>+${c.delay}h</em>` : ""}` : "<b>NO FERRY</b>";
-  const mail = GS.mail.length ? `<b>MAIL ${mailCount()}</b> ${fmtCash(mailValue() * payMul())}` : `<b>MAIL</b> empty`;
+  const fer = c ? `<b>FERRY ${fmtTime(c.dep)}</b> ${f.st.s === "in" ? "in · " : ""}${fmtLeftS(f.left)}${c.state === "delayed" ? ` <em>+${c.delay}h</em>` : ""}` : RG.build.quay ? "<b>NO FERRY</b>" : "";
+  // a land with no quay has no ferry to miss and no mail clock (16.1b2c1): the line names neither, a sack carried
+  // over still shows, and with nothing to say the line takes no room under the dial
+  const mail = GS.mail.length ? `<b>MAIL ${mailCount()}</b> ${fmtCash(mailValue() * payMul())}` : RG.build.quay ? `<b>MAIL</b> empty` : "";
   const cls = !r ? "" : r.lose ? "bad" : r.fine ? "late" : "";
   const k = fer + mail + cls + (f.left !== null && f.left < MAIL.warnAt && GS.mail.length);
   if (k === MAILHUD.k) return; MAILHUD.k = k;
   const el = $("mailBar"); if (!el) return;
-  el.innerHTML = `<span>${fer}</span><span>${mail}</span>`; el.className = cls + (f.left !== null && f.left < MAIL.warnAt && GS.mail.length ? " soon" : "");
+  el.style.display = fer || mail ? "" : "none";
+  el.innerHTML = (fer ? `<span>${fer}</span>` : "") + (mail ? `<span>${mail}</span>` : ""); el.className = cls + (f.left !== null && f.left < MAIL.warnAt && GS.mail.length ? " soon" : "");
 }
 const steamerIn = () => steamerAt(GS.hour).s === "in";
 // a boat backhaul from `site` makes the first sailing it reasonably can
@@ -14448,7 +14467,7 @@ function updGame(dt, spd) {
   const work = near && spd < 4 && !SCHOOL.on;           // on a school course your own loads are parked in the yard
   if (work && GS.load.some(j => j.dest === near)) deliver(near);
   if (work && GS.claims.length) collectClaims(near);
-  if (work && near === depot && GS.mail.length) mailHandIn();
+  if (work && near === depot && GS.mail.length && RG.build.quay) mailHandIn();   // the sack is handed in at the quay: a landing with no post and no boat takes none, it rides home with you (16.1b2c1)
   mailTick(dt); updMailHud(dt);
   if (FISH) FISH.tick(dt, near, spd);
   mktTick(dt);
