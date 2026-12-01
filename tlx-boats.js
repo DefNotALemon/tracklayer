@@ -58,6 +58,17 @@ const S = () => TLXV.state();
    { x, z (root on the shore), yaw (out to sea), len, wid, y (deck height), gy (ground at the root) }. Built at boot from the
    world (same terrain, same jetty): nothing saved. */
 const DOCKS = [];
+/* The land's own words and places (16.1b2b3b). This kind goes with the rider, so its init runs in every land, and it
+   asks the land thing by thing (api.world.has): the first jetty stands at the land's depot wherever the shore allows,
+   the village jetties only where there are villages, the boatyard (its counter, its Yard tab, repairs, the haul-out)
+   only in the town. Nothing here names the quay by itself: homeJ() is the first jetty's own name ("quay jetty" on the
+   Nordkinn, "jetty" at a landing), and what is the yard's says where the yard is ("... a crossing away"). A boat
+   hauled out at the yard stays on the yard's hard while you are in another land: her record is not touched there. */
+function landHas(k) { return !api || !api.world.has || api.world.has(k); }
+function homeJ() { return DOCKS[0] ? DOCKS[0].name : "jetty"; }
+function yardHere() { return landHas("town"); }
+function atName() { return (api && api.world.at) || "the quay"; }
+const YARD_AWAY = "Kjøllefjord Båt & Motor mends hulls and hauls boats out on its slip in Kjøllefjord, a crossing away.";
 const ROOT_BACK = 2.5;                                                         // the deck starts this far up the shore
 function dockLocal(D, x, z) { const fx = Math.sin(D.yaw), fz = Math.cos(D.yaw), dx = x - D.x, dz = z - D.z; return { v: dx * fz - dz * fx, u: dx * fx + dz * fz }; }
 function dockWorld(D, u, v) { const fx = Math.sin(D.yaw), fz = Math.cos(D.yaw); return [D.x + fz * v + fx * u, D.z - fx * v + fz * u]; }
@@ -174,6 +185,7 @@ function seaLinked(x, z) {
 function siteVillageDocks() {
   const W = api.world, quay = DOCKS[0]; if (!quay) return;
   const e = dockEnd(quay); SEA = seaFill(e.x, e.z);
+  if (!landHas("villages")) return;
   for (const s of W.SITES) {
     if (!(s.kind === "village" || s.type === "relay") || s.x === undefined) continue;
     const avoid = DOCKS.map(D => [D.x, D.z, 60]);
@@ -197,7 +209,7 @@ function dockWork(R) {
   const D = v < 2.5 && !api.busy() ? dockAt(P.x, P.z) : null, site = D ? D.site : null;
   if (site !== R.atSite) {
     const first = R.atSite === undefined; R.atSite = site;
-    if (site && !first && !GS.load.some(j => j.dest === site) && !GS.claims.some(j => (j.from || api.world.depot) === site)) api.toast(`${D.name[0].toUpperCase() + D.name.slice(1)}. ${site.type === "depot" ? "The quay's hose reaches down here: she fills while she's tied up." : `${site.name} is up the shore: you warm up while she's tied up.`}`);
+    if (site && !first && !GS.load.some(j => j.dest === site) && !GS.claims.some(j => (j.from || api.world.depot) === site)) api.toast(`${D.name[0].toUpperCase() + D.name.slice(1)}. ${site.type === "depot" ? (landHas("quay") ? "The quay's hose reaches down here" : "The fuel at " + atName() + " reaches down here") + ": she fills while she's tied up." : `${site.name} is up the shore: you warm up while she's tied up.`}`);
   }
   if (!site) return;
   if (GS.load.some(j => j.dest === site)) api.deliver(site);
@@ -439,7 +451,7 @@ function core(R, dt) {
     if (imp > 0.6 && R.aground <= 0) {
       api.thud(Math.min(1, imp / 6)); P.shake = Math.max(P.shake || 0, Math.min(0.7, imp / 8));
       if (imp > 2.5) { R.rec.cond = Math.max(0, (R.rec.cond == null ? 100 : R.rec.cond) - Math.min(25, (imp - 2.5) * 5)); if (api.cargoHit) api.cargoHit(imp * 0.5); }
-      if (R.warnT <= 0) { api.toast(imp > 2.5 ? "Aground, hard: the hull's dented. Back off in reverse. The boatyard by the quay jetty mends dents." : `Aground in the shallows. ${api.btn("brake")} backs her off.`, imp > 2.5 ? "bad" : "warn"); R.warnT = 8; }
+      if (R.warnT <= 0) { api.toast(imp > 2.5 ? "Aground, hard: the hull's dented. Back off in reverse. " + (yardHere() ? "The boatyard by the " + homeJ() + " mends dents." : "The boatyard that mends dents is in Kjøllefjord, a crossing away.") : `Aground in the shallows. ${api.btn("brake")} backs her off.`, imp > 2.5 ? "bad" : "warn"); R.warnT = 8; }
     }
     R.aground = 0.6;
     vx = vz = 0; vf = 0;                                                        // she sits on the bottom; reverse (or forward) the other way frees her
@@ -678,7 +690,7 @@ function driver(R) {
     shore: () => shoreSite(R),                                                  // tied up at a jetty: its place's warmth, the quay's fuel (14.2b)
     // the use control in the boat (14.3): what it would do, do it, its hint; grab = it takes the gas / brake while it's on
     // an empty tank at sea (14.4a): the help control calls the harbour boat's tow instead of a fuel sled; what the warning says
-    help: () => helpTow(R), helpText: () => `for a tow to the quay jetty (${api.fmtCash(towFee(R.rec))})`,
+    help: () => helpTow(R), helpText: () => `for a tow to the ${homeJ()} (${api.fmtCash(towFee(R.rec))})`,
     use: () => !!addon("use", R), useLabel: () => addon("useLabel", R), useHint: () => addon("useHint", R) || "", grab: (thr, brk) => !!addon("grab", R, thr, brk),
     get mass() { return ROW.mass + 90; },
     core: dt => core(R, dt),
@@ -719,22 +731,22 @@ function buy() {
   GS.cash -= ROW.cost;
   s.seq = (s.seq || 0) + 1;
   s.owned.push({ uid: "v" + s.seq, id: ROW.id, x: b.x, z: b.z, yaw: b.yaw, fuel: ROW.fuel, cond: 100, load: [] });
-  api.toast(`Bought the ${ROW.name}. She's moored at the jetty below the quay with a full tank: walk out along it and step in.`, "good");
+  api.toast(`Bought the ${ROW.name}. She's moored at the ${landHas("quay") ? "jetty below the quay" : "jetty at " + atName()} with a full tank: walk out along it and step in.`, "good");
   api.save(); api.garageRefresh();
 }
 function garageRows(body, row) {
   const GS = api.GS, n = boats().length, full = n >= MAX_BOATS;
   const spec = `${ROW.year} · 4.6 m welded aluminium · 20 hp tiller outboard · ${ROW.fuel} L tank · carries ${ROW.slots} parcels · open boat`;
-  const how = `Moored at the jetty below the quay. Fast on flat water, wet and cold in a blow; the fjords never freeze, the lakes do. Mind the shallows: she draws 32 cm.`;
+  const how = `Moored at the ${landHas("quay") ? "jetty below the quay" : "jetty at " + atName()}. Fast on flat water, wet and cold in a blow; the fjords never freeze, the lakes do. Mind the shallows: she draws 32 cm.`;
   row(ROW.name, `${spec}\n<span style="color:#9fd8a8">${how}</span>\n${ROW.blurb}`, n ? `Owned ×${n} · $${ROW.cost}` : "$" + ROW.cost, full || GS.cash < ROW.cost ? "locked" : "", () => buy(), String(ROW.year));
   for (const r of boats()) {
     const e = document.createElement("div"); e.className = "bfoot";
     let D = DOCKS[0], dd = 1e9; for (const Q of DOCKS) { const d = Math.hypot(r.x - Q.x, r.z - Q.z); if (d < dd) { dd = d; D = Q; } }
     dd = Math.round(dd);
-    e.textContent = `${ROW.name}: ${Math.round(r.cond)}% hull, ${Number(r.fuel).toFixed(0)} of ${ROW.fuel} L, ${r.hard ? "hauled out at the boatyard" : !D ? "afloat" : dd < 40 ? "at the " + D.name : dd + " m from the " + D.name}.`;
+    e.textContent = `${ROW.name}: ${Math.round(r.cond)}% hull, ${Number(r.fuel).toFixed(0)} of ${ROW.fuel} L, ${r.hard ? (yardHere() ? "hauled out at the boatyard" : "hauled out at the boatyard in Kjøllefjord, a crossing away") : !D ? "afloat" : dd < 40 ? "at the " + D.name : dd + " m from the " + D.name}.`;
     body.appendChild(e);
   }
-  const note = document.createElement("div"); note.className = "bfoot"; note.textContent = `Walk out along the jetty and get in. Step out at any jetty or onto a low bit of shore. ${Math.max(0, DOCKS.length - 1)} villages have a jetty of their own: tie up alongside and their parcels hand over there. Dents from the shallows are mended at the boatyard beside the quay jetty, ${api.fmtCash(YARD.perPt)} a point of hull.`;
+  const note = document.createElement("div"); note.className = "bfoot"; note.textContent = `Walk out along the jetty and get in. Step out at any jetty or onto a low bit of shore. ${DOCKS.length > 1 ? `${DOCKS.length - 1} villages have a jetty of their own: tie up alongside and their parcels hand over there. ` : ""}${yardHere() ? `Dents from the shallows are mended at the boatyard beside the ${homeJ()}, ${api.fmtCash(YARD.perPt)} a point of hull.` : YARD_AWAY}`;
   body.appendChild(note);
 }
 
@@ -755,6 +767,7 @@ const fuelOf = r => S().cur === r.uid ? api.GS.fuel : Number(r.fuel) || 0;
 const loadOf = r => ((S().cur === r.uid ? api.GS.load : r.load) || []).filter(j => j && !j.big).length;
 function nearDock(x, z) { let D = null, dd = 1e9; for (const Q of DOCKS) { const e = dockEnd(Q), d = Math.hypot(x - e.x, z - e.z); if (d < dd) { dd = d; D = Q; } } return D ? { D, d: dd } : null; }
 function whereOf(r) {
+  if (r.hard && !yardHere()) return { at: null, hard: true, text: "hauled out at the boatyard in Kjøllefjord, a crossing away" };
   if (r.hard) return { at: null, hard: true, text: r.hard === 2 ? "hauled out, in the boatyard's shed" : "hauled out, on the cradle at the boatyard's slip" };
   const p = posOf(r), at = dockAt(p.x, p.z), n = nearDock(p.x, p.z);
   if (at) return { at, text: `at the ${at.name}` };
@@ -770,8 +783,8 @@ function towBlock(r, lenient) {
   if (r.hard) return "She's hauled out at the boatyard: have the yard launch her.";
   if (R && R.towing) return "The harbour boat has her already.";
   if (GS.dead || api.busy() || api.HELP.on || (cur && (api.MNT.on || api.DMT.on))) return "Not just now.";
-  const p = posOf(r); if (dockAt(p.x, p.z) === DOCKS[0]) return "She's at the quay jetty already.";
-  if (!freeBerth(r)) return "No free berth at the quay jetty: move your other boat off it first.";
+  const p = posOf(r); if (dockAt(p.x, p.z) === DOCKS[0]) return `She's at the ${homeJ()} already.`;
+  if (!freeBerth(r)) return `No free berth at the ${homeJ()}: move your other boat off it first.`;
   const fee = towFee(r); if (!lenient && GS.cash < fee) return `The tow is ${api.fmtCash(fee)}. You have ${api.fmtCash(GS.cash)}.`;
   return "";
 }
@@ -795,8 +808,8 @@ function tow(uid, lenient) {
       if (aboard) { GS.hour += km / TOW.kmh; api.recenter(P.x, P.z, true); api.camState.init = false; api.camState.yaw = P.yaw; }
     }
     if (R) R.towing = false;
-    api.toast(aboard ? `The harbour boat towed you in: ${km.toFixed(1)} km by sea, ${api.fmtCash(fee)}${short ? " (all you had on you)" : ""}. She's on her berth at the quay jetty${dry ? ", and the quay's hose reaches down here: she fills while she's tied up" : ""}.`
-      : `The harbour boat fetched her: ${km.toFixed(1)} km by sea, ${api.fmtCash(fee)}. She's on her berth at the quay jetty. You make your own way there.`, "good");
+    api.toast(aboard ? `The harbour boat towed you in: ${km.toFixed(1)} km by sea, ${api.fmtCash(fee)}${short ? " (all you had on you)" : ""}. She's on her berth at the ${homeJ()}${dry ? `, and ${landHas("quay") ? "the quay's hose" : "the fuel at " + atName()} reaches down here: she fills while she's tied up` : ""}.`
+      : `The harbour boat fetched her: ${km.toFixed(1)} km by sea, ${api.fmtCash(fee)}. She's on her berth at the ${homeJ()}. You make your own way there.`, "good");
     api.save(); api.TABLET.refresh("boats");
   };
   if (aboard) {
@@ -817,13 +830,13 @@ const B_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 function appRender(el) {
   const U = api.ui, GS = api.GS, bs = boats(), money = api.fmtCash;
   let h = U.tabHead("BOATS · YOUR MOORINGS", "Boats", money(GS.cash));
-  h += `<div class="tsub">${bs.length} of ${MAX_BOATS} berths taken at the quay jetty · the harbour boat tows for ${money(TOW.base)} and ${money(TOW.perKm)} a kilometre by sea${clamp(GS.storm || 0, 0, 1) > 0.5 ? " " + U.chip("HEAVY WEATHER RATE", "due") : ""}</div>`;
+  h += `<div class="tsub">${bs.length} of ${MAX_BOATS} berths taken at the ${homeJ()} · the harbour boat tows for ${money(TOW.base)} and ${money(TOW.perKm)} a kilometre by sea${clamp(GS.storm || 0, 0, 1) > 0.5 ? " " + U.chip("HEAVY WEATHER RATE", "due") : ""}</div>`;
   bs.forEach((r, i) => {
     const w = whereOf(r), aboard = aboardOf(r), f = fuelOf(r), c = clamp(Number(r.cond == null ? 100 : r.cond), 0, 100), n = loadOf(r), km = towKm(r), why = towBlock(r), home = w.at === DOCKS[0] || !!w.hard;
     const chips = (aboard ? U.chip("ABOARD", "ok") : w.hard ? U.chip("HAULED OUT", "ok") : w.at ? U.chip("MOORED", "ok") : U.chip("AFLOAT")) + (f <= 0 ? U.chip("NO FUEL", "due") : f < ROW.fuel * 0.2 ? U.chip("LOW FUEL", "due") : "") + (c < 99.5 ? U.chip(`HULL ${Math.round(c)}%`, c < 60 ? "due" : "") : "");
     const extra = aboard ? "" : `<button type="button" class="tbtn ghost" data-tf="btm:${r.uid}" data-act="btm:${r.uid}">MARK ON MAP</button>`;
     h += U.tabCard({ tf: "btc:" + r.uid, title: ROW.name + (bs.length > 1 ? " · no. " + (i + 1) : ""), chips,
-      meta: `${w.text[0].toUpperCase() + w.text.slice(1)}${home ? "" : ` · ${km.toFixed(1)} km by sea from the quay jetty`}`,
+      meta: `${w.text[0].toUpperCase() + w.text.slice(1)}${home ? "" : ` · ${km.toFixed(1)} km by sea from the ${homeJ()}`}`,
       note: `Fuel ${f.toFixed(0)} of ${ROW.fuel} L${f > 0 ? `: about ${Math.round(rangeKm(f))} km flat out, further at an easy pace` : ": the tank is dry"}. `
         + (c < 99.5 ? `Hull ${Math.round(c)}%: the dents cost her ${Math.round(25 * (1 - c / 100))}% of her power. ` : "Hull sound. ")
         + `${n ? `${n} of ${ROW.slots} parcels aboard` : "Nothing aboard"}.`
@@ -831,22 +844,24 @@ function appRender(el) {
       pay: home ? "" : money(towFee(r)), act: home ? "" : "btw:" + r.uid, actLabel: "TOW HOME", blocked: !!why })
       .replace(home ? "\u0000" : `data-act="btw:${r.uid}">TOW HOME</button>`, `data-act="btw:${r.uid}">TOW HOME</button>${extra}`)
       .replace(home && extra ? `</div></div>` : "\u0000", `<div class="tca"><span class="tpay"></span>${extra}</div></div></div>`);
-    if (c < 99.5) {                                                             // the boatyard's card under a dented boat (14.4b1)
+    if (c < 99.5 && !yardHere()) h += `<p class="tnote2">${U.esc(YARD_AWAY)}</p>`;   // no yard in this land (16.1b2b3b)
+    else if (c < 99.5) {                                                        // the boatyard's card under a dented boat (14.4b1)
       const near = atYard(r), whyR = repairBlock(r);
       h += U.tabCard({ tf: "byc:" + r.uid, title: "Boatyard · hull repair", chips: near ? U.chip("AT THE SLIP", "ok") : U.chip("NOT HERE"),
-        meta: near ? "The yard hauls her up the slip beside the quay jetty" : "Bring her to the quay jetty: the boatyard's slip is beside it",
+        meta: near ? `The yard hauls her up the slip beside the ${homeJ()}` : `Bring her to the ${homeJ()}: the boatyard's slip is beside it`,
         note: `Dents knocked out and the seams welded, ${Math.round(c)}% back to 100%: ${money(YARD.perPt)} a point of hull.${near && whyR ? " " + U.esc(whyR) : ""}`,
         pay: money(repairCost(r)), act: "bry:" + r.uid, actLabel: "REPAIR HULL", blocked: !!whyR });
     }
+    if (r.hard && !yardHere()) h += `<p class="tnote2">She waits on the hard there till you are back: no storm wears her.</p>`;
     if (BY && BY.hard) {                                                        // the haul-out's card (14.4b3): out for the winter, or back in
       if (r.hard) { const whyL = launchBlock(r);
         h += U.tabCard({ tf: "bhc:" + r.uid, title: "On the hard", chips: U.chip("OUT OF THE WEATHER", "ok"),
           meta: r.hard === 2 ? "Stood on trestles inside the yard's shed" : "Stood on the cradle at the head of the slip",
-          note: `Storms don't wear her while she's out, and nobody takes her anywhere. The launch is paid for: down the slip and round to a berth at the quay jetty.${whyL ? " " + U.esc(whyL) : ""}`,
+          note: `Storms don't wear her while she's out, and nobody takes her anywhere. The launch is paid for: down the slip and round to a berth at the ${homeJ()}.${whyL ? " " + U.esc(whyL) : ""}`,
           pay: "paid", act: "bhl:" + r.uid, actLabel: "LAUNCH", blocked: !!whyL });
       } else { const near = atYard(r), whyH = haulBlock(r);
         h += U.tabCard({ tf: "bhc:" + r.uid, title: "Winter haul-out", chips: near ? U.chip("AT THE SLIP", "ok") : U.chip("NOT HERE"),
-          meta: near ? "The yard lifts her out and stands her on the cradle" : "Bring her to the quay jetty: the yard's slip is beside it",
+          meta: near ? "The yard lifts her out and stands her on the cradle" : `Bring her to the ${homeJ()}: the yard's slip is beside it`,
           note: `Out of the water no storm wears her. ${money(HARD.fee)} covers the lift, the storage and the launch when you want her back.${wearOn() ? ` Left afloat in a blow she chafes: about a point of hull every ${Math.round(1 / WEAR.berth)} hours on a berth in a full storm, ${Math.round(WEAR.adrift / WEAR.berth)} times as fast lying off.` : ""}${near && whyH ? " " + U.esc(whyH) : ""}`,
           pay: money(HARD.fee), act: "bho:" + r.uid, actLabel: "HAUL OUT", blocked: !!whyH });
       }
@@ -859,7 +874,7 @@ function appRender(el) {
     h += `<div class="tsml2">${DOCKS.map(D => { const e = dockEnd(D), km = b0 ? seaKmAt(D, b0.x, b0.z) : 0, here = b0 && dockAt(b0.x, b0.z) === D, jobs = seaJobs().filter(j => j.from === D.site && !(GS.load || []).includes(j)).length;
       return `<div class="tsm2" style="grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto"><b>${U.esc(D.name[0].toUpperCase() + D.name.slice(1))}</b><span>${here ? "she's here" : km.toFixed(1) + " km"}${D.site === api.world.depot ? " · fuel, your berths" + (BY ? ", the boatyard" : "") : " · warmth"}${jobs ? ` · ${jobs} sea job${jobs > 1 ? "s" : ""} from here` : ""}</span>${here ? U.chip("HERE", "ok") : ""}</div>`; }).join("")}</div>`;
   }
-  h += `<p class="tnote2">Out of fuel at sea? ${api.btn("help")} calls the harbour boat for the same tow. She fills up tied alongside the quay jetty.</p>`;
+  h += `<p class="tnote2">Out of fuel at sea? ${api.btn("help")} calls the harbour boat for the same tow. She fills up tied alongside the ${homeJ()}.</p>`;
   el.innerHTML = `<div class="tapp">${h}</div>`;
   for (const b of el.querySelectorAll("[data-act^='btw:']")) b.addEventListener("click", () => { tow(b.dataset.act.slice(4)); api.TABLET.refresh("boats"); });
   for (const b of el.querySelectorAll("[data-act^='btm:']")) b.addEventListener("click", () => mark(b.dataset.act.slice(4)));
@@ -1012,15 +1027,16 @@ function yardPush(P, vx, vz) {
 }
 const condOf = r => { const c = Number(r.cond == null ? 100 : r.cond); return Number.isFinite(c) ? clamp(c, 0, 100) : 100; };
 function yardPt() { return BY ? BY.foot : DOCKS[0] ? dockEnd(DOCKS[0]) : null; }
-function atYard(r) { const p = posOf(r), y = yardPt(); return !!y && Math.hypot(p.x - y.x, p.z - y.z) <= YARD.reach; }
+function atYard(r) { if (!yardHere()) return false; const p = posOf(r), y = yardPt(); return !!y && Math.hypot(p.x - y.x, p.z - y.z) <= YARD.reach; }
 function repairCost(r) { const c = condOf(r); return c >= 99.5 ? 0 : Math.max(YARD.min, Math.round((100 - c) * YARD.perPt / 5) * 5); }
 // why the yard can't mend her just now ("" = it can)
 function repairBlock(r) {
   const GS = api.GS, cur = S().cur === r.uid, R = RTS.get(r.uid);
   if (condOf(r) >= 99.5) return "Her hull is sound: nothing for the yard to do.";
+  if (!yardHere()) return YARD_AWAY;
   if (R && R.towing) return "The harbour boat has her.";
   if (GS.dead || api.busy() || api.HELP.on || (cur && (api.MNT.on || api.DMT.on))) return "Not just now.";
-  if (!atYard(r)) return "Bring her to the quay jetty first: the boatyard's slip is beside it.";
+  if (!atYard(r)) return `Bring her to the ${homeJ()} first: the boatyard's slip is beside it.`;
   if (aboardOf(r)) return "Step ashore first: the yard can't haul her out with you sat in her.";
   const c = repairCost(r); if (GS.cash < c) return `The yard wants ${api.fmtCash(c)} for that hull. You have ${api.fmtCash(GS.cash)}.`;
   return "";
@@ -1057,6 +1073,7 @@ let wearSum = 0, wearSaid = false;
 function hardPose(r) { return BY && BY.hard ? BY.hard[r.hard === 2 ? 1 : 0] : null; }
 function hardTick(R, r) {
   const h = hardPose(r);
+  if (!h && !yardHere()) { R.grp.visible = false; R.drvBody.visible = false; R.atSite = undefined; return; }   // on the hard at the yard, a crossing away (16.1b2b3b)
   if (!h) { const b = freeBerth(r) || (DOCKS[0] ? berthPose(DOCKS[0], 1) : null); delete r.hard; if (b) { r.x = b.x; r.z = b.z; r.yaw = b.yaw; } return; }   // no yard in this world: she is afloat
   r.x = h.x; r.z = h.z; r.yaw = h.yaw;
   R.drvBody.visible = false; R.til = 0; R.heave = R.hv = R.pitch = R.pv = R.roll = R.rv = 0; R.atSite = undefined;
@@ -1091,10 +1108,11 @@ function yardTick() {
 function haulBlock(r) {
   const GS = api.GS, cur = S().cur === r.uid, R = RTS.get(r.uid);
   if (r.hard) return "She's hauled out already.";
+  if (!yardHere()) return YARD_AWAY;
   if (!BY || !BY.hard) return "There is no slip here to haul her out on.";
   if (R && R.towing) return "The harbour boat has her.";
   if (GS.dead || api.busy() || api.HELP.on || (cur && (api.MNT.on || api.DMT.on))) return "Not just now.";
-  if (!atYard(r)) return "Bring her to the quay jetty first: the boatyard's slip is beside it.";
+  if (!atYard(r)) return `Bring her to the ${homeJ()} first: the boatyard's slip is beside it.`;
   if (aboardOf(r)) return "Step ashore first: the yard can't lift her out with you sat in her.";
   if (loadOf(r)) return "Unload her first: the yard won't lift her with parcels aboard.";
   if (GS.cash < HARD.fee) return `The haul-out is ${api.fmtCash(HARD.fee)}. You have ${api.fmtCash(GS.cash)}.`;
@@ -1117,8 +1135,9 @@ function haulOut(uid) {
 function launchBlock(r) {
   const GS = api.GS;
   if (!r.hard) return "She's afloat already.";
+  if (!yardHere()) return "She stands on the hard at the boatyard in Kjøllefjord, a crossing away.";
   if (GS.dead || api.busy() || api.HELP.on) return "Not just now.";
-  if (!freeBerth(r)) return "No free berth at the quay jetty: move your other boat off it first.";
+  if (!freeBerth(r)) return `No free berth at the ${homeJ()}: move your other boat off it first.`;
   return "";
 }
 function launch(uid) {
@@ -1128,7 +1147,7 @@ function launch(uid) {
   delete r.hard; r.x = b.x; r.z = b.z; r.yaw = b.yaw;
   if (R) { R.lastW = { x: b.x, z: b.z, yaw: b.yaw }; R.yr = 0; R.aground = 0; }
   api.thud(0.25);
-  api.toast("Down the slip and afloat: the yard has put her on a berth at the quay jetty.", "good");
+  api.toast(`Down the slip and afloat: the yard has put her on a berth at the ${homeJ()}.`, "good");
   api.save(); api.TABLET.refresh("boats");
   return true;
 }
@@ -1143,7 +1162,7 @@ const yardTab = {
       const why = r.hard ? launchBlock(r) : haulBlock(r), w = whereOf(r), c = condOf(r);
       const chips = `<span class="ifchip${r.hard ? " ok" : ""}">${r.hard ? "on the hard" : yEsc(w.text)}</span><span class="ifchip${c < 60 ? " bad" : ""}">hull ${Math.round(c)}%</span>`;
       return `<div class="ifit${r.hard ? " on" : ""}"><div class="ifhd"><span class="ifnm">${yEsc(ROW.name + (bs.length > 1 ? " · no. " + (i + 1) : ""))}</span><span class="ifpr">${r.hard ? "launch paid for" : api.fmtCash(HARD.fee)}</span></div>
-        <p class="ifnote">${yEsc(r.hard ? "Out of the weather on the yard's hard. Launching puts her back on a berth at the quay jetty." : "Afloat. Hauled out she takes no wear from storms, and nobody can take her out.")}${why ? " " + yEsc(why) : ""}</p><div class="ifchips">${chips}</div>
+        <p class="ifnote">${yEsc(r.hard ? "Out of the weather on the yard's hard. Launching puts her back on a berth at the " + homeJ() + "." : "Afloat. Hauled out she takes no wear from storms, and nobody can take her out.")}${why ? " " + yEsc(why) : ""}</p><div class="ifchips">${chips}</div>
         <button type="button" data-byh="${yEsc(r.uid)}" ${why ? "disabled" : ""}>${r.hard ? "Launch her" : "Haul her out · " + api.fmtCash(HARD.fee)}</button></div>`;
     }).join("");
   },
@@ -1164,7 +1183,7 @@ const YPROV = {
     // the counter (14.4b2): with a boat of yours the door also opens the yard's shop panel (the handline's tackle, tlx-seafish.js)
     const counter = boats().length && api.shop && window.TLX && TLX.stores && TLX.stores[YARD.store];
     return { label: "BOATYARD", hint: () => api.keyHint("use", "ask at the boatyard" + (counter ? " · hull repairs, handline tackle, the haul-out" : "")), act: () => { api.toast(
-      dent.length ? `${YARD.name}: bring her round to the quay jetty and they'll have her up the slip. About ${api.fmtCash(repairCost(dent[0]))} for her hull as it is.`
+      dent.length ? `${YARD.name}: bring her round to the ${homeJ()} and they'll have her up the slip. About ${api.fmtCash(repairCost(dent[0]))} for her hull as it is.`
       : boats().length ? `${YARD.name}: her hull is sound, nothing for the yard to do. Dents from the shallows are mended here, ${api.fmtCash(YARD.perPt)} a point.`
       : `${YARD.name}: the yard mends hulls on the slip here. Their ${ROW.name} is sold from the garage's Boats tab.`, "info");
       if (counter) api.shop(YARD.store); } };
@@ -1175,18 +1194,18 @@ function init(a) {
   api = a; T = a.THREE;
   const D = siteDock(a.world.depot.x, a.world.depot.z, []);
   if (D) { D.site = a.world.depot; D.name = a.world.has && !a.world.has("quay") ? "jetty" : "quay jetty"; DOCKS.push(D); buildDock(D); siteVillageDocks(); }
-  if (D) try { BY = siteYard(D); if (BY) buildYard(BY); } catch (e) { console.error("TLX boatyard", e); BY = null; }
+  if (D && yardHere()) try { BY = siteYard(D); if (BY) buildYard(BY); } catch (e) { console.error("TLX boatyard", e); BY = null; }
   if (a.footx && !a.footx.includes(YPROV)) a.footx.push(YPROV);
   a.veh.floor = floorAt;
   a.TABLET.register({ id: "boats", name: "Boats", icon: B_ICON, order: 8.6, live: 4,
     hidden: () => !boats().length, badge: () => boats().some(r => fuelOf(r) <= 0) ? "!" : "", render: appRender });
   a.TABLET.addLayer("docks", () => DOCKS.map(D => { const e = dockEnd(D); return { x: e.x, z: e.z, name: D.name, kind: "dock" }; }));
-  for (const o of ADDONS) if (o.init) o.init(a, { ROW, HB, HL, FLOOR, GUN, DOCKS, bw, sheer, depthAt, shortSite, boats });
+  for (const o of ADDONS) if (o.init) o.init(a, { ROW, HB, HL, FLOOR, GUN, DOCKS, bw, sheer, depthAt, shortSite, boats, landHas, yardHere, homeJ });
   if (BY && BY.hard && window.TLX && !(TLX.shopTabs || []).includes(yardTab)) TLX.shopTabs = (TLX.shopTabs || []).concat([yardTab]);   // after the tackle's tabs: the counter still opens on Lines
 }
 // tlx-vehicles.js calls init first thing in its own init (a reload may put you straight back in the boat), and adds the tab
 TLXV.addKind(ROW, { init, runtime, driver, tick, reset, dist: (r, x, z, yaw) => r.hard ? 1e9 : hullDist(x, z, yaw, api.FOOT.x, api.FOOT.z) - 0.6,
   tab: { id: "boats", name: "Boats", render: garageRows } });
-window.TLXB = { YARD, HARD, WEAR, haulOut, haulBlock, launch, launchBlock, hardPose, yardTick, yardScen: () => BY && BY.scen, rt: uid => RTS.get(uid), yard: () => BY && { x: BY.shed.x, z: BY.shed.z, door: BY.door, foot: BY.foot, floor: BY.floor, side: BY.sd, off: BY.v, len: BY.uF - BY.uT, u0: BY.u0, ud: BY.ud, yaw: BY.D.yaw, walk: BY.walk, rects: BY.rects, mesh: BY.mesh }, repair, repairCost, repairBlock, atYard,
+window.TLXB = { YARD, HARD, WEAR, homeJ, yardHere, haulOut, haulBlock, launch, launchBlock, hardPose, yardTick, yardScen: () => BY && BY.scen, rt: uid => RTS.get(uid), yard: () => BY && { x: BY.shed.x, z: BY.shed.z, door: BY.door, foot: BY.foot, floor: BY.floor, side: BY.sd, off: BY.v, len: BY.uF - BY.uT, u0: BY.u0, ud: BY.ud, yaw: BY.D.yaw, walk: BY.walk, rects: BY.rects, mesh: BY.mesh }, repair, repairCost, repairBlock, atYard,
   addOn: o => { ADDONS.push(o); }, ROW, DOCKS, seaKm, seaKmAt, tow, towFee, towKm, towBlock, whereOf, rangeKm, mark, TOW, seaPost, seaJobs, seaHold: t => { seaT = t; }, siteDock: (x, z) => siteDock(x, z, []), dockFor, dockAt, aimFor, dockEnd, seaLinked, sea: () => SEA, shoreNormal, floorAt, depthAt, landSpot: () => landSpot(api.P), berthPose, berthOK, buy, hullDist, waveAt, keyAt };
 })();

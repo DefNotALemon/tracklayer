@@ -119,8 +119,10 @@ function takers(L, bot, act) {
 function where() {
   const P = api.P; let best = null, bd = 1500;
   for (const Q of K.DOCKS) { const d = Math.hypot(Q.x - P.x, Q.z - P.z); if (d < bd) { bd = d; best = Q; } }
-  return best ? "the fjord off " + (best.site && best.site.type === "depot" ? "the quay" : K.shortSite(best.site)) : "the open fjord";
+  return best ? "the fjord off " + (best.site && best.site.type === "depot" ? ((api.world && api.world.at) || "the quay") : K.shortSite(best.site)) : "the open fjord";
 }
+// who buys the catch, in the land's own words (16.1b2b3b): the Fiskemottak is on the Nordkinn's quay pier
+const mottak = () => !K.landHas || K.landHas("fish");
 function say(m, t = 2.2) { F.msg = m; F.msgT = t; }
 const useName = () => api.INP.dev === "touch" ? null : api.btn("use");
 
@@ -146,7 +148,7 @@ function stop(R, why) {
   F.on = false; F.fish = null; F.bite = null; if (F.R) F.R.fishing = false;
   hud(false); if (F.G) { F.G.line.visible = false; F.G.frame.visible = false; F.G.fishM.visible = false; }
   if (why) api.toast(why, "warn");
-  else if (F.sess) api.toast(`Line wound in. ${F.sess} fish this drift, ${D().cooler.length} of ${coolerMax()} in the cooler. The Fiskemottak on the quay pier buys.`);
+  else if (F.sess) api.toast(`Line wound in. ${F.sess} fish this drift, ${D().cooler.length} of ${coolerMax()} in the cooler. ${mottak() ? "The Fiskemottak on the quay pier buys." : "They keep on ice: the Fiskemottak that buys them is in Kjøllefjord, a crossing away."}`);
 }
 function use(R) { if (F.on && F.R === R) { stop(R); return true; } return start(R); }
 function useLabel(R) { return F.on && F.R === R ? "STOW" : can(R) ? "FISH" : null; }
@@ -182,7 +184,7 @@ function land(gaffed) {
   if (pb) lg.best[f.key] = { kg: f.kg, cm, lake: where(), at: api.CAL.now().label };
   F.land = { key: f.key, kg: f.kg, cm, t: 0 };
   const head = `${gaffed ? "Gaffed and aboard: " : ""}${s.name} (${s.local}), ${f.kg.toFixed(1)} kg, ${cm} cm${pb ? ", your best" : ""}`;
-  if (d.cooler.length >= coolerMax()) { api.toast(`${head}. The cooler's full at ${coolerMax()}: back it goes. Sell some at the Fiskemottak on the quay.`, "warn"); say("Released: the cooler's full", 3); }
+  if (d.cooler.length >= coolerMax()) { api.toast(`${head}. The cooler's full at ${coolerMax()}: back it goes. ${mottak() ? "Sell some at the Fiskemottak on the quay." : "The Fiskemottak that buys them is in Kjøllefjord, a crossing away."}`, "warn"); say("Released: the cooler's full", 3); }
   else {
     d.cooler.push({ sp: f.key, kg: f.kg, cm, v, t: +api.CAL.abs().toFixed(3), lake: where() }); lg.kept = (lg.kept || 0) + 1; F.sess++;
     api.toast(`${head}: ${api.fmtCash(v)} in the cooler (${d.cooler.length} of ${coolerMax()}).`, "good"); say(`${s.name}, ${f.kg.toFixed(1)} kg aboard`, 3);
@@ -422,7 +424,7 @@ function appCard(U) {
   return U.sec("Handline", F.on ? "over the side" : "on its frame")
     + `<div class="tcard" data-tf="sfc"><div class="tcb"><div class="tct"><span>Handline tackle</span>${s.gaff ? U.chip("GAFF", "ok") : ""}</div>
       <div class="tcm">${U.esc(ln.name)} · ${U.esc(pk.name)} tied on</div>
-      <div class="tcn">${U.esc(ln.note)} ${box ? "In the box: " + U.esc(box) + "." : "No bought pilks in the box."} ${s.gaff ? "" : "No gaff. "}Lines, pilks and a gaff are sold at the yard's side door by the quay jetty.</div>
+      <div class="tcn">${U.esc(ln.note)} ${box ? "In the box: " + U.esc(box) + "." : "No bought pilks in the box."} ${s.gaff ? "" : "No gaff. "}${!K.yardHere || K.yardHere() ? `Lines, pilks and a gaff are sold at the yard's side door by the ${K.homeJ ? K.homeJ() : "quay jetty"}.` : "Lines, pilks and a gaff are sold at the boatyard in Kjøllefjord, a crossing away."}</div>
       ${nl > 1 || np > 1 ? `<div class="tca" style="justify-content:flex-end;gap:8px">${nl > 1 ? btn("sfl", "CHANGE LINE") : ""}${np > 1 ? btn("sfp", "CHANGE PILK") : ""}</div>` : ""}</div></div>`;
 }
 function appBind(el) {
