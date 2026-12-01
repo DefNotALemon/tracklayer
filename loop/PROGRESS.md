@@ -22,6 +22,57 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 18:10 — 16.1b2b3b landed: the boat kind abroad (one jetty at the landing, no village jetties, no boatyard; a boat on the hard at home is left alone; the words name the jetty that is there; tlx-boats v11, tlx-seafish v3) (G4) — cc2f806
+
+Triage: reports 0428-0430 read (430 now): 0428 the Staff app holds (lane B's), 0429 the driveway statement carries
+through a reload and a second Monday, 0430 the lot and street heaps hold on v316. No BLOCKER, BUG or POLISH. 0430's
+coverage note (heaps never run in the test land) is left for a tester. So the pass took lane A's next slice.
+
+- **Test first**: `x16_boats.mjs` run against a `git archive` of origin/main (9ced850): 25 FAIL lines, then it died
+  in step 6 (home again) because the carried boat was no longer on the hard.
+- **What main did**: tlx-boats' init runs in every land (the kind goes with the rider), and it built everything it
+  could site: in the proving ground the Nordkinn's boatyard stood beside the landing's jetty. A dented skiff was
+  mended there ("The yard had her up the slip"), the haul-out worked there, and a boat carried over on the
+  Nordkinn's hard could be launched there, which wrote her into the save afloat at the proving ground's
+  coordinates. Every Boats page said "quay jetty".
+- **Built** (tlx-boats.js, tlx-seafish.js; tracklayer.js not touched):
+  1. `landHas(k)` asks `api.world.has`: village jetties only with `villages`, the yard (shed, slip, counter, Yard
+     tab, repairs, haul-out) only with `town`. The first jetty is still sited at the land's depot.
+  2. `homeJ()` is the first jetty's own name; about twenty strings read it. What is the yard's is one sentence
+     ending "a crossing away".
+  3. A hauled-out boat in a land with no yard: not drawn, not moved, not launchable; her record is written back as
+     it came.
+  4. tlx-seafish: the tackle card and the two cooler toasts say where the yard and the Fiskemottak are.
+- **Numbers** (`x16_boats.mjs`, 46 checks): 25 failing lines on main -> 0. Home: 4 jetties (quay, Dyfjord, Lebesby,
+  Ifjord), the yard, its tab. Proving ground: 1 jetty named "jetty", no yard, no tab; a skiff bought there lies at
+  the jetty over 3.1 m of water; a tow from 500 m off costs $55 and berths her at the jetty; the mount key steps
+  aboard and off onto the planks. Home again: the fingerprint (ground `8448a19c`, fresh `ef41096f`, bio `8d258bbe`,
+  20 sites, 3,965 yards), she is on the cradle and launches onto a berth at the quay jetty.
+- **Gate** (one run each): smoke, x1_save, x16_boats, x14_skiff, x14_boatsapp, x14_yard, x14_haulout, x14_tackle,
+  x14_docks, x14_fishing, x14_seajobs, x16_words, x16_proving, x16_audit, x16_region: each exit 0, fails 0, page
+  errors none. Not run: x14_skiff_storm, x14_ferrypax, the x14 `_break` scenarios, x16_monday, x16_books.
+
+Stills looked at (`~/.hermes/cache/scratch/tlloop/a18/r1/`): `01_proving_jetty_skiff` (the walker on the planks at
+the landing, the skiff alongside, the hint "get in the skiff", no shed or slip on the shore), `02_proving_aboard`
+(seated in her, afloat beside the jetty).
+
+Found and not fixed:
+- A boat left AFLOAT at home keeps her home coordinates in another land: in the proving ground the second skiff
+  read "afloat, 1.7 km off the jetty" at a spot that is dry fell there (`isSea` false). Vehicle records have no
+  region; this is 16.2's "what stays where" and holds for trucks and trailers too. Not looked at in a still.
+- The HUD minimap's panel reads "NO FERRY" in the proving ground (visible in both stills). `x16_words` passes
+  because it does not read that element. For 16.1b2c.
+- "The harbour boat" tows at a landing that has no harbour: wording left for 16.2.
+
+Not verified: the aground toast's away wording (read in the source, never triggered); pad and touch aboard and off
+in the proving ground (16.1b2c); the fuel at the landing's jetty actually filling her (the line says it does; the
+base game's depot rule was not timed there); the handline fished abroad.
+
+No README change: no player can reach another land yet.
+
+Next for lane A: 16.1b2c (pad and touch, the landing's own jetty, hut and fuel drum, the minimap's "NO FERRY", the
+birch shelter test), then 16.2.
+
 ## 2026-12-01 17:35 — g2_santa run down: the nine do appear, the test was stale (it never skipped the first-ride tutorial); it runs and asserts again, no game change (G4) — f1e6d3c
 
 Triage: report 0427 read (427 now): five PASS/NOTE lines on 16.1b2b3a, no BLOCKER, BUG or POLISH. So the pass took
