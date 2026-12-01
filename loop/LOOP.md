@@ -308,7 +308,16 @@ Sprint 77–96, Summit 124–133, Trekker 172–182, Apex 250–258, Matriarch 4
 cash), Aurora 478 (rig player). Gaps 4/4/5/5/6/8/14/14 deliveries.
 
 ## Backlog
-- [ ] G3 (OWNER, top, 1 Dec): FIX far road stretches show snow on the asphalt that disappears as you get close (LOD); no snow on a road at any distance that isn't there up close. See Owner notes 1 Dec part 1.
+- [x] G3 (OWNER, top, 1 Dec; built v307 by lane A, `g3_roadfar.mjs`; waits on Lemon's own look): FIX far road stretches show snow on the asphalt that disappears as you get close (LOD); no snow on a road at any distance that isn't there up close. See Owner notes 1 Dec part 1.
+      Cause: past the 100 m fine snow patch the road ribbon has to ride up onto the far terrain (8 m grid), and it (a) eased up
+      by camera distance from 40 to 105 m, so it was 2-16% of the way up at the patch's edge, and (b) aimed at the 4 m
+      grid's height, not the 8 m triangle that is drawn. Seen share of the road at 60 m 0.75 -> 0.99, stretches over 40%
+      buried 8 of 34 -> 0. Left: a thin shadow line across the road where it steps up at the patch's edge (about 45 m out);
+      street lamps, snow poles and parked cars were not checked for the same far/near step.
+- [ ] G8 RD (test, lane A's v307 pass): `rd1_roads` fails one line per run on main too, a different one each time: J
+      (pole reflector contrast 1.28-1.88 against 1.5), L (junction tone 0.131-0.133 against a limit that flips between
+      0.130 and 0.171 with its own plain-street reading), E once under load. Make J and L measure against a fixed
+      reference before the roads builder trusts it as a gate.
 - [ ] G3 (OWNER, 1 Dec): bare cement/asphalt slows the sled; studded belt / carbide runners spark on it (extend P.scr drag + sparks to all bare hard road). Owner notes 1 Dec part 4.
 - [ ] G3 (OWNER, 1 Dec): lugged track imprint in snow, filled back in behind the sled in very deep powder. Owner notes 1 Dec part 2.
 - [ ] G3 (OWNER, 1 Dec): dark lugged track print left on muddy/slushy/dirt roads. Owner notes 1 Dec part 3.
@@ -881,4 +890,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       between (`buildFishShops`, `buildHospital`, `buildLanes`, every tlx system's `init`). The helsesenter's search
       reads the queued lamps since v306; check the others when a route or a lamp moves.
 
-Last triaged report: 395
+Last triaged report: 398

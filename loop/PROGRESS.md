@@ -22,6 +22,54 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 09:05 — A far road no longer has snow on it that vanishes as you ride up (v307, tlx-roadkit v3, lane A; Owner note 1 Dec part 1) (G4) — 200cb53
+
+Triage: reports 0396-0398 read (398 now): no BLOCKER or BUG (0396 #3/#4 and 0397 #4 POLISH, left in their reports;
+0398 a baseline, which also says the lanes were held by the pause flag for four days until 08:12 today). Lane A's
+list is done, so the pass took the top OWNER line, a base-game defect: Lemon, 1 Dec, "the road looks like it's loading
+out snow as you drive closer to the further away parts ... fix it so that it's not there to begin with".
+
+- **Measure first** (`g3_roadfar.mjs`, new): 44 points on the open roads (fv888, gamvik, dyfjord, skjanes, lebesby),
+  each seen from 300 m down to 10 m with the rider set down at the camera and the sight line clear of hills. The roads
+  are tinted magenta and counted in a window on the point twice, with and without the depth test: the share seen is
+  how much of the road the ground does NOT cover, whatever the shading.
+- **Cause**, two things in how the ribbon rides up onto the far terrain past the 100 m fine snow patch:
+  1. it eased up by CAMERA distance from 40 to 105 m, while the far terrain starts at the patch's edge, 44-56 m from
+     the camera: the road was 2-16% of the way up there, so the far snow (ground + fresh snow, 0.5-1 m above a plowed
+     bed) lay over it until the patch reached it;
+  2. it aimed at ground + fresh snow read off the 4 m grid; the far mesh draws flat 8 m triangles and stands above
+     that on a bench cut into a slope.
+- **Fix**: `farMeshY(x, z)` in tracklayer.js (the drawn triangle's height, split as `buildGridIndex` splits it) is
+  the road kit's `farSurf`; the road shader takes the patch rectangle (`world.farPatch`, the far terrain's own
+  uniform) and is fully up from 5 m inside the patch's edge outward, easing to its real height by 12 m inside. The
+  old camera-distance ease stays as a floor. No physics touched; pictures taken of other places (Gram) get roads on
+  top of the far snow too.
+- **Numbers**, share of the road seen, origin/main -> this (same scenario, `TL_SRC` on a `git archive` of main):
+
+  | from | 300 m | 200 | 150 | 110 | 80 | 60 | 45 | 25 | 10 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | main, mean | 0.984 | 0.970 | 0.981 | 0.990 | 0.873 | 0.747 | 0.912 | 0.995 | 0.998 |
+  | v307, mean | 0.984 | 0.976 | 0.976 | 0.985 | 0.991 | 0.991 | 0.995 | 0.997 | 0.998 |
+  | main, worst | 0.936 | 0.789 | 0.813 | 0.859 | 0.608 | 0.315 | 0.685 | 0.837 | 0.944 |
+  | v307, worst | 0.933 | 0.774 | 0.697 | 0.737 | 0.760 | 0.819 | 0.864 | 0.868 | 0.925 |
+
+  Stretches more than 40% under the far snow at 60 m: 8 of 34 -> 0. The scenario fails 4 on main, 0 here.
+- **Looked at** (`~/.hermes/cache/scratch/tlloop/a_roadfar/`): `before2/far_080.jpg` vs `after2/far_080.jpg`, the same
+  skjanes stretch from the rider's view: a white tongue across the road about 50 m ahead on main, the road running
+  through unbroken here. `after/far_150.jpg` (the lowest reading left, gamvik at 150 m, 0.70): the road is whole to
+  the village; the reading is a bend seen from off the road, not snow on it.
+- **Gate** (gate.sh): smoke, x1_save, g3_roadfar, x3_roads, x4_bladeroad each exit 0, fails 0, page errors none.
+  `rd1_roads` is NOT clean and is not clean on main either: four runs (one on main, three here) each failed one
+  different line: J (pole reflector contrast; on main and here), L (junction tone, worst step 0.131-0.133 in all four
+  against a limit that flips between 0.130 and 0.171 with its own plain-street reading), E once here in the gate under
+  load (75%; 92% and 90% alone, 98% on main). No line failed twice here that passes on main. Logged as a LOOP line.
+
+Left: a thin dark line across the road where it steps up at the patch's edge, about 45 m out (in `after2/far_080`);
+the mean at 110-150 m is 0.005 lower than main (inside the spread of the reading, cause not looked for); snow poles,
+street lamps and parked cars were not checked for the same step between the patch and the far terrain; the low
+graphics preset and night were not shot (the change is geometry, the same on every preset). Not yet seen by Lemon.
+Next OWNER lines: bare road drag + stud sparks, the lugged track print in snow, the print on muddy roads.
+
 ## 2026-11-27 21:10 — Beta 0395 #1/#2 closed: a 0.3 m field is pushed from a standstill; a real bladeful is left on exit (test only, lane A) (G4) — 681e7ac
 
 Triage: no report above 0395. Lane A's list is done, so the newest lane-A line went first: 0395 #1, a "BUG?" (blade
