@@ -22,6 +22,46 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 14:20 — 16.1b2a landed: Mondays abroad (wages, lets and a fine's interest settle in a land their systems are switched off in; v313, tlx.js v5) (G4) — 24aea63
+
+Triage: report 0415 read (415 now), no BLOCKER or BUG (16.1b1 passes in the tester's hands; three POLISH: Bytteboden's
+eyebrow still says NORDKINN abroad, "X isn't installed" toasts when every app is opened, and nothing on the stills).
+The first two are written into 16.1b2b. So the pass took lane A's next slice, 16.1b2, found it was three passes of
+work (seven parts), split it in EXPANSION.md into 16.1b2a / 16.1b2b / 16.1b2c and built the first.
+
+- **Built**: tlx.js `start(d)` and the `away(api)` hook: a system that is off in this land and says `mondayAway` gets
+  `away` instead of `init` (takes the api, checks its books, builds nothing, registers no app). **staff** (wages by
+  the hour, as at home; the note points at no app abroad), **prop** (`nights()` hooked to the midnight through
+  `api.CAL.onDayChange`, the lets banked on Monday; a save that never counted a night starts on arrival), **police**
+  (an unpaid fine's 10% a week). Base game: a depot cabin with no place in this land counts as far away, so it lets
+  (abroad `Math.hypot` of an undefined place was NaN and it never let); the Map's depot layer skips such a cabin.
+- **The audit**: seven systems have a `monday`; the table under 16.1b2a says what each does abroad. Three run now,
+  plus the base depot cabins. **Four do not, and that is not fixed here**: lights (the stipend counts lamp hours a
+  tick simulates), plow (pay for snow cleared on roads that are off abroad), ski trails, the rented flat (its rent
+  is in its own tick). A plow driver on the payroll is therefore paid abroad while the contract earns nothing.
+- **Numbers** (`x16_monday.mjs`, 25 checks, all pass): one save (Fjellbu, Slettnes station, a caretaker at each on
+  $60 and $70 a week, a $100 fine, $20,000) played from Sun 1 Nov through Mon 2 and Mon 9 Nov, at home and in the
+  proving ground, every night let (the dice pinned): wages $12 then $130 in both; the listing 8 nights, $880 in both
+  (banked plus pending); the cabin's statements identical ($385 rent, $35 fuel cache for the full week); the fine
+  100 -> 121 in both; cash +$1,108 in both after the lamp's $216 stipend at home is taken off (that is the lights
+  row above, measured). Abroad: three notes (Wages, Properties, Depots), none naming the quay or a ferry; 19 other
+  Nordkinn systems' state untouched after two weeks; 17 apps open with a cabin and a listing owned elsewhere.
+  Home again: ground `8448a19c`, fresh `ef41096f`, bio `8d258bbe`, 20 sites, 3,965 yards, every system on.
+- **Found on the way**: the first run lost one night abroad (7 against 8): a save made in the first three game
+  minutes has no night count started (`dT` null; at home `step()` starts it), so the first midnight only set the
+  mark. `away` now starts the count when something is owned.
+- **Gate**: smoke, x1_save, x16_monday, x16_proving, x16_region, x5_staff, x6_types, x15_living, x5_savesafe: each
+  exit 0, fails 0, page errors none.
+
+No stills: nothing in this slice is drawn. Seen in the test's text dump and left for 16.1b2b: Real Estate abroad
+lists Fjellbu as "NaN km from you".
+
+Not verified: a week abroad of more than two Mondays; a walk-out or a notice falling due while away (the mood clock
+waits and catches up at most 168 h on the return, unread here beyond the code); the listing's dirt after a long
+trip (`step()` catches up `PROP.skipH` at home, not run here); pad and touch (nothing here has a control).
+
+Next for lane A: 16.1b2b.
+
 ## 2026-12-01 13:25 — 16.1b1 landed: the proving ground boots (a second land, reached only by a test save; v312, tlx.js v4) (G4) — d58e34e
 
 Triage: reports 0412-0414 read (414 now; 0414: the blade trip and road sparks rerun clean on v311), no BLOCKER or BUG (0412: driveways and lots by keyboard at night hold,

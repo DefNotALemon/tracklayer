@@ -17,7 +17,7 @@ What comes after this expansion is already decided: The Northern Front, `loop/NO
 | 5 | Staff | 5.1 landed (v221): Staff app, applicants for caretaker jobs at your depot cabins, hire, let go, Monday wages pro rata, wages owed; 5.2 landed (tlx-staff v2): interviews in a chat, oversellers slip and get caught, references check out, wage offers and patience; beta 0173 #1 null entries fixed; 5.3 landed (tlx-staff v3): happiness, praise/criticism in person, raises and raise requests, notice and quitting, option walkout; next: milestone 6 (lane B; 5.4 plow drivers is lane A's) |
 | 6 | Upkeep and lighthouses (lane B) | 6.1a landed (v229, tlx-property v1): dust and grit at your depots, sweeping and dusting by hand, cleaning kits, caretakers clean; beta fix 0186 #1 the broom is one 1.45 m length instead of stretching 1.5-1.9 m with each stroke (tlx-property v2); 6.1b landed (v235, tlx-property v3): Real Estate has a page per property type, Slettnes lighthouse station is for sale (keeper's house + tower room, each room its own dirt, let by the night, caretaker); 6.1 done; 6.2a landed (v236, tlx-lights v1): the lamp at Slettnes burns paraffin while the sun is down, 180 L tank, drums ordered in the Lights app and hauled from the quay, pumped in by hand, relit by hand, Monday stipend by lamp hours; 0196 #3 dropped (no save holds a position: every reload, from anywhere, starts on the sled at the quay; a base-game design question, not a 6.1b bug); 6.2b landed (tlx-lights v2, tlx-property v4): two smaller sea lights for sale, Finnkirka ($4,400) and Kinnarodden ($5,200), a lantern hut each with its own flash, 80 L tank, $6 / $7 a lamp hour, drums ordered and hauled per light: 6.2 done; 6.3a landed (tlx-lights v3): a keeper's job at every light you own, hired in the Staff app, who pumps a drum into a low tank and relights the lamp on their rounds (every 4-25 h by how hard they work); 6.3b1 landed (tlx-lights v4): one oil driver's job on the run from the quay, hired in the Staff app, who hauls the drums you have paid for out to your lowest light two a trip, waits out weather over their limit (and is late), and with the standing order on orders the drums too: a kept light with a driver runs itself; 6.3b2a landed (v257, tlx-lights v5): the run to each light is a real line over the ground that never touches the sea, the haul goes at a sled's own pace (52 km/h loaded, 65 empty: 4 to 7.5 game hours out), and the driver's sled is there to meet (a dark red tourer, a freight sledge with the drums, the driver in the saddle, a headlamp at night, a pressed track, parked and solid at the quay between trips); beta 0330 #5 closed; 6.3b2b landed (v259, tlx-lights v6): the driver on foot: at a light they get off, carry the drums to the oil store's door one at a time on the shoulder (the walker's own gait, a trodden path behind; the stop is part of the trip, 1.4 to 1.9 game hours with two drums), stand by the parked sled at the quay, and can be hailed with the use control and talked to in person wherever they are stopped; 6.3b2c landed (tlx-lights v7): the driver swings off the saddle and back on (a simulated body: pinned boots and hands, a leg over the seat, no figure slid by its root) at a light and at the quay, and the sled brakes over its last 24 m instead of stopping dead; next: 6.3b2d (pulling away, turning round), 6.3c (options) |
 | 9 | Four seasons | 9.1-9.4 landed (v260, tlx-seasons v1, tlx-vehicles v38): the snow-free look as one uniform + two material colours (summer green, autumn gold and russet, frost), mud-season roads (grip, rolling, sled drag), playable summer and autumn with the skip on any day from the Seasons app and the winter's return on 1 Nov, the skip settling bills + dust + vehicle wear, and the four-wheeler / side-by-side / golf cart rows (pickup body for now) |
-| 16 | World streaming (lane A, claimed 1 Dec) | design written 1 Dec ("Design notes for 16"): one region loaded at a time, a region change is a save and a clean reload, a bigger region is the 8.2 km square as a window that moves 2 km at a time over absolute coordinates, the test region is `proving`; split into 16.1a (region table, Nordkinn only), 16.1b (the proving ground boots), 16.2 (travel and what stays where), 16.3a (the grid learns an origin), 16.3b (the window moves), 16.4 (wilder further out, edges), 16.5 (Map, sky, regression); the Nordkinn's fingerprint recorded for every slice to assert; 16.1a landed 1 Dec (v311, tlx.js v3): `REGIONS` with the Nordkinn as its only row, `RG` picked at boot from a peek at the save, `genWorld`, the sites and the builders go through it, a save naming an unknown region plays the Nordkinn and keeps the name; the fingerprint holds on a fresh game, an old save and three unknown names (`x16_region.mjs`); no player-facing change; 16.1b1 landed 1 Dec (v312, tlx.js v4): the second row, `proving`, boots from a save that names it (bare fell, sea west, one landing; no page error on the first boot), `build.quay` and `build.boards` still the ferry, the mail clock, the boards and the market there, expansion systems switch on by region (`TLX.here`: 11 go with the rider, 22 are the Nordkinn's and ride in the save untouched), `x16_proving.mjs`; nothing a player can reach; next: 16.1b2 (Mondays abroad, the apps' wording, pad and touch, the landing's jetty) |
+| 16 | World streaming (lane A, claimed 1 Dec) | design written 1 Dec ("Design notes for 16"): one region loaded at a time, a region change is a save and a clean reload, a bigger region is the 8.2 km square as a window that moves 2 km at a time over absolute coordinates, the test region is `proving`; split into 16.1a (region table, Nordkinn only), 16.1b (the proving ground boots), 16.2 (travel and what stays where), 16.3a (the grid learns an origin), 16.3b (the window moves), 16.4 (wilder further out, edges), 16.5 (Map, sky, regression); the Nordkinn's fingerprint recorded for every slice to assert; 16.1a landed 1 Dec (v311, tlx.js v3): `REGIONS` with the Nordkinn as its only row, `RG` picked at boot from a peek at the save, `genWorld`, the sites and the builders go through it, a save naming an unknown region plays the Nordkinn and keeps the name; the fingerprint holds on a fresh game, an old save and three unknown names (`x16_region.mjs`); no player-facing change; 16.1b1 landed 1 Dec (v312, tlx.js v4): the second row, `proving`, boots from a save that names it (bare fell, sea west, one landing; no page error on the first boot), `build.quay` and `build.boards` still the ferry, the mail clock, the boards and the market there, expansion systems switch on by region (`TLX.here`: 11 go with the rider, 22 are the Nordkinn's and ride in the save untouched), `x16_proving.mjs`; nothing a player can reach; 16.1b2 split in three; 16.1b2a landed 1 Dec (v313, tlx.js v5): Mondays abroad: a system that is off in the land you are in still settles its weekly books if it says `mondayAway` (through `away(api)`, which builds nothing): staff wages, the lets of your listings, an unpaid fine's interest, and the base game's depot cabins let while you are in another land; the same save played through two Mondays at home and in the proving ground moves the same money (`x16_monday.mjs`); lights, plow contracts, ski trails and the flat's rent do not settle abroad yet (the audit table under 16.1b2a); next: 16.1b2b (those four, the apps' wording, the site-id audit), then 16.1b2c (pad and touch, the landing's jetty) |
 | 4-19 | everything else | not started (split across lanes A-D, see Lanes) |
 | 10 | Stores and gear (lane D) | 10.1 layers (v222), 10.2 winter store Sport & Vinter (v225, tlx-gear v2) landed; next for lane D: milestone 11 (Owner 14 Nov), then 10.3-10.4 |
 | 11 | Firearms and hunting (lane D) | 11.1a rifle model + gun shop Jakt & Våpen (tlx-guns v1; fills 10.5) landed; 11.1b in the field (v231, tlx-guns v2): shoulder / aim / fire on foot, clean-kill range, spooked herds, people and houses never down-range, dress the animal, the Game tab pays; 11.2 landed (v232, tlx-gunwheel v1, an ad hoc session): hold R / D-pad left / GUN opens the quick-customize wheel; 11.3 landed (v233, tlx-guns v3, tlx-gunwheel v2): four loads for the .308 (soft point, surplus ball, match, subsonic), one load in the magazine at a time, changed at the counter or from the wheel's sixth slot; beta fix 0188 #1 the wheel shuts when the tablet comes up; beta fix 0190 #1 + 0192 #1 (tlx-guns v4): nothing fires under Settings and Settings slings the rifle, the pack stays at 120 when rounds come back out of the magazine; next: 11.1c the rifle seen on you, 11.4 parts + a second frame |
@@ -2292,7 +2292,8 @@ keeps half its parcels in summer), vehicle wear beyond the skip (nothing wears w
 ### 16-19
 - [ ] 16 World streaming, proven on a bare test region; the Nordkinn loads and plays exactly as before; sea west.
       Lane A (claimed 1 Dec). Design written 1 Dec, split into 16.1a / 16.1b / 16.2 / 16.3a / 16.3b / 16.4 / 16.5
-      below. 16.1a landed 1 Dec (v311); 16.1b split into 16.1b1 (landed 1 Dec, v312) and 16.1b2; next 16.1b2.
+      below. 16.1a landed 1 Dec (v311); 16.1b split into 16.1b1 (landed 1 Dec, v312) and 16.1b2; 16.1b2 split into
+      16.1b2a (landed 1 Dec, v313), 16.1b2b and 16.1b2c; next 16.1b2b.
 
 #### Design notes for 16 (lane A, 1 Dec 2026)
 
@@ -2410,7 +2411,68 @@ on main at feec608, v310, headless):
       nothing said names Kjøllefjord or a ferry; the sled rides 320 m and leaves a trench (pack 1.0 against 0.5),
       the rider gets off, walks and gets on by keyboard; 36 h of clock with no ferry and no error; save and reload
       stay in the proving ground; planted back to `nordkinn` the fingerprint holds and all 33 systems run.
-- [ ] **16.1b2 The proving ground, finished** (what 16.1b1 left). (a) No `mondayAway` is declared yet, so a Monday
+- [x] **16.1b2a Mondays abroad** (the first part of 16.1b2, split 1 Dec: its seven parts are three passes).
+      **Landed 1 Dec (v313, tlx.js v5, tlx-staff v10, tlx-property v5, tlx-police v4).** As built: `TLX.register`
+      gains `away(api)`, called instead of `init` for a system that is off in this land and says `mondayAway`: it
+      takes the api and checks its saved books, builds nothing and registers no app (`start(d)` in tlx.js, used by
+      `boot` and by a late `register`). Three systems say it. **staff**: wages fall due by the hour as at home
+      (`wageDue` is pure); the statement's note points at no app abroad; moods, notice, the walk-out clock and the
+      applicants' board wait (`crewTick` catches up to 168 h on the return). **prop**: `away` hooks `nights()` to
+      the midnight (`api.CAL.onDayChange`), so the lets are counted night by night and banked on Monday; you are
+      away from every listing (its `at` is unset there); the rooms' dirt and the caretakers' rounds wait for
+      `step()` on the return (it catches up `PROP.skipH`); a save that had never counted a night starts its count
+      on arrival. **police**: an unpaid fine's 10% a week. **The base game's depot cabins**: their midnight count
+      called you "not away" abroad (the distance to a cabin with no place is NaN), so they never let: a cabin with
+      no place in this land now counts as far; the Map's depot layer skips it.
+      **The audit of every `monday`** (seven systems have one):
+
+      | System | Its Monday | Abroad |
+      |---|---|---|
+      | staff | wages by hours since `paidTo`, debt when short | **runs** (16.1b2a) |
+      | prop | banks the nights `nights()` counted | **runs**, nights counted at midnight (16.1b2a) |
+      | police | 10% on an unpaid fine | **runs** (16.1b2a) |
+      | base depot cabins (not a tlx system) | rent in, fuel cache out | **runs**, lets fixed (16.1b2a) |
+      | lights | stipend for the lamp hours its tick counted | **does not**: the lamp, the oil, the keeper and the oil driver are a simulation in `tick` (`step`, capped at `LIGHTS.skipH` = 14 days on a jump). 16.1b2b: run `step()` from an away hook once a game hour with the scene parts guarded, or let the first `step()` at home catch up and pay late; measure which a kept light needs |
+      | plow | road contracts' week (`conMonday`), drives, lots, the two window clocks | **does not**: the pay is for snow cleared, by you or a hired driver, on roads whose snow is tlx-roads' (off abroad). 16.1b2b: decide per part; a hired driver's wage is already paid by staff abroad, so their contract must earn or the trip only costs |
+      | trails (`loyper`) | week's pay by skier-km, the lamps' power | **does not**: needs `X.ready` (built at init) and `catchUp()`. 16.1b2b |
+      | housing | empty `monday() { }`: the flat's rent is settled in its own tick ("Monday D") | **does not**: rent on a flat stops abroad. 16.1b2b |
+
+      Asserts (`x16_monday.mjs`, 25 checks): one save (Fjellbu, Slettnes station, a caretaker at each on $60 and
+      $70, a $100 fine) played through the same two Mondays at home and in the proving ground on the same clock
+      with every night let: wages $12 then $130 in both; the listing 8 nights and $880 in both (banked plus
+      pending: a Sunday night lands on either side of the statement); the cabin's two statements identical ($385
+      rent, $35 cache for the full week); the fine 100 -> 121 in both; cash moved +$1,108 in both once the lamp's
+      stipend at home ($216, the lights row above) is taken off; three notes abroad, none naming the quay or a
+      ferry; the three systems off and no app of theirs on the tablet; all tablet apps open with a cabin and a
+      listing owned elsewhere; the other Nordkinn systems' state untouched after two weeks; home again: the
+      fingerprint, every system on, both statements kept.
+      **Seen and left for 16.1b2b**: Real Estate abroad lists Fjellbu as "NaN km from you" with its fuel-cache
+      card; a plow driver on the payroll is paid abroad while their contract earns nothing (the plow row).
+- [ ] **16.1b2b The proving ground's books and words** (was 16.1b2 (a)'s remainder, (b) and (c)). The four "does
+      not" rows of the table above, each decided and built (default: lights and trails catch up through an hourly
+      away step with the scene guarded; plow contracts held by a hired driver earn by the driver's own clock, your
+      own lapse by their rule; the flat's rent runs). The apps that still speak of the Nordkinn there: Weather
+      ("MET · NORDKINN", "reaches the quay"), Map (the "NEXT SAILING" strip shows a dash, the mail sack row),
+      Calendar ("FERRY DAYS"), Trail Crew ("lines out from the quay", its locked rows), Jobs ("the quay"), Paths
+      ("The quay board has freight waiting"), the App Store's cards, the blackout card ("back to the quay"), Real
+      Estate's "NaN km from you" for a cabin in another land, Bytteboden's eyebrow "· NORDKINN" (beta 0415 #3):
+      each says the away line or reads the row's names. SAR call-outs, aurora tours, the tutorial's replay,
+      wildlife's Santa spots (`rareSpots`), the mod menu's travel and "Fresh jobs" rows: audit each for a
+      Nordkinn site id and guard it. Beta 0415 #4 ("X isn't installed" toasts for Freight, Rescue, Real Estate,
+      Boats when every app is opened): confirm it is the fresh save's App Store state and not the region.
+      Asserts (`x16_proving2.mjs`): the Monday sum of x16_monday with a kept light, a held trail, a road contract
+      with a driver and a rented flat added; no app text contains "Kjøllefjord", "quay", "ferry" or "NaN" in the
+      proving ground; the fingerprint.
+- [ ] **16.1b2c The landing, and the other two ways to ride** (was 16.1b2 (d)-(g)). The ride, off, walk, on by
+      a pad and by touch. The landing's own look: a jetty out to the water, a fuel drum, a hut (the depot hut
+      stands in until then), with stills at noon and at night that show it. `genWorld`'s birch shelter test still
+      reads the Nordkinn's x/z bounds (it gives the proving ground a wood by accident): move it into the row. The
+      far terrain's skyline shows 8 m steps on the plateau's long even slopes (still `04_fell_1km_in`): look at
+      it once the landing is dressed.
+      Asserts (`x16_landing.mjs`): pad and touch ride/off/walk/on; the jetty reaches water and the hut's door
+      ring works; no birch from the Nordkinn's bounds; the fingerprint.
+      16.1b2 as first written, for reference:
+- [ ] **16.1b2 The proving ground, finished** (split into 16.1b2a, 16.1b2b and 16.1b2c above) (what 16.1b1 left). (a) No `mondayAway` is declared yet, so a Monday
       in the proving ground pays no wages and takes no rent: go through every system with a `monday` (staff, prop,
       lights, plow, housing, boats...), mark the ones whose Monday is pure bookkeeping, and make each safe to run
       with no `init` (assert: a Monday abroad moves cash by the same amount as the same Monday at home, same seed).
