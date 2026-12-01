@@ -497,8 +497,7 @@ TLX.register({
   init(a) {
     api = a;
     const s = S();
-    for (const k of ["apps", "crew", "last"]) s[k] = Array.isArray(s[k]) ? s[k].filter(o => o && typeof o === "object") : [];
-    s.owed = +s.owed || 0; s.seq = s.seq | 0; s.next = +s.next || 0;
+    books(s);
     a.TABLET.register({ id: "staff", name: "Staff", icon: ICON, order: 8.5, live: 10,
       hidden: () => !(a.GS.apps && a.GS.apps.realestate) && !S().crew.length && !places().some(p => ROLES[p.role] && ROLES[p.role].app),   // 5.4: a road contract needs no Real Estate
       badge: () => S().owed > 0 ? "!" : S().apps.length || "",
@@ -511,17 +510,26 @@ TLX.register({
     this._t = (this._t || 0) + dt; if (this._t < 1) return; this._t = 0;
     boardTick();
   },
+  // 16.1b2a: abroad the wages still fall due. Nothing else of the system runs there (no board, no moods, no app):
+  // away() takes the api and checks the books, monday() below pays from them.
+  mondayAway: true,
+  away(a) { api = a; books(S()); },
   monday(week) {
-    const s = S(), h = hour(); if (!s.crew.length && !(s.owed > 0)) return;
+    const s = S(), h = hour(), here = TLX.here("staff"); if (!s.crew.length && !(s.owed > 0)) return;
     let wages = 0; for (const m of s.crew) { wages += wageDue(m, h); m.paidTo = h; }
     wages = Math.round(wages);
     const owe = wages + s.owed, paid = Math.min(owe, Math.max(0, api.GS.cash)); api.GS.cash -= paid; s.owed = owe - paid;
     s.last.unshift({ d: week && week.label || "", wages, n: s.crew.length, owed: s.owed, sad: s.crew.filter(m => m.hap < 50).length }); s.last = s.last.slice(0, LAST_N);
     refresh();
-    if (api.TABLET) setTimeout(() => api.TABLET.notify({ app: "staff", kind: s.owed ? "warn" : "good", title: `Wages · week to ${week && week.label || ""}`,
+    if (api.TABLET) setTimeout(() => api.TABLET.notify({ app: here ? "staff" : undefined, kind: s.owed ? "warn" : "good", title: `Wages · week to ${week && week.label || ""}`,
       body: `${money(wages)} to ${s.crew.length} on the books${s.owed ? ` · ${money(s.owed)} owed: nobody works till it's paid` : ""}`, ttl: 8 }), 5200);
   }
 });
+// the saved state made safe to read: lists that are lists of objects, numbers that are numbers
+function books(s) {
+  for (const k of ["apps", "crew", "last"]) s[k] = Array.isArray(s[k]) ? s[k].filter(o => o && typeof o === "object") : [];
+  s.owed = +s.owed || 0; s.seq = s.seq | 0; s.next = +s.next || 0;
+}
 TLX.staff = { ROLES, occ: cabId => { const s = S(); if (!s) return 0; const m = s.crew.find(q => q.place === "re:" + cabId); return m ? occOf(m) : 0; },
   // how hard the caretaker at a cabin works (their work trait x happiness factor; 0 while owed): their cleaning (6.1a)
   work: cabId => { const s = S(); if (!s || s.owed > 0) return 0; const m = s.crew.find(q => q.place === "re:" + cabId); return m ? m.tr.work * perfOf(m) : 0; },

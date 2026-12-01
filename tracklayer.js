@@ -12238,7 +12238,7 @@ CAL.onDayChange((n, prev) => {
   const own = reOwned(); if (!own.length) return;
   for (const c of own) {
     const o = GS.re.own[c.id];
-    if (Math.hypot(P.x - c.x, P.z - c.z) > RE.away && Math.random() < reOcc(c)) { o.acc += reNight(c); o.rented++; }
+    if ((c.x === undefined || Math.hypot(P.x - c.x, P.z - c.z) > RE.away) && Math.random() < reOcc(c)) { o.acc += reNight(c); o.rented++; }   /* c.x undefined: the cabin stands in another land (16.1b2a), so you are away from it */
     o.nights++;
   }
   if (n.dow !== 1) return;
@@ -12255,7 +12255,7 @@ CAL.onDayChange((n, prev) => {
 // over the summer: summer lets in, standing charges out (O7's hook)
 SEASON.addBill({ name: "Depot cabins: summer lets", perWeek: () => reOwned().reduce((a, c) => a + reNight(c) * 7 * 0.5, 0) });
 SEASON.addBill({ name: "Fuel caches: standing charge", perWeek: () => -reOwned().length * RE_FUEL.standing });
-TABLET.addLayer("depots", () => reOwned().map(c => ({ x: c.x, z: c.z, name: shortName(c).toUpperCase(), kind: "depot" })));
+TABLET.addLayer("depots", () => reOwned().filter(c => c.x !== undefined).map(c => ({ x: c.x, z: c.z, name: shortName(c).toUpperCase(), kind: "depot" })));
 
 TABLET.register({
   id: "realestate", name: "Real Estate", icon: TICON.realestate, order: 8, live: 10,

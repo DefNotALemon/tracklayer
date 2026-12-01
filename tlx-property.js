@@ -521,24 +521,36 @@ addListing({ id: "slettnes", type: "light", name: "Slettnes lighthouse station",
           { id: "tower", name: "Tower room", door: "The tower door", jig: [30, 64], build: towerRoom, warm: "paraffin and cold iron, and the stair winding up into the dark." }],
   place: placeSlettnes });
 
+// the saved state made safe to read (init at home, away() abroad)
+function books() {
+  const s = S();
+  if (!s.cab || typeof s.cab !== "object" || Array.isArray(s.cab)) s.cab = {};
+  for (const k in s.cab) if (!s.cab[k] || typeof s.cab[k] !== "object") delete s.cab[k]; else rec(k);
+  s.kit = clamp(Math.floor(+s.kit || 0), 0, PROP.kit.max);
+  if (s.hT !== null && !isFinite(+s.hT)) s.hT = null;
+  if (!s.own || typeof s.own !== "object" || Array.isArray(s.own)) s.own = {};
+  for (const k in s.own) { const o = s.own[k]; if (!o || typeof o !== "object") { delete s.own[k]; continue; } o.acc = Math.max(0, +o.acc || 0); o.nights = Math.max(0, Math.floor(+o.nights || 0)); o.rented = Math.max(0, Math.floor(+o.rented || 0)); o.since = +o.since || 0; }
+  if (s.dT !== null && !isFinite(+s.dT)) s.dT = null;
+  s.last = Array.isArray(s.last) ? s.last.filter(q => q && typeof q === "object").slice(0, 4) : [];
+}
 TLX.register({
   id: "prop", v: 1,
   state0: () => ({ cab: {}, kit: 0, hT: null, own: {}, dT: null, last: [] }),
   migrate(st) { return st; },
   init(a) {
-    api = a; const s = S();
-    if (!s.cab || typeof s.cab !== "object" || Array.isArray(s.cab)) s.cab = {};
-    for (const k in s.cab) if (!s.cab[k] || typeof s.cab[k] !== "object") delete s.cab[k]; else rec(k);
-    s.kit = clamp(Math.floor(+s.kit || 0), 0, PROP.kit.max);
-    if (s.hT !== null && !isFinite(+s.hT)) s.hT = null;
-    if (!s.own || typeof s.own !== "object" || Array.isArray(s.own)) s.own = {};
-    for (const k in s.own) { const o = s.own[k]; if (!o || typeof o !== "object") { delete s.own[k]; continue; } o.acc = Math.max(0, +o.acc || 0); o.nights = Math.max(0, Math.floor(+o.nights || 0)); o.rented = Math.max(0, Math.floor(+o.rented || 0)); o.since = +o.since || 0; }
-    if (s.dT !== null && !isFinite(+s.dT)) s.dT = null;
-    s.last = Array.isArray(s.last) ? s.last.filter(q => q && typeof q === "object").slice(0, 4) : [];
+    api = a; books();
     if (api.footx && !api.footx.includes(PROV)) api.footx.push(PROV);
     try { placeAll(); } catch (e) { console.error("TLX prop places", e); }
     if (api.TABLET && api.TABLET.addLayer) api.TABLET.addLayer("depots", () => ownedP().filter(l => l.at).map(l => ({ x: l.at.x, z: l.at.z, name: (l.short || l.name).toUpperCase(), kind: "depot" })));
     if (api.SEASON && api.SEASON.addBill) api.SEASON.addBill({ name: "Properties: summer lets", perWeek: () => ownedP().reduce((q, l) => q + l.rent * 7 * 0.5, 0) });
+  },
+  // 16.1b2a: abroad the guests still come. The rooms' dirt and the caretakers' rounds wait for your return (step()
+  // catches up then); the nights are counted at each midnight as at home and the lets are banked on Monday.
+  mondayAway: true,
+  away(a) {
+    api = a; books();
+    const s = S(); if ((s.dT === null || s.dT === undefined) && Object.keys(s.own).length && a.CAL) s.dT = a.CAL.dayIndex();   // the night count starts today, as step() would have started it at home
+    if (a.CAL && a.CAL.onDayChange) a.CAL.onDayChange(() => { try { nights(); } catch (e) { console.error("TLX prop nights", e); } });
   },
   monday(week) { monday(week); },
   tick(dt) {

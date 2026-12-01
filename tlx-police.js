@@ -416,6 +416,9 @@ TLX.register({
     api.TABLET.register({ id: "politi", name: "Politi", icon: ICON, order: 8.8, live: 5, hidden: () => !TLX.on("police") || (!S().owed && !S().rec.fines && !S().rec.warnings && !S().rec.chases && S().mode === "clear"), badge: () => S().owed > 0 ? "!" : "", render });
   },
   save() { const s = S(); s.owed = Math.max(0, Math.round(s.owed)); },
+  // 16.1b2a: an unpaid fine grows by the week wherever you are (nothing else of the Politi goes abroad)
+  mondayAway: true,
+  away(a) { api = a; const s = S(); s.owed = Math.max(0, Math.round(+s.owed || 0)); },
   monday() { const s = S(); if (s.owed > 0) { s.owed = Math.round(s.owed + Math.max(5, s.owed * 0.1)); api.save(); try { api.TABLET.refresh("politi"); } catch (e) { } } },
   tick(dt) {
     if (!api || !api.started() || !T || !T.ready) return;

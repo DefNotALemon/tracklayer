@@ -17,8 +17,10 @@
 //     monday(week) { ... },           // optional: the weekly settle-up, with the rent and fuel bills
 //     regions: ["nordkinn"] | "*",    // optional (16.1b): the lands it runs in; none = the home region only ("*" for
 //                                     // a system that goes with the rider; the RIDER table below names those today)
-//     mondayAway: true                // optional: its monday still runs in a land it is switched off in (wages and
+//     mondayAway: true,               // optional: its monday still runs in a land it is switched off in (wages and
 //                                     // rent do not stop because you are abroad); it may not touch the scene then
+//     away(api) { ... }               // optional, with mondayAway: called instead of init in a land it is off in.
+//                                     // Takes the api and cleans its books; builds nothing, registers no app
 //   });
 //   TLX.option({ id: "ships", name: "Passing ships", hint: "...", sys: "lights" });   // a suggested addition
 //
@@ -36,6 +38,8 @@
 // tied to a place by TLX.region(), so the same code runs in every region.
 // A system away from its lands (TLX.here(d) false) gets no init, no tick and no save() call; its state stays in
 // `live` exactly as it was loaded and is written back by dump(), so a trip abroad cannot damage it. d.on says which.
+// The one exception is a system that says mondayAway: its weekly books (wages paid, rent banked) move while you are
+// abroad, through away(api) and monday(week) alone.
 (() => {
 "use strict";
 const SAVE_V = 1, HOME = "nordkinn";
@@ -62,6 +66,14 @@ function adopt(d, raw) {
   return Object.assign(base, s);
 }
 
+// one system's start at boot: init in its own lands; away from them, a system whose Monday still runs (mondayAway)
+// gets away(api) instead, the part of init that builds nothing: it takes the api and checks its books (16.1b2a)
+function start(d) {
+  d.on = TLX.here(d);
+  if (d.on) { if (d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); } }
+  else if (d.mondayAway && d.away) try { d.away(api); } catch (e) { console.error("TLX " + d.id + " away", e); }
+}
+
 const TLX = {
   SAVE_V, HOME,
   systems: SYS, options: OPTS,
@@ -73,7 +85,7 @@ const TLX = {
     SYS.push(d); BY[d.id] = d;
     // a system that registers after the save was read (lazy files, tests) still gets its saved state
     live[d.id] = adopt(d, kept[d.id]); delete kept[d.id];
-    if (booted) { d.on = TLX.here(d); if (d.on && d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); } }
+    if (booted) start(d);
     return d;
   },
   // Does this system run in the region the page booted (16.1b)? A system names the lands it belongs to in `regions`
@@ -135,7 +147,7 @@ const TLX = {
 
   boot(a) {
     api = a; booted = true;
-    for (const d of SYS) { d.on = TLX.here(d); if (d.on && d.init) try { d.init(api); } catch (e) { console.error("TLX " + d.id + " init", e); } }
+    for (const d of SYS) start(d);
   },
   tick(dt) { for (let i = 0; i < SYS.length; i++) { const d = SYS[i]; if (d.tick && d.on !== false) d.tick(dt); } },
   // a system away from its lands still settles its Monday if it says mondayAway (wages and rent do not stop because
