@@ -4,6 +4,12 @@ import { boot, ev, shot, sleep, done, park, sideCam, camOff, hold, OUT } from ".
 import fs from "node:fs";
 const sub = d => { fs.mkdirSync(`${OUT}/${d}`, { recursive: true }); return d + "/"; };
 await boot();
+// A fresh profile starts in the first-ride tutorial (v166, a version after this scenario was written): on foot at the
+// garage with the sled hidden and pinned there, so every `P.x = ...` below moved nobody and no reindeer ever came
+// (it died at "dasher live?" and read as "the nine never appear"). Skip it and ride.
+await ev(`tutSkip(); crashCancel(); FOOT.on = false; true`);
+let fails = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log("FAIL " + m); } else console.log("ok   " + m); };
 await park();
 await sleep(1500);
 console.log("wild groups after boot", await ev(`JSON.stringify(WILD.groups.map(g => [g.kind, g.m.length, Math.round(Math.hypot(g.x - P.x, g.z - P.z))]))`));
@@ -50,18 +56,29 @@ console.log("spots", spots);
 console.log("jobs row", await ev(`JSON.stringify(jobsList().filter(r => r.kind === "santa").map(r => [r.title, r.meta]))`));
 await ev(`(() => { const s = rareSpots()[0]; P.x = s.x - 30; P.z = s.z; P.vx = P.vz = 0; P.yaw = Math.PI / 2; recenter(P.x, P.z, true); return true; })()`);
 await sleep(3000);
-console.log("dasher live?", await ev(`JSON.stringify({ q: !!rareSpots()[0].q, vis: rareSpots()[0].q && rareSpots()[0].q.g.visible })`));
+const dl = JSON.parse(await ev(`JSON.stringify({ q: !!rareSpots()[0].q, vis: !!(rareSpots()[0].q && rareSpots()[0].q.g.visible), n: rareSpots().length })`));
+console.log("dasher live?", JSON.stringify(dl));
+ok(dl.n === 9, `nine spots on the Nordkinn (${dl.n})`);
+ok(dl.q && dl.vis, "Dasher stands at his spot when you ride up, in harness and drawn");
+if (!dl.q) { console.log(`${fails} FAILED`); await done(1); }
 await sideCam(`[rareSpots()[0].q.x, rareSpots()[0].q.g.position.y + 0.8, rareSpots()[0].q.z]`, 4, 0.6, 2.0); await sleep(800); await shot("20_dasher"); await camOff();
 console.log("catch", await ev(`(() => { const q = rareSpots()[0].q; P.x = q.x - 2; P.z = q.z; return true; })()`));
 await sleep(1500);
-console.log("found", await ev(`JSON.stringify(santaSt())`));
+const fd = JSON.parse(await ev(`JSON.stringify(santaSt())`));
+console.log("found", JSON.stringify(fd));
+ok(fd.found.length === 1 && fd.found[0] === "dasher", "riding right up to Dasher finds him (1 of 9, saved)");
 // eight found → Rudolph appears; at night his nose glows
 await ev(`santaSt().found = SANTA_TEAM.slice(0, 8).map(t => t[0]); GS.hour = 23; (() => { const s = rareSpots()[8]; P.x = s.x - 25; P.z = s.z; P.vx = P.vz = 0; recenter(P.x, P.z, true); })(); true`);
 await sleep(3500);
-console.log("rudolph", await ev(`JSON.stringify({ q: !!rareSpots()[8].q, live: rareLive(rareSpots()[8]) })`));
+const rd = JSON.parse(await ev(`JSON.stringify({ q: !!rareSpots()[8].q, live: rareLive(rareSpots()[8]) })`));
+console.log("rudolph", JSON.stringify(rd));
+ok(rd.q && rd.live, "with eight found Rudolph shows himself on the high ground");
+if (!rd.q) { console.log(`${fails} FAILED`); await done(1); }
 await sideCam(`[rareSpots()[8].q.x, rareSpots()[8].q.g.position.y + 0.9, rareSpots()[8].q.z]`, 4, 0.5, 2.2); await sleep(800); await shot("21_rudolph_night"); await camOff();
 await ev(`(() => { const q = rareSpots()[8].q; P.x = q.x - 2; P.z = q.z; return true; })()`); await sleep(1500);
-console.log("found all", await ev(`JSON.stringify({ n: santaN(), jobs: jobsList().filter(r => r.kind === "santa").length })`));
+const fa = JSON.parse(await ev(`JSON.stringify({ n: santaN(), jobs: jobsList().filter(r => r.kind === "santa").length })`));
+console.log("found all", JSON.stringify(fa));
+ok(fa.n === 9 && fa.jobs === 0, `all nine found and the Jobs row is gone (${fa.n}/9, ${fa.jobs} rows)`);
 
 // ---- ride it ----
 await ev(`GS.hour = 12; GS.own.parts.hitch = "none"; restat(); true`);
@@ -71,7 +88,10 @@ await sleep(1500);
 const f0 = await ev(`GS.fuel`);
 await shot("30_team_parked");
 await hold("KeyW", 5000);
-console.log("riding", await ev(`JSON.stringify({ mph: +(Math.hypot(P.vx, P.vz) * 2.237).toFixed(1), fuel: GS.fuel, f0: ${f0}, team: TEAM.q.filter(q => q.g.visible).length, lines: TEAM.lines && TEAM.lines.visible })`));
+const rdn = JSON.parse(await ev(`JSON.stringify({ mph: +(Math.hypot(P.vx, P.vz) * 2.237).toFixed(1), fuel: GS.fuel, f0: ${f0}, team: TEAM.q.filter(q => q.g.visible).length, lines: !!(TEAM.lines && TEAM.lines.visible), sled: GS.own.sled })`));
+console.log("riding", JSON.stringify(rdn));
+ok(rdn.sled === "santa" && rdn.team === 9 && rdn.lines, `Santa's Sled rides with the nine in harness (${rdn.team} drawn, traces ${rdn.lines})`);
+ok(rdn.mph > 3 && rdn.fuel === rdn.f0, `the team pulls it and it burns no fuel (${rdn.mph} mph, fuel ${rdn.f0} -> ${rdn.fuel})`);
 await shot("31_team_running");
 await ev(`P.vx = Math.sin(P.yaw) * 22; P.vz = Math.cos(P.yaw) * 22; true`); await hold("KeyW", 1500); await shot("32_team_flying");
 console.log("fly", await ev(`JSON.stringify({ mph: +(Math.hypot(P.vx, P.vz) * 2.237).toFixed(1), lift: +(TEAM.q[8].g.position.y - surf(TEAM.q[8].x, TEAM.q[8].z)).toFixed(2) })`));
@@ -83,4 +103,5 @@ await ev(`(() => { WILD.max = 0; const x = P.x + Math.sin(P.yaw) * 14, z = P.z +
 await hold("KeyW", 2500);
 console.log("moose hit", await ev(`JSON.stringify({ crash: CRASH.on, why: CRASH.why, mooseState: WILD.groups[0] && WILD.groups[0].state })`));
 await shot("40_moose");
-await done();
+console.log(fails ? `${fails} FAILED` : "all passed");
+await done(fails ? 1 : 0);
