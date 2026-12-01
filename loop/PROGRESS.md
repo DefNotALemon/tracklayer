@@ -22,6 +22,44 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 10:55 — The track leaves its lugged print; deep powder falls back in over it (v309, lane A; Owner note 1 Dec part 2) (G4) — 2853e40
+
+Triage: reports 0402-0404 read (404 now), no BLOCKER or BUG (0402 #1/#2 spark shape POLISH and 0404 #1 a feathered pad
+trigger barely moves a sled on bare ground, POLISH on the base game: left in their reports). Lane A's list is done, so the
+pass took the next OWNER line of 1 Dec: "can you make the tracks have a snowmobile track imprint that gets covered as you
+drive if the snow is super deep".
+
+- **Why not cells.** The lugs are 6.4 cm apart, the snow grid is 25 cm. So each cell under the belt holds the LINE that
+  passed over it (`PRT`, a second float texture beside the snow patch, kept per chunk in `c.p`): metres along the track at
+  the cell's centre, metres off the belt's centre line (+ the track's kind), the heading, and in the heading's length how
+  crisp the print is. The patch shader takes the nearest cell's line, carries it to the pixel and draws the bars: a darker
+  groove and a tilt of the normal on the groove's two walls, fading to its mean as a pixel's footprint nears the pitch.
+  Kinds: stock (three staggered rows), trail (the same, shallower), paddle (full-width bars every 8.9 cm), studded (stud
+  points between the bars; `look` decides, so hybrid = studded, mountain = paddle).
+- **Covered in deep powder.** Riding untouched snow deeper than `PRT.deep` (0.7 to 1.05 m; how firm it was is read 2.4 m
+  ahead of the sled, where this pass has pressed nothing yet), `stamp()` lays up to 14 cm of loose snow back on the trench
+  floor behind the belt (a target, so once) and writes the print at crisp 0, which the shader draws as a white powder
+  trough. A second pass finds packed snow and prints. Snowfall settling back (`refill`) fades the print with the trench.
+- **Numbers** (`g3_trackprint.mjs`, 28 asserts, keyboard rides with the heading pinned, 14 Feb noon):
+  45 cm of snow: a print under 73 of 73 points of the ridden line, crisp 0.996, metres along the track slip 0.0002 m from
+  cell to cell, neighbouring cells agree to 0 m at their shared edge. Picture, looking down the track: brightness repeats
+  at 6.4 cm with amplitude 10.2 (0.19 with the print switched off, 0.83 at 5 cm); paddle 12.5 at 8.9 cm (0.66 off).
+  1.15 m of powder, first pass: crisp 0 on 33 of 33, no bars (0.01), the trough whiter than a packed trench (219 against
+  214), floor at 0.35 of the depth against 0.18 with `PRT.on = false`; second pass: crisp 0.997, bars 8.5 (0.13 off).
+  The print outlives the snow patch going 400 m away and back; twenty minutes of settling takes it (crisp 0.93 -> 0).
+- **Found on the way**: the first build drew only hairlines. The print was worked out in the shader's normal block, and
+  three's colour block runs BEFORE it, so the groove tint was always 0. It is worked out in the colour block now and the
+  normal block uses what it left. (The older `fdFp` read in the colour block has the same order problem: not touched.)
+  `roadHardSparks` (v308) asked for the track id "stud", so the studded hybrid threw no sparks: it asks the `look` now.
+- **Gate**: smoke, x1_save, g3_trackprint, g3_hardroad each exit 0, fails 0, page errors none.
+
+Left, and not verified: only the sled you ride prints (other riders, SAR, the groomer do not); boots and wheels over a
+print do not rub it out; the trench is a V of 25 cm cells, so the bars climb its walls and read as chevrons from the side;
+a first pass through deep powder now leaves a trail a little softer than before (floor 0.35 instead of 0.18 of the depth),
+which no other test was run against; the frame cost could not be measured (headless frames of 17-60 ms under the other
+lanes' load, the on/off difference came out negative); the low preset, a phone and WebGL1 were not looked at; the depth
+where powder covers the print is my guess at "super deep" for Lemon to move. Stills: `~/.hermes/cache/scratch/tlloop/prt2/`.
+
 ## 2026-12-01 10:40 — Beta 0401 #1/#2: a door heap keeps its size through a reload; x4_bladedoors green again (tlx-plow v37, lane A) (G4) — 27eba33
 
 Triage: reports 0399-0401 read (401 now). 0399 and 0400: no BLOCKER or BUG (0399 #3 POLISH, the far road riding on
