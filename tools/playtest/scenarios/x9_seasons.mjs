@@ -201,17 +201,23 @@ ok(a.atv.mass < a.p.mass / 3 && a.atv.mu.loose > a.p.mu && a.cart.top < 10 && a.
 // and they drive: full throttle on bare summer ground, the ATV outruns the cart
 const drive = async id => {
   const uid = await J(`(() => { const r = TLXV.state().owned.find(r => r.id === ${JSON.stringify(id)}); return r ? r.uid : null; })()`); if (!uid) return null;
-  await ev(`(() => { TLXV.swapTo(${JSON.stringify(uid)}); FOOT.on = false; const D = TLX.api.world.depot; let best = null; for (let r = 150; r < 900 && !best; r += 30) for (let t = 0; t < 6.28; t += 0.4) { const x = D.x + Math.cos(t) * r, z = D.z + Math.sin(t) * r; if (TLX.api.world.isSea(x, z) || TLX.api.world.isWater(x, z) || TLX.api.world.obNear(x, z, 40) || TLX.api.world.slopeAt(x, z, 8) > 0.04) continue; best = { x, z }; break; }
-    P.x = best.x; P.z = best.z; P.y = surf(P.x, P.z) + 0.3; P.vx = P.vz = P.vy = 0; P.yaw = 0; BOG.on = false; recenter(P.x, P.z, true); camState.init = false; window.__thr = true; return 1; })()`);
+  // the spot: the whole 170 m line ahead (yaw 0 = +z) must be free of anything solid, not only the 40 m round the start:
+  // since the street grid a spot clear for 40 m had something solid about 47 m up the line and the four-wheeler ended its 7 s against it
+  await ev(`(() => { TLXV.swapTo(${JSON.stringify(uid)}); FOOT.on = false; const W = TLX.api.world, D = W.depot; let best = null;
+    const lineClear = (x, z) => { for (let s = -5; s <= 170; s += 5) { const zz = z + s; if (W.isSea(x, zz) || W.isWater(x, zz) || W.slopeAt(x, zz, 8) > 0.07 || W.obstaclesNear(x, zz, 6).some(o => !o.down)) return false; } return true; };
+    for (let r = 150; r < 1500 && !best; r += 30) for (let t = 0; t < 6.28; t += 0.4) { const x = D.x + Math.cos(t) * r, z = D.z + Math.sin(t) * r; if (W.isSea(x, z) || W.isWater(x, z) || W.obNear(x, z, 40) || W.slopeAt(x, z, 8) > 0.04 || !lineClear(x, z)) continue; best = { x, z }; break; }
+    window.__spot9 = best; if (!best) return 0;
+    P.x = best.x; P.z = best.z; P.y = surf(P.x, P.z) + 0.3; P.vx = P.vz = P.vy = 0; P.yaw = 0; BOG.on = false; recenter(P.x, P.z, true); camState.init = false; window.__thr = true; const R = TLXV.rt(); window.__touch9 = R ? R.touchT || 0 : 0; return 1; })()`);
   await down("KeyW");
   const t0 = +(await ev("gameClock")); while (+(await ev("gameClock")) - t0 < 7) await sleep(150);
-  const r = await J(`({ v: Math.hypot(P.vx, P.vz), veh: !!VEH.cur, name: VEH.cur && VEH.cur.noun })`);
+  const r = await J(`({ v: Math.hypot(P.vx, P.vz), veh: !!VEH.cur, name: VEH.cur && VEH.cur.noun, spot: window.__spot9, hit: !!(TLXV.rt() && (TLXV.rt().touchT || 0) !== window.__touch9), went: +(P.z - (window.__spot9 || P).z).toFixed(1) })`);
   await up("KeyW");
   return r;
 };
 const vA = await drive("atv"), vC = await drive("cart");
 console.log("drive", JSON.stringify(vA), JSON.stringify(vC));
 ok(vA && vC && vA.veh && vC.veh, "the four-wheeler and the cart can each be driven");
+ok(vA && vC && vA.spot && !vA.hit && !vC.hit, `the test line was clear: neither touched anything solid in its 7 s (${vA && vA.went} m and ${vC && vC.went} m)`);
 ok(vA && vC && vA.v > 12 && vC.v < 10 && vA.v > vC.v * 1.8, `on bare ground the four-wheeler reaches ${vA && vA.v.toFixed(1)} m/s, the cart tops out at ${vC && vC.v.toFixed(1)}`);
 await ev(`TLXV.swapTo(null); true`).catch(() => { });
 // option atvs off: not offered, and cannot be bought
