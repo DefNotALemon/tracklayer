@@ -22,6 +22,68 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 14:55 — 16.1b2b1 landed: the four books abroad (the flat's rent runs, a driver's road earns its record, the lamp is paid on the return; tlx-plow v38, tlx-housing v3) (G4) — 6208892
+
+Triage: reports 0416-0419 read (419 now), no BLOCKER or BUG (0416 the seen plow truck through a 9 h sleep and a far
+reload holds; 0417 the driveway week's pay survives a reload; 0418 16.1b2a holds in the tester's hands and does not
+settle twice, one POLISH, the "NaN km from you" line, already written into the words slice; 0419 the blade's basics
+rerun clean, the old POLISH on a second used-blade order still open). So the pass took lane A's next slice, 16.1b2b,
+found it was three passes (the books, the words, the site-id audit), split it in EXPANSION.md into 16.1b2b1 /
+16.1b2b2 / 16.1b2b3 and built the first.
+
+- **The decision that changed**: the design's default for lights, trails and plow was "an hourly away step with the
+  scene guarded". Reading them, all three simulate the Nordkinn's own ground (the roads' snow, a ski track's
+  segments, the oil run's line over the fell) and none of that is loaded abroad, so it could not be built that way.
+  What each does instead is in the table under 16.1b2b1.
+- **Built, housing** (tlx-housing v3): `mondayAway` + `away`: `dayStep` hooked to the midnight, so rent, the
+  property charge, arrears, notice and the landlord's days run abroad as at home.
+- **Built, plow** (tlx-plow v38): `conAway` + `conAwayEst`: a road with a working driver earns, each Monday abroad,
+  the mean of what the driver's own stretches brought you over that road's statements on file; a driver in a truck
+  of yours burns its diesel and wears its edge for those metres; a road with no driver waits (no pay, no warning
+  added, none struck off). Statement lines carry the driver's sum (`dc`) from now on and say when a week was away.
+  The drives, the lots and the two window clocks wait.
+- **Not built, measured instead**: lights (the lamp's own `step()` catches up to 14 days on the return and the
+  stipend is paid on the next Monday at home) and trails (nothing earned, nothing billed, the last 72 h stepped on
+  the return).
+- **Numbers** (`x16_books.mjs`, 32 checks, all pass): the same save through three Mondays at home, and two abroad
+  then the third at home. Rent $62 taken on the same Mondays in both. The driver's road (record $300 and $500):
+  $400 then $400 abroad, $0 at home (no snow fell in the test). Wages $218 over the two weeks in both (the split
+  between the weeks moves by $2 from run to run, see below). The bare road's
+  warning: struck off at home by a clean week, still one abroad. The rest of the cash: -$342 in both. A driver in
+  your truck: $433 for 8.3 L and the edge 100 -> 93; nothing on a 2 L tank, an edge at 5 or no truck. The lamp
+  with a full tank: 72 lamp hours and $864 at home over three Mondays; away, 0 until the return, then 72 hours
+  caught up in the first seconds and $864 on the third Monday. The ski trail at home in two weeks: +$368; abroad
+  $0. 17 other systems' state untouched abroad. Home again: ground `8448a19c`, fresh `ef41096f`, bio `8d258bbe`,
+  the yards as on the outward boot, nothing settled twice.
+- **Found on the way**: (1) the first run paid one rent fewer abroad: a lease signed and saved inside a second has
+  no day count started (`dT` null; at home the tick starts it), the same hole 16.1b2a found in the listings;
+  `away` now starts it. (2) the second week abroad paid $267, not $400: the driver's week had no record to be
+  written to in a save where they had never yet gone out (`pdr[id]` is made by `pdrRun`), so the first away line
+  carried a driver's sum of 0; `conAway` makes it. (3) `x16_monday`'s wage check asked for the same dollar in each
+  week and failed in this gate ($13 then $129 abroad, $12 then $130 at home): wages fall due by the hour and the
+  test's clock moves 1.5 h a step, so the first Monday lands a step apart between two runs. The check now allows
+  $2 a week and asks for the same sum; alone it then passed with $12 and $130 in both.
+- **Gate**: smoke, x1_save, x16_books, x16_proving, x16_region, x15_living, x4_statements, x4_conweek,
+  x5_plowdriver: each exit 0, fails 0, page errors none. x16_monday failed in the gate on the wage check above and
+  passed alone after the test's fix (not re-run inside a full gate). **x16_monday_break still fails its step 5**
+  ("Real Estate abroad has no NaN"): the tester wrote it against 0418 #3, which is 16.1b2b2's.
+
+No stills: nothing in this slice is drawn. No README change and no script bump: tracklayer.js is untouched and no
+player can reach another land yet.
+
+Not verified: an eviction, a rent rise or a complaint's ruling falling due abroad (the same `dayOf` as at home, not
+played here); a driver whose wages are owed (the code path reads `workAt` = 0, not played); a warning struck off
+abroad on a driver's road; an older statement line with no `dc` (the estimate from metres and count is only read);
+a real return over snowed roads (the test's weather is pinned clear, so the long sleep found nothing shut); a trip
+over 14 days (the lamp's cap); a keeper or an oil driver on the light during the catch-up; pad and touch (nothing
+here has a control).
+
+Left open for 16.2, listed in EXPANSION.md: trucks go with the rider, so a driver can plow at home in a truck that
+is abroad with you; the road's record is income without bogs or storms for as long as you stay away; a held ski
+trail's lamps cost nothing while you are gone.
+
+Next for lane A: 16.1b2b2 (the proving ground's words).
+
 ## 2026-12-01 14:20 — 16.1b2a landed: Mondays abroad (wages, lets and a fine's interest settle in a land their systems are switched off in; v313, tlx.js v5) (G4) — 24aea63
 
 Triage: report 0415 read (415 now), no BLOCKER or BUG (16.1b1 passes in the tester's hands; three POLISH: Bytteboden's
