@@ -810,6 +810,14 @@ strikes sparks: a studded track throws a tail of them back off the belt, more un
 ice-racing skis strike them off the runners; a stock sled, on rubber and plain wear bars, only the odd
 one. What you see is what you ride: the drag and the sparks follow the road's picture patch by patch.
 
+The track leaves its print. Behind the sled the belt's lugs are pressed into the trench floor, bar after bar
+at the real pitch (three staggered rows for a trail track, full-width bars further apart for a paddle, stud
+points between the bars for a studded one), dark in the grooves and catching the low sun on their walls. In
+very deep untouched powder (from about 70 cm, fully by a metre) the trench's walls fall in behind you and
+cover it: the first pass leaves a soft white trough a little shallower than the belt cut it, with no print,
+and the second pass over the same line, now on packed snow, leaves a crisp one. Snowfall takes the print
+with the trench. Like the trench itself it is not saved with the game.
+
 People live in the towns, so their cars are parked outside: about every other house in Kjøllefjord and
 the villages has one nosed in by the door, off the road. They're solid (ride into one and you stop; a
 good jump clears it). A storm buries them: snow on the roof first, then a drift up the doors, and after

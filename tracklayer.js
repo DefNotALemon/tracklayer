@@ -545,6 +545,68 @@ function flushSnow() {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j0, S, j1 - j0 + 1, gl.RGBA, gl.FLOAT, pdata.subarray(j0 * S * 4, (j1 + 1) * S * 4));
 }
+/* ---- the track print (Owner note 1 Dec 2026, part 2: "a snowmobile track imprint that gets covered as you drive if the
+   snow is super deep") ----
+   The belt's lugs are 6.4 cm apart and the snow grid is 25 cm, so the print cannot be made of cells. Each cell under the belt
+   holds the LINE that passed over it instead (a second float texture beside the snow patch, nearest-filtered):
+     r = metres along the track at the cell's centre (PRT.s, wraps at 4096), g = metres to the left of the belt's centre line
+     (+ 4 x the track's kind: 0 stock, 1 trail, 2 paddle, 3 studded), ba = the heading, its length 0.04 + 0.96 x how crisp.
+   The patch shader takes the nearest cell's line, carries it to the pixel (along and across the heading) and draws the lug bars
+   there: a darker groove and a tilt of the normal along the track, fading to its mean with the pixel's footprint. Every cell
+   of one straight run gives the same answer, so nothing shows at a cell's edge.
+   Covered in deep powder: riding UNPACKED snow deeper than PRT.deep, the trench's walls fall in behind the belt. stamp() lays
+   up to PRT.sl of loose snow back over the trench floor (a target, so it happens once) and writes the print at crisp 0: the
+   shader draws that as a soft powder trough. A second pass over the same line is on packed snow and leaves a crisp print.
+   Snowfall takes the print with the trench (refill). Lives per chunk (c.p), not saved: like the trench, gone on a reload.
+   Only the sled you ride leaves one. PRT.on = false writes none; printU.uPrK 0 hides them. Test: g3_trackprint.mjs. */
+var PRT = { on: true, s: 0, cov: 1, x: 0, z: 0, n: 0, deep: [0.7, 1.05], firm: [0.35, 0.7], sl: [0.14, 0.16], keep: 240, kinds: { trail: 1, paddle: 2, stud: 3 } };
+let prData = new Float32Array(S * S * 4), prData2 = new Float32Array(S * S * 4);
+const printTex = new THREE.DataTexture(prData, S, S, THREE.RGBAFormat, THREE.FloatType);
+printTex.minFilter = printTex.magFilter = THREE.NearestFilter; printTex.generateMipmaps = false;
+const printU = { uPrint: { value: printTex }, uPO: { value: new THREE.Vector2(-1e6, -1e6) }, uPrK: { value: 1 } };
+let prDirty = false, prJ0 = 1e9, prJ1 = -1, prFull = true;
+function flushPrint() {
+  if (!prDirty) return;
+  prDirty = false;
+  const j0 = prJ0, j1 = prJ1; prJ0 = 1e9; prJ1 = -1;
+  const tp = renderer.properties.get(printTex), gl = renderer.getContext();
+  if (prFull || !renderer.capabilities.isWebGL2 || !tp.__webglTexture || tp.__version !== printTex.version || j1 < j0) { printTex.needsUpdate = true; prFull = false; return; }
+  renderer.state.bindTexture(gl.TEXTURE_2D, tp.__webglTexture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j0, S, j1 - j0 + 1, gl.RGBA, gl.FLOAT, prData.subarray(j0 * S * 4, (j1 + 1) * S * 4));
+}
+function fillPrint(arr, i, j, ix, iz) {
+  const c = chunks[(iz >> 5) * CPR + (ix >> 5)], o = (j * S + i) * 4;
+  if (c && c.p) { const k = ((iz & 31) * CH + (ix & 31)) * 4; arr[o] = c.p[k]; arr[o + 1] = c.p[k + 1]; arr[o + 2] = c.p[k + 2]; arr[o + 3] = c.p[k + 3]; }
+  else arr[o] = arr[o + 1] = arr[o + 2] = arr[o + 3] = 0;
+}
+function writePrint(ix, iz, s, q, dx, dz) {
+  const c = getChunk(ix >> 5, iz >> 5), k = ((iz & 31) * CH + (ix & 31)) * 4;
+  if (!c.p) c.p = new Float32Array(CH * CH * 4);
+  c.p[k] = s; c.p[k + 1] = q; c.p[k + 2] = dx; c.p[k + 3] = dz; c.pt = gameClock;
+  const i = ix - pox, j = iz - poz;
+  if (i < 0 || j < 0 || i >= S || j >= S) return;
+  const o = (j * S + i) * 4;
+  prData[o] = s; prData[o + 1] = q; prData[o + 2] = dx; prData[o + 3] = dz;
+  prDirty = true; if (j < prJ0) prJ0 = j; if (j > prJ1) prJ1 = j;
+}
+// snow settling back over a cell takes that much of its print with it (m = what is left, 0..1)
+function fadePrint(c, k, ix, iz, m) {
+  const p = c.p, o4 = k * 4; if (!p[o4 + 2] && !p[o4 + 3]) return;
+  p[o4 + 2] *= m; p[o4 + 3] *= m; if (Math.abs(p[o4 + 2]) + Math.abs(p[o4 + 3]) < 0.03) p[o4 + 2] = p[o4 + 3] = 0;
+  const i = ix - pox, j = iz - poz;
+  if (i < 0 || j < 0 || i >= S || j >= S) return;
+  const o = (j * S + i) * 4; prData[o + 2] = p[o4 + 2]; prData[o + 3] = p[o4 + 3];
+  prDirty = true; if (j < prJ0) prJ0 = j; if (j > prJ1) prJ1 = j;
+}
+// the print one cell holds, for tests and anything that wants to read a track: null where there is none
+function printAt(x, z) {
+  const ix = clamp(Math.round((x + HALF) / CELL), 0, FN - 1), iz = clamp(Math.round((z + HALF) / CELL), 0, FN - 1), c = chunks[(iz >> 5) * CPR + (ix >> 5)];
+  if (!c || !c.p) return null;
+  const k = ((iz & 31) * CH + (ix & 31)) * 4, L = Math.hypot(c.p[k + 2], c.p[k + 3]); if (L < 0.02) return null;
+  const ty = Math.floor((c.p[k + 1] + 2) / 4);
+  return { s: c.p[k], q: c.p[k + 1] - 4 * ty, kind: ty, dx: c.p[k + 2] / L, dz: c.p[k + 3] / L, crisp: clamp((L - 0.04) / 0.96, 0, 1) };
+}
 
 function buildGridIndex(n) {
   const idx = new Uint32Array((n - 1) * (n - 1) * 6); let p = 0;
@@ -600,7 +662,7 @@ const LAKE_GLSL = `float lkH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q +
 `;
 const patchMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0 });
 patchMat.onBeforeCompile = sh => {
-  sh.uniforms.uSnow = { value: snowTex }; sh.uniforms.uTexel = { value: 1 / S }; sh.uniforms.uSpr = meltU.uSpr; sh.uniforms.uTint = meltU.uTint; sh.uniforms.uWet = meltU.uWet; Object.assign(sh.uniforms, skyRefU);
+  sh.uniforms.uSnow = { value: snowTex }; sh.uniforms.uTexel = { value: 1 / S }; sh.uniforms.uSpr = meltU.uSpr; sh.uniforms.uTint = meltU.uTint; sh.uniforms.uWet = meltU.uWet; Object.assign(sh.uniforms, skyRefU, printU);
   sh.vertexShader = "uniform sampler2D uSnow; uniform float uTexel; attribute vec2 aUv; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying vec3 vWP;\n" +
     sh.vertexShader
       .replace("#include <beginnormal_vertex>", `
@@ -625,7 +687,7 @@ patchMat.onBeforeCompile = sh => {
   // Drift shadows (v100): the lifted key light alone leaves the foreground evenly lit, but under a real 4° sun every
   // ripple and swell throws a long lee shadow. March the same drift height (×2, like the tilt) toward the true sun
   // (uSunT); where it rises above the sun ray, take most of the direct light off. Same fades as the relief.
-  sh.fragmentShader = "uniform vec3 uTint; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchP; uniform float uDrT; uniform vec2 uDrW; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying vec3 vWP;\n" + LAKE_GLSL +
+  sh.fragmentShader = "uniform sampler2D uPrint; uniform vec2 uPO; uniform float uPrK; uniform vec3 uTint; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchP; uniform float uDrT; uniform vec2 uDrW; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying vec3 vWP;\n" + LAKE_GLSL +
     `${snowFieldGLSL()}float tlH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
      float tlN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
        return mix(mix(tlH(i), tlH(i + vec2(1.0, 0.0)), f.x), mix(tlH(i + vec2(0.0, 1.0)), tlH(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -634,6 +696,7 @@ patchMat.onBeforeCompile = sh => {
      // into crisp pixel-scale hatching ~10-15 m out from the chase camera, the hard "LOD line" Lemon saw at 30-40 ft.
      float tlKf = 1.0, tlKc = 1.0;
      float tlSd = 0.0;
+     float tlPr = 0.0, tlPrS = 0.0; vec2 tlPrN = vec2(0.0);   // the track print: how deep in a lug's groove this pixel is, and how much of a covered (soft) trench
      float tlDrift(vec2 p) {
        // the far-terrain drifts, exactly (coarse + close dunes), then ripples on top that run along the same wind
        // frame and bend with the same warp, gathering where the dunes are tall
@@ -655,6 +718,7 @@ patchMat.onBeforeCompile = sh => {
       // ground metres one pixel spans here (grows with distance and with how grazing the view is)
       float tlFp = max(length(dFdx(vWP.xz)), length(dFdy(vWP.xz)));
       fdFp = tlFp;
+      normal = normalize(normal + (viewMatrix * vec4(tlPrN.x, 0.0, tlPrN.y, 0.0)).xyz);   // the track print's groove walls (worked out in the colour block, which runs first)
       {
         tlKf = 1.0 - smoothstep(0.03, 0.17, tlFp); tlKc = 1.0 - smoothstep(0.15, 0.6, tlFp);
         float rk = 1.0 - smoothstep(0.55, 0.78, vSlopeY);
@@ -696,11 +760,37 @@ patchMat.onBeforeCompile = sh => {
           tlSd = streak * gust * smoothstep(0.25, 1.6, wl) * fade;
         }
       }`).replace("#include <color_fragment>", `
+      if (uPrK > 0.0 && vPack > 0.2) {
+        float prFp = max(length(dFdx(vWP.xz)), length(dFdy(vWP.xz)));
+        // the track print (PRT): the nearest cell's line, carried to this pixel
+        vec2 prC = floor((vWP.xz - uPO) / ${CELL.toFixed(2)} + 0.5);
+        vec4 prT = texture2D(uPrint, (prC + 0.5) / ${S}.0);
+        float prL = length(prT.zw);
+        if (prL > 0.02) {
+          vec2 prD = prT.zw / prL, prR = vWP.xz - uPO - prC * ${CELL.toFixed(2)};
+          float prTy = floor((prT.y + 2.0) / 4.0), prQ = abs(prT.y - 4.0 * prTy + dot(prR, vec2(prD.y, -prD.x))), prSs = prT.x + dot(prR, prD);
+          float prCov = clamp((prL - 0.04) / 0.96, 0.0, 1.0);
+          float prGate = smoothstep(0.3, 0.6, vPack) * smoothstep(0.03, 0.1, vFresh) * (1.0 - min(vIce, 1.0)) * uPrK;
+          tlPrS = (1.0 - prCov) * (1.0 - smoothstep(0.24, 0.44, prQ)) * prGate;
+          bool prPad = prTy > 1.5 && prTy < 2.5;
+          float prP = prPad ? 0.089 : 0.064, prKf = 1.0 - smoothstep(prP * 0.3, prP * 0.85, prFp);
+          float prCol = step(0.055, prQ), prU = fract(prSs / prP + (prPad ? 0.0 : 0.5 * prCol));
+          float prRib = prPad ? 0.0 : 1.0 - smoothstep(0.004, 0.012, abs(prQ - 0.055));       // the gap between the centre lugs and the outer ones
+          float prUp = smoothstep(0.26, 0.4, prU), prDn = smoothstep(0.6, 0.74, prU), prG = prUp - prDn;
+          float prA = prCov * prGate * (1.0 - smoothstep(0.165, 0.2, prQ)) * (1.0 - prRib) * (prPad ? 1.25 : prTy > 0.5 && prTy < 1.5 ? 0.7 : 1.0);
+          tlPr = prA * mix(0.45, prG, prKf);
+          if (prTy > 2.5) { vec2 prS2 = vec2((fract(prSs / prP + 0.5 * prCol + 0.5) - 0.5) * prP, prQ - 0.12); tlPr += prA * prKf * (1.0 - smoothstep(0.006, 0.013, length(prS2))); }   // stud points between the bars
+          float prSl = prA * prKf * (prUp * (1.0 - prUp) - prDn * (1.0 - prDn)) * 4.0 * 0.9;   // the groove's two walls
+          tlPrN = prD * prSl;
+        }
+      }
       vec3 powder = vec3(0.93,0.955,1.0), packedC = vec3(0.70,0.76,0.85), iceC = vec3(0.38,0.58,0.72), rockC = vec3(0.26,0.25,0.27);
       float ice = min(vIce, 1.0), thin = clamp(vIce - 1.0, 0.0, 1.0);          // 1..2 is ice the melt is eating (dark, grey, wet)
       vec3 col = mix(powder, packedC, vPack);
       // heavily pressed snow (sled belt and ski ruts, pack > ~0.7) goes denser and a touch bluer than a walked path (0.5-0.8) or a ski groove (< 0.4), so a track reads as track; eases into packedC below that
       col *= mix(vec3(1.0), vec3(0.9, 0.94, 1.0), smoothstep(0.62, 0.95, vPack) * (1.0 - smoothstep(0.03, 0.12, fdFp) * 0.8));
+      col = mix(col, powder, tlPrS * 0.75);        // a trench the powder fell back into: loose and white, no print
+      col *= 1.0 - 0.3 * min(tlPr, 1.3);           // the lugs' grooves
       float lkB = ice > 0.01 ? lkBare(vWP.xz, 1.0) : 0.0;                     // lake skin: scoured ice vs snow streaks (v109)
       col = mix(col, iceC, ice*clamp(0.08 + 0.72*lkB + 0.7*vPack, 0.0, 1.0));
       col = mix(col, vec3(0.17,0.25,0.31), thin*0.8);
@@ -757,12 +847,17 @@ function recenter(px, pz, force) {
     if (rowOK) { i0 = Math.max(0, -dx); i1 = Math.min(S - 1, S - 1 - dx); }
     if (rowOK && i1 >= i0) dst.set(src.subarray((sj * S + i0 + dx) * 4, (sj * S + i1 + dx + 1) * 4), (j * S + i0) * 4);
     for (let i = 0; i < S; i++) { if (rowOK && i >= i0 && i <= i1) continue; fillCell(dst, i, j, cx + i, cz + j); }
+    // the track print moves with it
+    if (rowOK && i1 >= i0) prData2.set(prData.subarray((sj * S + i0 + dx) * 4, (sj * S + i1 + dx + 1) * 4), (j * S + i0) * 4);
+    for (let i = 0; i < S; i++) { if (rowOK && i >= i0 && i <= i1) continue; fillPrint(prData2, i, j, cx + i, cz + j); }
   }
+  { const t = prData; prData = prData2; prData2 = t; printTex.image.data = prData; printTex.needsUpdate = true; prFull = true; prDirty = false; prJ0 = 1e9; prJ1 = -1; }
   pdata = dst; pdata2 = src; pox = cx; poz = cz; MELT.moved = true;
   snowTex.image.data = pdata; snowTex.needsUpdate = true; snowFull = true; snowDirty = false; snowJ0 = 1e9; snowJ1 = -1;
   const wx = cx * CELL - HALF, wz = cz * CELL - HALF;
   patchMesh.position.set(wx, 0, wz);
   farU.uPatch.value.set(wx, wz, wx + (S - 1) * CELL, wz + (S - 1) * CELL);
+  printU.uPO.value.set(wx, wz);
 }
 function writeCell(ix, iz, oldD, newD, f) {
   const i = ix - pox, j = iz - poz;
@@ -2056,8 +2151,8 @@ function roadHardStep(off, fx, fz, lx, lz) {
 }
 function roadHardSparks(dt, spd, thr, fx, fz, lx, lz, vx, vz) {
   if (spd < 2.5) return;
-  const pr = GS.own.parts, v = Math.min(spd, 20);
-  if (pr.track === "stud" && P.hardT > 0.1) {                         // the belt's studs: a rooster tail of sparks off the back of the track
+  const pr = GS.own.parts, v = Math.min(spd, 20), tk = partDef("track", pr.track);
+  if ((tk.look || tk.id) === "stud" && P.hardT > 0.1) {                         // the belt's studs: a rooster tail of sparks off the back of the track
     HARD.acc += P.hardT * v * (HARD.stud + HARD.studThr * thr) * dt;
     while (HARD.acc > 1) { HARD.acc -= 1; const s = (Math.random() - 0.5) * 0.36, a = 0.9 + Math.random() * 0.9, k = 0.25 + Math.random() * 0.3; spark(P.x - fx * a + lx * s, P.y + 0.07, P.z - fz * a + lz * s, vx * 0.3 - fx * spd * k + lx * s * 5, 1.2 + Math.random() * 2.6 + thr * 1.5, vz * 0.3 - fz * spd * k + lz * s * 5); }
   }
@@ -2713,13 +2808,34 @@ const bell = (x, c, w) => { const t = (x - c) / w; return Math.exp(-t * t); };
 function stamp(fx, fz, lx, lz, carve) {
   const R = 2.3, x0 = Math.floor((P.x - R + HALF) / CELL), x1 = Math.ceil((P.x + R + HALF) / CELL), z0 = Math.floor((P.z - R + HALF) / CELL), z1 = Math.ceil((P.z + R + HALF) / CELL);
   const skis = P.wh > 0.45 ? 0 : 1, bh = 0.05 + 0.07 * carve;
+  // the track print (PRT, by the snow patch): where this pass's line runs, how crisp it lands, and how much powder falls back in
+  const pon = PRT.on; let pcv = 1, pkq = 0, pdx = 0, pdz = 0, psl = 0;
+  if (pon) {
+    const mv = (P.x - PRT.x) * fx + (P.z - PRT.z) * fz; PRT.x = P.x; PRT.z = P.z;
+    if (mv > -3 && mv < 3) PRT.s += mv; if (PRT.s >= 4096) PRT.s -= 4096; else if (PRT.s < 0) PRT.s += 4096;
+    const f0 = freshAt(Math.round((P.x + HALF) / CELL), Math.round((P.z + HALF) / CELL));
+    // how firm the snow was before this pass: read ahead of the skis, where nothing of this pass has pressed yet
+    const ax = Math.round((P.x + fx * 2.4 + HALF) / CELL), az = Math.round((P.z + fz * 2.4 + HALF) / CELL), pk0 = packOf(depthAt(ax, az), freshAt(ax, az));
+    PRT.cov = lerp(PRT.cov, 1 - sstep(PRT.deep[0], PRT.deep[1], f0) * (1 - sstep(PRT.firm[0], PRT.firm[1], pk0)), 0.2);
+    pcv = PRT.cov; const o = partDef("track", GS.own.parts.track), L = 0.04 + 0.96 * pcv;
+    pkq = 4 * (PRT.kinds[o.look || o.id] || 0); pdx = fx * L; pdz = fz * L; psl = 1 - pcv; PRT.n++;
+  }
   for (let iz = Math.max(0, z0); iz <= Math.min(FN - 1, z1); iz++) {
     const wz = iz * CELL - HALF - P.z;
     for (let ix = Math.max(0, x0); ix <= Math.min(FN - 1, x1); ix++) {
       const wx = ix * CELL - HALF - P.x, pl = wx * fx + wz * fz;
-      if (pl < -1.8 || pl > 2.05) continue;
+      if (pl < -2.3 || pl > 2.05) continue;
       const pa = Math.abs(wx * lx + wz * lz);
       if (pa > 1.0) continue;
+      if (pon && pa < 0.75) {
+        if (pl >= -1.7 && pl <= 0.3) writePrint(ix, iz, PRT.s + pl, clamp(wx * fz - wz * fx, -1.5, 1.5) + pkq, pdx, pdz);
+        else if (pl < -1.75 && psl > 0.02 && pa < 0.34) {              // behind the belt in deep powder: the walls fall in
+          const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), f = c.f[k], d0 = c.d[k];
+          const tg = f * 0.23 + psl * Math.min(PRT.sl[0], PRT.sl[1] * f) * (1 - sstep(0.14, 0.34, pa));
+          if (d0 < tg - 0.004 && d0 < f * 0.45) { c.d[k] = tg; writeCell(ix, iz, d0, tg, f); }
+        }
+      }
+      if (pl < -1.8) continue;
       const wT = (1 - sstep(0.12, 0.36, pa)) * sstep(-1.7, -1.4, pl) * (1 - sstep(0.22, 0.45, pl));
       const wS = skis * (1 - sstep(0.02, 0.2, Math.abs(pa - 0.52))) * sstep(0.15, 0.4, pl) * (1 - sstep(1.75, 1.98, pl));
       const wB = Math.max(bell(pa, 0.78, 0.1) * sstep(-1.6, -1.2, pl) * (1 - sstep(1.6, 1.95, pl)) * (skis ? 1 : 0.2),
@@ -6296,11 +6412,12 @@ function refill() {
       const d0 = c.d[k], f = c.f[k], tg = c.y ? f * (1 - YARD_K * c.y[k]) : f, df = tg - d0;   // a yard fills back only to plowed
       if (df < 0.003 && df > -0.003) continue;
       const d = d0 + df * (c.g && c.g[k] ? ag : a); c.d[k] = d;
+      if (c.p && df > 0) fadePrint(c, k, c.cx * CH + (k & 31), c.cz * CH + (k >> 5), 1 - a);
       if (Math.abs(tg - d) >= 0.003) done = false;
       writeCell(c.cx * CH + (k & 31), c.cz * CH + (k >> 5), d0, d, f);
     }
     const far = Math.abs((c.cx + 0.5) * CH * CELL - HALF - P.x) > 12 || Math.abs((c.cz + 0.5) * CH * CELL - HALF - P.z) > 12;
-    if (done && far) { chunks[c.key] = undefined; activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); }
+    if (done && far && !(c.p && gameClock - c.pt < PRT.keep)) { chunks[c.key] = undefined; activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); }
     else refillIdx++;
   }
 }
@@ -18184,7 +18301,7 @@ function frame(t) {
   updSky(); seaU.uTime.value += dt;
   updSpray(dt); updMuck(dt); updSparks(dt); updFlakes(dt); updChimSmoke(dt); updPending(dt); updWobble(dt); pineCull(dt); P.dumped = Math.max(0, P.dumped - dt);
   if (started) { updAudio(spd); markMap(); }
-  flushSnow();
+  flushSnow(); flushPrint();
   trailClock += dt; if (trailDirty && trailClock > 0.25) flushTrail();
   hudT += dt; if (hudT > 0.066) { hudT = 0; if (started) { updHud(spd); updGameHud(); updWinchHud(); updTouch(); drawMap(); } }
   tabView_sync(); tabDash(dt); TABLET.place();
