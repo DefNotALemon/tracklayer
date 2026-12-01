@@ -22,6 +22,29 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 12:40 — x9_seasons green again: the four-wheeler's test line is clear for its whole length (test only, lane A) (G4) — 0d5f42d
+
+Triage: reports 0407 and 0408 read (408 now), no BLOCKER or BUG (0407: firing a roped driver drops the rope cleanly, two
+test gaps; 0408: both studded tracks spark on bare asphalt, the mountain paddle track's 27 ski sparks unexplained, POLISH).
+Lane A's list is done, so the pass took the open lane-A line "x9_seasons fails one line on main: on bare ground the
+four-wheeler reaches 0.2-0.3 m/s (a real bug or the test's spot: not looked at)".
+
+- **Looked at** (`~/.hermes/cache/scratch/tlloop/atv1/probe.mjs`, the test's own setup, a reading a second): on 10 July the
+  four-wheeler pulls away as it should, 5.0 m/s after 1 s, 9.5 after 2, 13.5 after 3, 16.0 after 3.8, then drops to 4 with
+  "Hit something solid: the Fjellhjuling 4x4 is at 81%", and hits it again two seconds later. The test read the speed at
+  7 s, just after the second hit. Not a game bug. The spot (-1411, -284) is on a street; the picker asked only for nothing
+  within 40 m of the start, and the four-wheeler covers about 95 m in its 7 s. What it hit was not identified.
+  From a road point out of town the same machine reached 25.4 m/s in 6.6 s with nothing in the way.
+- **The test**: the picker also wants the whole line ahead clear (every 5 m to 170 m: no sea, no water, slope under 7%,
+  nothing from `obstaclesNear` within 6 m), and a new line fails if either machine's `touchT` moves during its run.
+- **Numbers**: before 0.2-0.3 m/s (1 FAIL of 54); after 21.0 m/s over 95.5 m for the four-wheeler, 8.5 m/s over 45.9 m
+  for the cart, neither touched anything (55 of 55, page errors none).
+- **Gate**: smoke and x1_save exit 0, fails 0, page errors none; x9_seasons exit 0, all passed. No game file changed, so
+  no version bump.
+
+Left: a four-wheeler loses 19 points of condition in one 16 m/s hit (the pickup's own damage rule on a 360 kg machine; not
+judged). Next for lane A: more open lane-A lines in LOOP.md, or a claim on milestone 16 by the Lanes rule (none claimed yet).
+
 ## 2026-12-01 12:05 — The track leaves a dark print on muddy, slushy and gravel roads (v310, tlx-roadkit v5, lane A; Owner note 1 Dec part 3) (G4) — 0279a61
 
 Triage: reports 0405 and 0406 read (406 now), no BLOCKER or BUG. 0406 #1/#2 were `g3_trackprint` lines failing on a short
