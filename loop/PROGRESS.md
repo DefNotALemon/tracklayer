@@ -22,6 +22,47 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 15:40 — beta fix 0420 #2: by the tackle shop the strap, the coupler and a car's dig spot take the use control, as the hint says (v314, tlx-cars v7) (G4) — 38520ae
+
+Triage: report 0420 read (420 now). #2 is a BUG on milestone 2 (lane A's): taken, ahead of 16.1b2b2. #1 a stale
+test (`x2_cab` counted every Map pin; tlx-rig pins the semi trailers too): the test now leaves those out. #3/#4
+nothing open.
+
+- **Cause** (0420 #2): on foot the key handler asked the tackle shop / fish buyer first (`FISH.ctx()`, a 6 m ring
+  round each) and only then `footAction()`, while the hint line (`wnPrompt`) and the verb (`footUse`) put the
+  rig's line first. So beside a trailer parked within 6 m of the shop the hint read "E: strap the sled down to the
+  trailer", the touch pill wore STRAP, and the press opened the shop. Not a test artefact: any trailer, rig
+  tongue, ramp, winch hook or bogged sled inside either ring was out of reach of the use control. The tester's
+  lane picker happens to end at the shop since the street grid.
+- **Fix** (tracklayer.js): E on foot runs `footAction()` whenever `footUse()` names a verb, and the shop only
+  when it names none. `footXUse()` no longer goes silent inside a ring: a provider's use passes there if it says
+  `first` (tlx-cars' DIG / STOP do; the others, hails and counters, still give way to the shop as before). A rig
+  line with nothing to press ("Drive the sled straight up onto the deck...") gives way to the shop's line inside
+  the ring, where the press is the shop's. The touch SHOP pill (`#tcE`) is untouched and still opens the shop.
+- **Numbers** (`x2_shopuse.mjs`, 28 checks, all pass): strap spot 3.2 m from the shop's point. Keyboard: hint
+  "E: strap the sled down to the trailer", verb STRAP, E straps, shop shut; E again unstraps. 3.5 m from the shop
+  and off the deck: hint the shop's, no verb, E opens the shop. Sled askew on the deck: hint the shop's, E opens
+  the shop. Pad: L3 straps and unstraps, hint "L3: unstrap the sled from the trailer · LB: get on the sled".
+  Touch: USE wears STRAP and straps, SHOP wears SHOP and opens the shop, hint "tap STRAP · tap GET ON". A buried
+  car in a ring: verb DIG, E digs, E stops, shop shut.
+- **The tester's scenario**: `x2_deckeverysled` 11 FAIL -> 0 (all ten sleds reach the deck and strap, the night
+  strap, the reload).
+- **0163 #1 closed** (LOOP.md): car 23 "can never be dug: the shop owns E at its dig spot". No parked car stands in
+  a ring on today's map (the street grid moved them), so section E moves the shop's point to a car for its
+  checks and puts it back; the rule is tested, the old spot is not.
+- **Gate** (each run alone, one after another): smoke, x1_save, x2_shopuse, x2_deckeverysled, x2_cab, x2_haul,
+  x2_btn, x3_digcars, x3_digcars_touch_button_beta, g3_sarbtn, x10_store: each exit 0, fails 0, page errors none.
+  smoke had one script-load reset and reloaded itself (the known harness flake).
+
+Still looked at: `~/.hermes/cache/scratch/tlloop/a0420/x2_shopuse/x2shop_strapped.jpg` (sled strapped on the
+trailer under the shop's sign, no panel up, hint "E: unstrap the sled from the trailer · Q: get on the sled").
+
+Not verified: the fish buyer's ring (same code path, only the shop's was played); a winch hook or a bogged
+sled's dig inside a ring (they go through the same `footUse` gate, not played here); a real pad or phone. Seen
+and left: the shop's arrival toast still types "Stop and press E." whatever the device (icefish.js, POLISH).
+
+Next for lane A: 16.1b2b2 (the proving ground's words).
+
 ## 2026-12-01 14:55 — 16.1b2b1 landed: the four books abroad (the flat's rent runs, a driver's road earns its record, the lamp is paid on the return; tlx-plow v38, tlx-housing v3) (G4) — 6208892
 
 Triage: reports 0416-0419 read (419 now), no BLOCKER or BUG (0416 the seen plow truck through a 9 h sleep and a far

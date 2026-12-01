@@ -393,7 +393,7 @@ cash), Aurora 478 (rig player). Gaps 4/4/5/5/6/8/14/14 deliveries.
       `#job` (`display:none!important`), so only the Jobs app shows it. Surface it where the player looks (the compass
       strip, or a toast once per road per storm when the tracked job's trip first crosses a snowed-in stretch) and make
       x3_roadwarn assert on a visible element, not `textContent`. Repro: `x3_roadwarn_vis_break.mjs`.
-- [ ] G4 (beta 0163 #1 POLISH, dig cars): parked car 23 (-1320, -370) by Nordkinn Fisk & Friluft can never be dug: the
+- [x] G4 (beta 0163 #1 POLISH, dig cars; closed v314 by the 0420 #2 fix, lane A: a dig spot outranks the shop's ring (`first` on tlx-cars' use; no car stands in a ring on today's map, so `x2_shopuse` E moves the shop's point to a car to prove it)): parked car 23 (-1320, -370) by Nordkinn Fisk & Friluft can never be dug: the
       shop owns E at its dig spot (FISH.ctxLabel). Skip/shift that car in place() or exclude cars whose dig spot the shop
       owns (keep 3.3a's seeded placement for the rest). 0163 #2 (parked cars and traffic never meet) answered by 3.4b2b.
 - [ ] G4 (beta 0161 #6 / 0162 #6 POLISH, traffic): `why` reads "end" during a pull-out near a road end (debug field only).
@@ -908,4 +908,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       under a house or boulder (the town's second roads pass, the helsesenter's move in v306) or the test's list
       of things to check is stale.
 
-Last triaged report: 419
+Last triaged report: 420
