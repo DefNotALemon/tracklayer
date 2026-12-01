@@ -22,6 +22,40 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 12:55 — 16.1a landed: the region table, with only the Nordkinn in it (a refactor, nothing a player sees; v311, tlx.js v3) (G4) — e71fb30
+
+Triage: report 0411 read (411 now), no BLOCKER or BUG (driveways by pad at night hold; one POLISH: DROP on a snowed-in
+drive has no confirm, a design call, left). So the pass built the next unticked slice of lane A's milestone 16.
+
+- **Built**: `REGIONS` (one row, `nordkinn`) and `RG` under `SPAWN` in tracklayer.js, the row holding the Nordkinn's
+  tables and functions by reference; `regionPeek()` picks the row at the top of `boot()` from the save's `x.region`;
+  `genWorld` (land, base, lakes), the sites, the landing and `boot()`'s builder calls (stations, schools, re, town,
+  npcs, fish, hospital, lanes, rocks) go through `RG`; `api.world.id` is `RG.id`. tlx.js: `TLX.regionIds`,
+  `TLX.peekRegion(x)`, `TLX.regionSaved()`; `TLX.region()` now answers the region the game is in, so a save naming an
+  unknown region plays as `nordkinn` (beta 0295 #4) while `dump()` writes the name back as it came.
+- **Fingerprint** (`x16_region.mjs`, 27 checks): ground `8448a19c`, freshG `ef41096f`, bio `8d258bbe`, 20 sites
+  (sum -97304.756), depot (-1300, -385), 3,965 yards on a fresh game, on a save with no `x`, on `x.region` = "mars",
+  "constructor" and "__proto__" (each boots the Nordkinn, shows only the two usual arrival toasts, and is written back
+  untouched), and on `nordkinn` round-tripped. The same scenario run on a `git archive` of origin/main gave the same
+  fingerprint first.
+- **Cost against main, same session**: `genWorld` median of three 2,196 ms on main -> 2,222 ms and 2,219 ms in two
+  runs here (+1.2%, limit 10%); navigation to play 9.7 s -> 9.7 s; scene children 1,598 on main, 1,612 and 1,604 here.
+- **Two asserts changed from the design, written into EXPANSION.md**: the child count is not steady to 3 (it moved by
+  14 between runs and a reloaded played save has about 115 fewer), so it is compared against main's within 25; boot
+  time is compared as `genWorld` itself rather than the whole boot.
+- **Gate**: smoke, x1_save, x16_region exit 0, fails 0, page errors none; x1_options_persist_hostile_beta exit 0, fails 0
+  (it prints its page-errors line twice by itself). `x3_roadbed` FAILS one line, "houses/boulders near the roads stand
+  where they did (max ground change 1.875 m over 687)", and fails the same line with the same number on origin/main's
+  archive: not from this slice, added to LOOP.md's backlog as a lane-A line, not fixed here.
+
+Stills: smoke's `00_start` and `01_riding` looked at (the quay, houses, street, garage, minimap chart all drawn as usual).
+Not verified: the wider grid-reading scenarios (`x2_*`, `x4_bladeroad`, `g3_trackprint`, `rd1_roads`) were not run, on the strength
+of the fingerprint; the `if (B.x)` guards in `boot()` have only ever run with every flag true. Left for 16.1b:
+`build.villages` is read by nothing yet, and `baseH` / `landAt` / `LAKES` / `SHELF` are still read by name outside
+`genWorld`.
+
+Next for lane A: 16.1b (the proving ground boots).
+
 ## 2026-12-01 13:10 — Milestone 16 (world streaming) claimed by lane A and designed: seven slices, nothing built (docs only) (G4) — feec608
 
 Triage: reports 0409 and 0410 read (410 now), no BLOCKER or BUG. 0409: the mud print holds on all six tracks and through a

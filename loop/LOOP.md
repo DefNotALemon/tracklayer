@@ -902,5 +902,10 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       `townRoads()` now stands up later (the street lamps) is no longer an obstacle to the site searches that run in
       between (`buildFishShops`, `buildHospital`, `buildLanes`, every tlx system's `init`). The helsesenter's search
       reads the queued lamps since v306; check the others when a route or a lamp moves.
+- [ ] G4 3.x (lane A, found 1 Dec while gating 16.1a): `x3_roadbed` fails one line on main at v310 and the same on
+      v311: "houses/boulders near the roads stand where they did (max ground change 1.875 m over 687)". The same
+      number on a `git archive` of origin/main, so not from the region table. Find whether a road's bed now cuts
+      under a house or boulder (the town's second roads pass, the helsesenter's move in v306) or the test's list
+      of things to check is stale.
 
-Last triaged report: 410
+Last triaged report: 411
