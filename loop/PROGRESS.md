@@ -22,6 +22,59 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 17:00 — 16.1b2b3a landed: the site-id audit of the base game (abroad: an unfinished tutorial is held for home, no rescue is dispatched, Santa's nine are not hidden there, the mod menu's Career page leaves out the Nordkinn's rows; v316) (G4) — 28d8cf4
+
+Triage: reports 0424-0426 read (426 now), no BLOCKER or BUG (0424 the blade and doors hold on v314; 0425 the gritter
+and the plow truck hold; 0426 the words abroad hold at night, mid-card and home again; its POLISH #4, a Map marker set
+at home still tracked in another land, belongs to 16.2's "what stays where"). So the pass took lane A's next slice,
+16.1b2b3, and split it: the base game's audit here (16.1b2b3a), the boat kind's init abroad next (16.1b2b3b, design
+written into EXPANSION.md: its init cannot simply be skipped, the kind's runtime reads the file's api every frame).
+
+- **Test first**: `x16_audit.mjs` was written before any fix and failed 13 lines on main.
+- **Found and fixed** (tracklayer.js only):
+  1. A save arriving in the proving ground at tutorial stage 0 parked the sled at the garage's coordinates, which
+     are undefined there: sled, rider and camera at NaN. At stage 3 the package was posted from the landing to the
+     landing, handed over at once, and the save went home with the tutorial "done" and a delivery it never made.
+     `tutHold()`: without `build.town` the tutorial does not run, and `TUT.held` writes the stage it came with back
+     into the save.
+  2. A licensed rider on duty was paged there ("rolled their sled near The landing"; two notes in the first run).
+     `sarHere()` gates `sarDispatch`, `sarOffer` and `sarCallIn`; the duty switch rides in the save untouched.
+  3. The Nordkinn's seed hid Santa's nine on the proving fell, Jobs listed the team, and catching one there counted
+     at home. New row flag `build.rare` (14 flags; `x16_region`'s count changed from 13, nothing else).
+  4. The mod menu's "Bytteboden: new listings" emptied the Nordkinn's saved listings there and nothing refilled
+     them; "Restart tutorial" was the NaN of (1); "Rescue callout now" paged a call-out; "Fresh jobs" said work was
+     posted when none was. The Career page leaves those four rows out where the land lacks their work.
+- **Numbers** (`x16_audit.mjs`, 34 checks, all pass): 13 failing lines on main -> 0. All 192 mod menu rows pressed in
+  the proving ground: none throws, nobody at NaN, the market's list byte for byte (215 rows at home). Home again:
+  the tutorial resumes at stage 0 with the sled at the garage, the same nine spots, a call-out on the first asks,
+  fresh listings and jobs. The fingerprint: ground `8448a19c`, fresh `ef41096f`, bio `8d258bbe`, 20 sites, 3,965
+  yards.
+- **Gate** (one run each, no other headless Chrome on the Mac): smoke, x1_save, x16_audit, x16_words, x16_proving,
+  x16_region, x16_monday, x16_books, g2_tutorial, mod_menu, g2_jobs, g3_sarbtn, dynrejoin: each exit 0, fails 0, page
+  errors none. `x16_proving_apps_pad_break_beta`: exit 0, fails 0 (it boots twice, so the gate script counts "page
+  errors: none" twice and exits 1 by itself).
+- **Two runs in the gate fail, and fail the same way on origin/main** (each re-run on a `git archive` of origin/main
+  at 18aa1db / e9e69b7, v315):
+  - `g2_tutorial_reload_beta`: the same 4 FAIL lines, which are report 0313's own POLISH findings and tester
+    asserts (a hand-edited `tut: 7` / `-1`, the stage-2 reload seating the rider). Not touched here.
+  - `g2_santa`: dies at its step "dasher live?": at home, standing at Dasher's spot, no harnessed reindeer is
+    there (`rareSpots()[0].q` null), on main as well as on this tree. **Not looked into in this pass**: it may be a
+    real regression in the base game (the nine never appear, so Santa's Sled cannot be completed) or the old
+    scenario's timing. Lane A's next pass should run it down before the next slice: it is a base-game finding.
+
+Still looked at: `~/.hermes/cache/scratch/tlloop/a16a/r1/01_modmenu_away.jpg` (the mod menu open in the proving
+ground after every row was pressed: the world drawn, the rider on Santa's Sled with the team in harness, no blank
+screen).
+
+No README change: no player can reach another land yet.
+
+Not verified: pad and touch (nothing here has a control); a claimed parcel, mail, a tour or a rescue case in progress
+carried into another land (16.2); a new game started from the title menu while abroad (it would write a Nordkinn
+save from a page that shows the proving ground; 16.2 decides whether that is offered); the Settings page's "Skip
+tutorial" button abroad was read from its `hidden` flag, not seen in a still.
+
+Next for lane A: `g2_santa` on main (above), then 16.1b2b3b (the boat kind abroad).
+
 ## 2026-12-01 16:15 — 16.1b2b2 landed: the words abroad (no app, note, card or drawn label speaks of Kjøllefjord, the Nordkinn, a quay or a ferry in another land; v315, tlx-paths v2, tlx-boats v10) (G4) — d791930
 
 Triage: reports 0421-0423 read (423 now), no BLOCKER or BUG (0421 the books abroad hold against odd records; 0422
