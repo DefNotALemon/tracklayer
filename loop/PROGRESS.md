@@ -22,6 +22,50 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 00:05 — 16.2b2b1 landed: the boat you steer aboard crosses with you (a free berth at the other land's jetty, off its end when both are taken); v323 (G4) — 8fb0f87
+
+Triage: reports 0448, 0449 read. No BLOCKER or BUG. Last triaged report 447 -> 449.
+- 0448 #2 POLISH (abroad the Plow app is gone from the tablet with no line saying why, for a player who holds
+  road contracts): left listed for 16.2b2b2, where the blade and the driver abroad are decided.
+- 0448 #3, #4 notes (a Staff app assert needs a crew member; the v320 load retry recovered a lost script): nothing
+  to build.
+- 0449 #4 POLISH (the card names the mod menu's door): the door is the only one until the lands have a ferry.
+  Left. 0449 #5 lists what was not covered (the lorry, pad and touch): still not covered here.
+
+Slice: 16.2b2b was two passes (the boat; then the blade, the driver and the rig), so it is split. This is 16.2b2b1.
+- **Before**: at a boat's tiller the crossing said "Get out first: a boat does not make the crossing yet."
+- **Built**. tlx-vehicles.js: a kind may say how it crosses (`impl.cross = { why, spot, line }` in `addKind`);
+  `carryWhy` asks `why`; `carryIn` has a branch for kinds (the record from the filed set to this land's at
+  `spot()`, tank, hull and parcels as they were, the sled's record at the landing, `s.cur` set, the reload lines
+  of `init` float her); no spot leaves her filed where she was and the arrival line says so (`CAME.stay`);
+  `CARRY.from`. tlx-boats.js (block comment "the boat you steer aboard crosses with you"): `crossWhy` (under tow),
+  `crossSpot` (`freeBerth()` at the first jetty, else on the jetty's line beyond its end in 0.5 m+ of water, 5 m
+  clear of your other boats), `crossLine`. Decided, 16.1b2b3b (b): where there is no harbour "the boat from the
+  landing" tows at the same rates (`towB()`, seven strings). `whereOf`: "afloat, just off the jetty" under 15 m.
+  Beta 0432 #3: a record's `cond` that is null or junk is 100 from `init` on (the next save wrote it as 0).
+  tracklayer.js: a comment only.
+- **Test** (`x16_carryboat.mjs`, 39 checks, new; cannot pass on main, where the tiller is refused): allowed at the
+  tiller, refused under tow with nothing changed; the card; the save's note; the proving ground: at her tiller on
+  a berth of the jetty in 3.07 m of water, 64% hull, the pickup and the other skiff in the Nordkinn's set as they
+  stood, the sled at the landing on dry ground, the arrival line with no word of home, the landing's boat tows
+  (the block line, the crossing's refusal, the Boats app); the sled taken and the boat boarded again; a plain
+  reload; home: the fingerprint, the free berth of the quay jetty 4.2 m from the other skiff; both berths taken:
+  she lies off the end in 3.25 m of water, 8.7 m clear, and the line says so; `cond` null reads and saves 100.
+  `x16_carry` and `x16_machines` changed where they expected the tiller's refusal (and `x16_carry`'s "a note for
+  the skiff" now expects her to come).
+- **First run**: all passed; no game change came of the test. One thing read off its output and fixed: lying off
+  the end she was "afloat, 0 m off the jetty".
+- **Stills looked at** (`~/.hermes/cache/scratch/tlloop/a_carryboat/o1/`): `02_proving_arrived` the skiff afloat
+  on the far side of the jetty, the hut and the seamark behind; `05_proving_lying_off` the skiff with the rider at
+  the tiller afloat off the jetty's end, another on the near berth, none touching, none sunk or in the air.
+- **Gate** (one run): smoke, x1_save, x16_carryboat, x16_carry, x16_machines, x16_boats, x16_travel,
+  x14_boatsapp: each exit 0, fails 0, page errors none.
+- **Seen and left**: tied at a land's first jetty she fills (left with 19.6 L, read 25 on her berth): 14.2b's
+  rule, so "her tank" is a floor.
+- **Not verified**: a land with no jetty (`CAME.stay` was read, not triggered: every land has one); parcels
+  aboard; a handline out at the crossing; pad and touch (no new control); a crossing from far out at sea.
+- **Next**: 16.2b2b2 (the blade, the plow driver's truck, the rig left off the sled; 0448 #2 with it).
+
 ## 2026-12-01 23:20 — 16.2b2a landed: the truck you drive aboard crosses with you (its tank, the sled trailer on its ball, the rig on its hitch); v322 (G4) — 5e25f81
 
 Triage: reports 0446, 0447 read (446 at the start of the pass; 0447 arrived during it). No BLOCKER or BUG.
