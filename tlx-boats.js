@@ -716,6 +716,7 @@ function reset(R) {
 
 /* ---------------- buying: the garage's Boats tab ---------------- */
 function boats() { return S().owned.filter(r => r.id === ROW.id); }
+function farBoats() { return (window.TLXV && TLXV.far ? TLXV.far() : []).filter(f => f.r && f.r.id === ROW.id); }   // in other lands (16.2b1): listed, never drawn, towed or launched from here
 function freeBerth(skip) {
   const s = S(), P = api.P, taken = [];
   for (const r of s.owned) { if (r === skip) continue; const cur = s.cur === r.uid; taken.push(cur ? [P.x, P.z] : [r.x, r.z]); }
@@ -744,6 +745,11 @@ function garageRows(body, row) {
     let D = DOCKS[0], dd = 1e9; for (const Q of DOCKS) { const d = Math.hypot(r.x - Q.x, r.z - Q.z); if (d < dd) { dd = d; D = Q; } }
     dd = Math.round(dd);
     e.textContent = `${ROW.name}: ${Math.round(r.cond)}% hull, ${Number(r.fuel).toFixed(0)} of ${ROW.fuel} L, ${r.hard ? (yardHere() ? "hauled out at the boatyard" : "hauled out at the boatyard in Kjøllefjord, a crossing away") : !D ? "afloat" : dd < 40 ? "at the " + D.name : dd + " m from the " + D.name}.`;
+    body.appendChild(e);
+  }
+  for (const f of farBoats()) {                                                 /* 16.2b1: a boat lies in the land you left her in */
+    const e = document.createElement("div"); e.className = "bfoot";
+    e.textContent = `${ROW.name}: ${Math.round(clamp(Number(f.r.cond == null ? 100 : f.r.cond) || 0, 0, 100))}% hull, ${f.r.hard ? "hauled out" : "afloat"} ${f.on}, a crossing away.`;
     body.appendChild(e);
   }
   const note = document.createElement("div"); note.className = "bfoot"; note.textContent = `Walk out along the jetty and get in. Step out at any jetty or onto a low bit of shore. ${DOCKS.length > 1 ? `${DOCKS.length - 1} villages have a jetty of their own: tie up alongside and their parcels hand over there. ` : ""}${yardHere() ? `Dents from the shallows are mended at the boatyard beside the ${homeJ()}, ${api.fmtCash(YARD.perPt)} a point of hull.` : YARD_AWAY}`;
@@ -868,6 +874,10 @@ function appRender(el) {
     }
   });
   for (const o of ADDONS) if (o.appCard && bs.length) h += o.appCard(U) || "";  // cards from the add-ons (the handline's tackle, 14.4b2)
+  { const fb = farBoats();                                                      /* 16.2b1: the boats you left in another land */
+    if (fb.length) { h += U.sec("In other lands", "where you left them");
+      h += `<div class="tsml2">${fb.map(f => { const c = clamp(Number(f.r.cond == null ? 100 : f.r.cond) || 0, 0, 100);
+        return `<div class="tsm2" style="grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto"><b>${U.esc(ROW.name)}</b><span>${f.r.hard ? "Hauled out" : "Afloat"} ${U.esc(f.on)}, a crossing away.</span>${c < 99.5 ? U.chip(`HULL ${Math.round(c)}%`, c < 60 ? "due" : "") : ""}</div>`; }).join("")}</div>`; } }
   if (DOCKS.length) {
     const b0 = bs[0] && posOf(bs[0]);
     h += U.sec("Jetties", b0 ? "by sea from your boat" : "");
@@ -1198,7 +1208,7 @@ function init(a) {
   if (a.footx && !a.footx.includes(YPROV)) a.footx.push(YPROV);
   a.veh.floor = floorAt;
   a.TABLET.register({ id: "boats", name: "Boats", icon: B_ICON, order: 8.6, live: 4,
-    hidden: () => !boats().length, badge: () => boats().some(r => fuelOf(r) <= 0) ? "!" : "", render: appRender });
+    hidden: () => !boats().length && !farBoats().length, badge: () => boats().some(r => fuelOf(r) <= 0) ? "!" : "", render: appRender });
   a.TABLET.addLayer("docks", () => DOCKS.map(D => { const e = dockEnd(D); return { x: e.x, z: e.z, name: D.name, kind: "dock" }; }));
   for (const o of ADDONS) if (o.init) o.init(a, { ROW, HB, HL, FLOOR, GUN, DOCKS, bw, sheer, depthAt, shortSite, boats, landHas, yardHere, homeJ });
   if (BY && BY.hard && window.TLX && !(TLX.shopTabs || []).includes(yardTab)) TLX.shopTabs = (TLX.shopTabs || []).concat([yardTab]);   // after the tackle's tabs: the counter still opens on Lines

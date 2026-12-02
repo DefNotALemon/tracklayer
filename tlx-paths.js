@@ -12,6 +12,8 @@ const X = window.TLXPATH = { err: "", last: null };
 const st = id => { try { return TLX.state(id) || {}; } catch (e) { return {}; } };
 const n = v => Array.isArray(v) ? v.length : v && typeof v === "object" ? Object.keys(v).length : +v || 0;
 const pl = (k, one, many) => k + " " + (k === 1 ? one : many || one + "s");
+// every machine you own, in every land (16.2b1: tlx-vehicles keeps one set of records per land)
+const machinesAll = v => { const out = Array.isArray(v.owned) ? v.owned.slice() : [], L = v.lands; if (L && typeof L === "object") for (const k in L) if (L[k] && Array.isArray(L[k].owned)) out.push(...L[k].owned); return out; };
 const money = v => api.fmtCash(Math.round(v));
 const away = () => !!(api.world && api.world.has && !api.world.has("boards"));
 const RIDES = { courier: 1, machines: 1, money: 1 }, AWAY = "This path is lived on the Nordkinn, a crossing away.";
@@ -48,11 +50,11 @@ const PATHS = [
     return { id: "lights", name: "Lighthouses", where: k ? `${pl(k, "light")} in your keeping` : "No light in your keeping", next: k ? "Keep the oil up and the lens clean: a dark light is a fine." : "Reach Expedition hauler (20 deliveries): Slettnes starts hiring then.", opens: k ? "" : "Keeper's pay, oil runs along the coast, the best views on the peninsula.", k: Math.min(1, k / 3), go: "lights" };
   },
   function boats() {
-    const v = st("vehicles"), f = st("seafish"); const owned = Array.isArray(v.owned) ? v.owned : [], boat = owned.filter(o => o && /skiff|boat|sjark/i.test(String(o.kind || o.id || o.type || ""))).length;
+    const v = st("vehicles"), f = st("seafish"); const owned = machinesAll(v), boat = owned.filter(o => o && /skiff|boat|sjark/i.test(String(o.kind || o.id || o.type || ""))).length;
     return { id: "boats", name: "Boats and the sea", where: boat ? `${pl(boat, "boat")}${f.gaff ? ", gaff aboard" : ""}` : "No boat", next: boat ? "Fish the banks when the sea is flat, and carry parcels to the fjord villages by water." : "Buy the skiff at the boatyard below the quay.", opens: boat ? "" : "Sea fishing, water deliveries, the fjord villages without the road.", k: boat ? 0.6 : 0, go: "boats" };
   },
   function machines() {
-    const o = api.GS.own || {}, sl = n(o.sleds), v = st("vehicles"), tr = n(v.owned);
+    const o = api.GS.own || {}, sl = n(o.sleds), v = st("vehicles"), tr = machinesAll(v).length;
     return { id: "machines", name: "Machines", where: `${pl(sl, "sled")}${tr ? `, ${pl(tr, "vehicle")}` : ""}`, next: sl < 2 ? "A second sled for a second job: a puller for freight, a light one for the trail." : !tr ? "A pickup opens the roads: the garage has used ones." : "Keep them serviced: wear costs more than parts.", opens: sl < 2 ? "Heavier freight and the fell." : !tr ? "Trailers, the plow, the summer roads." : "", k: Math.min(1, (sl + tr) / 6), go: "" };
   },
   function hunting() {

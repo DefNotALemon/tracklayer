@@ -95,7 +95,7 @@ await ev("save(); true");
 const after = JSON.parse(await stored());
 ok(why.region === "nordkinn" && !why.busy && !why.lockNow && why.h >= 21 && why.h < 21.2 && why.asked === 0 && !why.black && after.x.region === "nordkinn" && after.hour >= 21 && after.hour < 21.2 && after.cash === JSON.parse(before).cash, "3 and nothing changed: the land, the clock, the cash, no card, no reload asked");
 await sleep(600);
-const said3 = await J("window.__tsaw");
+const said3 = await J("window.__tsaw.concat((TOASTQ || []).map(t => t.msg))");   // shown, or waiting its turn: four toasts show at once, and after a reload the first slots can be taken for 3.4 s
 ok(said3.some(t => /No such land/.test(t)) && said3.some(t => /Get out first/.test(t)), "3 the refusals are said (" + said3.filter(t => /land|Get out|there/.test(t)).join(" | ") + ")");
 
 // 4: arm, stale, cross

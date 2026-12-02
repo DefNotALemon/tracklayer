@@ -7308,7 +7308,9 @@ window.TLSLOT = SLOT;
    is skipped, the ride starts, and startRide says the arrival line in place of the welcome and rolls no "already on
    the move" job. A page closed while the card is up lands in the other land all the same: the save already says so.
    What crosses today: you and the sled; money, the calendar, what you own and every system's books are one game in
-   every land. Not yet: the truck or boat you are in (refused; 16.2b gives machine records a land) and what you have
+   every land. Since 16.2b1 a truck, a boat and the sled trailer stand in the land you left them in (tlx-vehicles.js
+   "machines have a land": one set of records per land); on foot beside one you cross and it stays. Not yet: the truck
+   or boat you are in (refused; 16.2b2) and what you have
    in hand (jobs, claims and tourists are not in the save and are lost as on any reload; 16.2c).
    The only door is the mod menu's Travel page (modTravelPage); the ship in 17 calls the same function. */
 const CROSS = { busy: false, cardMs: 3200, arr: null, KEY: "tracklayer.cross.v1" };
@@ -7320,7 +7322,8 @@ function travelWhy(id, how) {
   if (SLOT.lock || CROSS.busy) return "Changing games: one moment.";
   if (!started || GS.dead) return "Not now.";
   if (SCHOOL.on) return "Finish the course first.";
-  if (VEH.cur) return "Get out first: for now only you and your sled make the crossing.";
+  if (VEH.cur && !FOOT.on) return "Get out first: for now only you and your sled make the crossing.";
+  { const w = VEH.crossWhy && VEH.crossWhy(); if (w) return w; }         /* 16.2b1: the sled strapped on its trailer */
   const H = CROSS_HOW[how] || CROSS_HOW.mod;
   if (H.fare > GS.cash) return `The fare is ${fmtCash(H.fare)}.`;
   return modBusy();
@@ -7331,6 +7334,7 @@ function travel(id, how) {
   CROSS.busy = true;
   if (godOpen) toggleGod(false);
   TABLET.close(true);
+  if (VEH.crossOut) VEH.crossOut();                                     /* 16.2b1: on foot beside a truck: it stays, the sled is yours again */
   GS.cash -= fare;
   GS.hour += hrs; CAL.tick();                                           // a midnight on the way settles here, before the save
   TLX.setRegion(id); save();
@@ -18492,7 +18496,7 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,

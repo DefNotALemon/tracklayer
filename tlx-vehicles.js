@@ -1262,10 +1262,18 @@ function garageRows(body, row) {
   }
   for (const r of s.owned) {
     const d = byId(r.id); if (!d || KINDS[r.id]) continue;
-    const e = document.createElement("div"); e.className = "bfoot"; e.textContent = `${d.name}: ${Math.round(r.cond)}% condition, ${r.fuel.toFixed(0)} of ${d.fuel} L, ${r.out ? "out " + r.out : `parked ${Math.round(Math.hypot(r.x - api.world.garage().x, r.z - api.world.garage().z))} m from the garage`}.`;
+    const e = document.createElement("div"); e.className = "bfoot"; e.textContent = `${d.name}: ${Math.round(r.cond)}% condition, ${r.fuel.toFixed(0)} of ${d.fuel} L, ${r.out ? "out " + r.out : api.world.garage() ? `parked ${Math.round(Math.hypot(r.x - api.world.garage().x, r.z - api.world.garage().z))} m from the garage` : "parked here"}.`;
     body.appendChild(e);
   }
-  {                                                                              // the sled trailer (2.6a): one per player
+  const FAR = far(), fh = FAR.find(f => f.haul) || null;                         /* 16.2b1: what stands in another land is listed, and is where it was left */
+  for (const f of FAR) {
+    const d = f.r && byId(f.r.id); if (!d || KINDS[d.id]) continue;
+    const e = document.createElement("div"); e.className = "bfoot"; e.textContent = `${d.name}: ${Math.round(clamp(NUM(f.r.cond), 0, 100))}% condition, ${fuelNum(f.r.fuel, d.fuel).toFixed(0)} of ${d.fuel} L, parked ${f.on}, a crossing away.`;
+    body.appendChild(e);
+  }
+  if (fh && !haulS()) {
+    row(HAUL.name, `Single axle · ${HAUL.mass} kg · 3.9 m wooden deck with a full-width ramp gate\n<span style="color:#f0c674">Yours stands ${fh.on}, a crossing away.</span>`, "Owned", "locked", () => buyHaul(), "trailer");
+  } else {                                                                       // the sled trailer (2.6a): one per player
     const h = haulS(), hh = !h && heldVeh("haul"), spec = `Single axle · ${HAUL.mass} kg · 3.9 m wooden deck with a full-width ramp gate · hitches to a truck's ball, not to the sled`;
     const how = `Back a truck up to its coupler and use it on foot to hitch it; use at its tail to drop or raise the ramp. Drive the sled up the ramp, get off and use beside the deck to strap it down; then tow it anywhere.`;
     const wait = hh ? `\n<span style="color:#f0c674">You've paid for a used one: it's waiting in ${heldWhere(hh)}.</span>` : "";
@@ -1686,6 +1694,7 @@ function haulHitch(k) {
 function buyHaul() {
   const s = S(), GS = api.GS;
   if (haulS()) { api.toast("You already own the sled trailer. It's on the Map.", "warn"); return; }
+  { const fh = farHaul(); if (fh) { api.toast(`You already own the sled trailer. It stands ${fh.on}, a crossing away.`, "warn"); return; } }   /* 16.2b1: one per player, in every land */
   { const hh = heldVeh("haul"); if (hh) { api.toast(`You've already paid for a sled trailer: it's waiting in ${heldWhere(hh)}.`, "warn"); return; } }   // report 0110
   if (api.tutHidden()) { api.toast("Collect your first sled first.", "warn"); return; }
   if (GS.cash < HAUL.cost) { api.toast(`The sled trailer is ${api.fmtCash(HAUL.cost)}. You have ${api.fmtCash(GS.cash)}.`, "warn"); return; }
@@ -1702,7 +1711,7 @@ function buyHaul() {
    heavier (haulWear). Used ones off Bytteboden arrive at the seller's real condition. The shop puts either back to 100% for
    so much a point, with the machine within REPAIR_R m of the garage. */
 const REPAIR_R = 40, REPAIR_PT = { truck: 20, haul: 4 };                            // $ per condition point
-function nearGarage(p) { const g = api.world.garage(); return !!p && Math.hypot(p.x - g.x, p.z - g.z) <= REPAIR_R; }
+function nearGarage(p) { const g = api.world.garage(); return !!p && !!g && Math.hypot(p.x - g.x, p.z - g.z) <= REPAIR_R; }
 function repairCost(kind, o) { return Math.max(5, Math.round((100 - clamp(o.cond, 0, 100)) * REPAIR_PT[kind] / 5) * 5); }
 function repair(kind, o) {
   const GS = api.GS, c = repairCost(kind, o), name = kind === "truck" ? byId(o.id).name : HAUL.name.toLowerCase();
@@ -1802,7 +1811,7 @@ const MKTV = {
     const out = [];
     if (api.tutHidden()) return out;
     if (api.GS.delivered >= 6 && usedTrucks(held) < MAX_OWNED) out.push({ item: "pickup", w: S().owned.length ? 0.4 : 1 });
-    if (!haulS() && !held.some(h => h.cat === "veh" && h.item === "haul")) out.push({ item: "haul", w: 0.9 });
+    if (!haulS() && !farHaul() && !held.some(h => h.cat === "veh" && h.item === "haul")) out.push({ item: "haul", w: 0.9 });
     {                                                                            // a used tractor unit (3.5b3b): Freight licence holders, where there is a lay-by to stand it in
       const d = byId("tractor");
       if (d && api.GS.delivered >= MKT_LORRY.need && hasLic(d) && usedTrucks(held) < MAX_OWNED && lorryBays().length && !held.some(h => h.cat === "veh" && h.item === "tractor"))
@@ -2122,12 +2131,70 @@ function removeVeh(uid) {
 }
 function dropGhost(uid) { uid = String(uid); const R = GH.get(uid); if (!R) return; GH.delete(uid); if (R.tintMat) R.tintMat.dispose(); dropRuntime(uid); }
 
+/* ---------------- machines have a land (16.2b1) ----------------
+   One land is loaded at a time, and a truck, a boat or the sled trailer stands where you left it: in the land you left it
+   in. So everything in this state that stands somewhere (owned, haul, rig; cur and sled, which say which of them you are
+   in) is ONE LAND'S SET, and the state holds one set per land:
+     state.land    the land the live fields belong to (missing = the home land: every save before this)
+     state.lands   { landId: { owned, haul, rig } }   every other land's set, written back exactly as it came
+   landIn() runs first in init: if the page booted another land than the live fields are of, they are put away under
+   their own land's name and this land's set (or an empty one) is taken out. From then on every reader in every file
+   (S().owned, haulS(), the Map pins, the walker's walls, the nearest-vehicle rule, the plow's trucks, parked-car
+   avoidance) sees this land's machines only, with no rule of its own. You arrive on the sled: cur and sled start empty.
+   LAND is the land this page built, read once: a crossing names the next land (TLX.setRegion) BEFORE its save, and that
+   save must still file these machines under the land they stand in.
+   What crosses: you and the sled (a load fills the sled's tank, as every load does: the base game saves no sled fuel). VEH.crossWhy() refuses a crossing at the wheel and
+   one with the sled strapped on the trailer; VEH.crossOut() runs just before the crossing's save: on foot beside a
+   truck that truck is "the machine you are nearest" (cur), so the sled is made yours again and the truck's record is
+   closed where it stands. far() lists the machines in other lands for the lists ("on the Nordkinn, a crossing away").
+   seq is one counter for every land, so a uid is never used twice. Not here (16.2b2): the truck or boat you are in
+   crossing with you; a rig left off the sled at home (state.rig is in the set, the part itself is GS.own.parts.hitch,
+   so abroad it reads as on the sled again). */
+const isO = o => !!o && typeof o === "object" && !Array.isArray(o);
+let LAND = null;
+function landIn() {
+  const s = S(), here = TLX.region(), was = typeof s.land === "string" && s.land ? s.land : TLX.HOME;
+  if (!isO(s.lands)) s.lands = {};
+  const mine = isO(s.lands[here]) ? s.lands[here] : null; delete s.lands[here];
+  if (was !== here) {
+    s.lands[was] = { owned: Array.isArray(s.owned) ? s.owned : [], haul: isO(s.haul) ? s.haul : null, rig: isO(s.rig) ? s.rig : null };
+    s.owned = mine && Array.isArray(mine.owned) ? mine.owned : []; s.haul = mine && isO(mine.haul) ? mine.haul : null;
+    if (mine && isO(mine.rig)) s.rig = mine.rig; else delete s.rig;
+    s.cur = null; s.sled = null;
+  } else if (mine && Array.isArray(mine.owned)) {                               /* a damaged save: a set filed under the land the live one is of. Nothing is thrown away */
+    if (!Array.isArray(s.owned)) s.owned = [];
+    for (const r of mine.owned) if (r && !s.owned.some(q => q && q.uid === r.uid)) s.owned.push(r);
+    if (!isO(s.haul) && isO(mine.haul)) s.haul = mine.haul;
+  }
+  s.land = LAND = here;
+}
+const landOn = id => (api && api.world.landOn ? api.world.landOn(id) : "in another land");
+function far() {                                                                // every machine standing in another land: { land, on, r } / { land, on, haul }
+  const s = S(), out = [];
+  if (isO(s.lands)) for (const id in s.lands) {
+    const m = s.lands[id]; if (!isO(m) || id === LAND) continue;
+    for (const r of Array.isArray(m.owned) ? m.owned : []) if (r && byId(r.id)) out.push({ land: id, on: landOn(id), r });
+    if (isO(m.haul)) out.push({ land: id, on: landOn(id), haul: m.haul });
+  }
+  return out;
+}
+const farHaul = () => far().find(f => f.haul) || null;
+function crossWhy() {
+  const s = S(), h = haulS();
+  if (s.cur != null && !api.FOOT.on) return "Get out first: for now only you and your sled make the crossing.";
+  if (h && h.strap) return "Your sled is strapped down on the trailer, and it makes the crossing with you: take the straps off first.";
+  return "";
+}
+function crossOut() { if (S().cur != null) swapTo(null); }
+
 TLX.register({
   id: "vehicles", v: 1,
   state0: () => ({ owned: [], cur: null, sled: null, seq: 0, haul: null }),
   migrate: st => st,
   init(a) {
     api = a; T = a.THREE; CELL = a.world.cell; HALF = a.world.half;
+    landIn();
+    Object.assign(api.veh, { crossWhy, crossOut });
     for (const k in KINDS) if (KINDS[k].init) KINDS[k].init(a);                 // other kinds (14.1 boats) set up first: a reload may put you in one below
     _q1 = new T.Quaternion(); _q2 = new T.Quaternion(); _q3 = new T.Quaternion(); _Y = new T.Vector3(0, 1, 0); _X = new T.Vector3(1, 0, 0); _p = new T.Vector3(); _s = new T.Vector3(); _mm = new T.Matrix4();
     const s = S();
@@ -2174,5 +2241,5 @@ TLX.register({
   },
   tick, save
 });
-window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
+window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
 })();

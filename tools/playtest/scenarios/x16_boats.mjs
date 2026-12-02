@@ -151,28 +151,30 @@ ok(!!hard0 && hard0.hard === 1, "1 the save carries her on the hard");
   ok(errors.length === 0, "4 no page error" + errs());
 }
 
-// 5: a save that carries a boat on the yard's hard and one afloat at the quay jetty
+// 5: a save that carries a boat on the yard's hard and one afloat at the quay jetty. Since 16.2b1 machines have a
+// land: both stay on the Nordkinn (tlx-vehicles files them under it), and here they are only listed.
 {
   const plant = JSON.parse(JSON.stringify(homeB)); plant.x.region = "proving";
   errors.length = 0;
   await reload(plant); await ev(REC); await sleep(3000);
   await ev("GS.warmth = 100; FOOT.on = false; true"); await sleep(600);
-  ok((await J("RG.id")) === "proving" && errors.length === 0, "5 the proving ground boots with two boats carried, no page error" + errs());
-  const r = await J(`(() => { const bs = ${BOATS}, h = bs.find(r => r.hard), a = bs.find(r => !r.hard), R = TLXB.rt(h.uid);
-    return { n: bs.length, hard: h.hard, hx: h.x, hz: h.z, cond: h.cond, shown: R ? R.grp.visible : null, where: TLXB.whereOf(h).text, launch: TLXB.launchBlock(h), did: TLXB.launch(h.uid), hard1: h.hard,
-      afl: a ? { x: Math.round(a.x), z: Math.round(a.z), sea: isSea(a.x, a.z), where: TLXB.whereOf(a).text } : null, fin: [P.x, P.y, P.z, camera.position.y].every(v => isFinite(v)) }; })()`);
+  ok((await J("RG.id")) === "proving" && errors.length === 0, "5 the proving ground boots with two boats left at home, no page error" + errs());
+  const r = await J(`(() => { const bs = ${BOATS}, far = TLXV.far().filter(f => f.r && f.r.id === TLXB.ROW.id), h = far.find(f => f.r.hard), a = far.find(f => !f.r.hard), R = h && TLXB.rt(h.r.uid);
+    return { n: bs.length, far: far.length, on: far.map(f => f.on), hard: h && h.r.hard, hx: h && h.r.x, hz: h && h.r.z, cond: h && h.r.cond, shown: R ? R.grp.visible : false, did: h ? TLXB.launch(h.r.uid) : null, hard1: h && h.r.hard,
+      afl: a ? { x: Math.round(a.r.x), z: Math.round(a.r.z) } : null, pins: TABLET.layerPts("vehicles").length, fin: [P.x, P.y, P.z, camera.position.y].every(v => isFinite(v)) }; })()`);
   console.log("5", JSON.stringify(r));
-  ok(r.n === 2 && r.hard === 1 && r.hard1 === 1 && !r.did && r.shown === false && Math.abs(r.hx - hard0.x) < 0.01 && Math.abs(r.hz - hard0.z) < 0.01 && r.cond === hard0.cond,
-    "5 the hauled-out boat is left as she was: still on the hard, not drawn here, not launched (\"" + r.launch + "\")");
-  ok(/a crossing away/.test(r.where) && /a crossing away/.test(r.launch) && r.fin, "5 and where she is reads as a crossing away");
+  ok(r.n === 0 && r.far === 2 && r.on.every(o => o === "on the Nordkinn") && r.pins === 0 && r.fin, "5 neither boat is this land's: both are listed as on the Nordkinn, none is on the Map here");
+  ok(r.hard === 1 && r.hard1 === 1 && !r.did && r.shown === false && Math.abs(r.hx - hard0.x) < 0.01 && Math.abs(r.hz - hard0.z) < 0.01 && r.cond === hard0.cond,
+    "5 the hauled-out boat is left as she was: still on the hard, not drawn here, not to be launched from here");
+  ok(r.afl && !r.shown, "5 and the one afloat at the quay jetty is not a hull on this land's fell (beta 16.1b2b3b (a))");
   const app = await boatsApp();
-  ok(/^boats§/.test(app) && !bad(app) && !/LAUNCH/.test(app), "5 the Boats app with both: none of the words, no launch offered" + (bad(app) ? ": …" + bad(app) + "…" : ""));
+  ok(/^boats§/.test(app) && /In other lands/i.test(app) && /Hauled out on the Nordkinn, a crossing away\./.test(app) && /Afloat on the Nordkinn, a crossing away\./.test(app) && !bad(app) && !/LAUNCH|TOW HOME/.test(app), "5 the Boats app lists both under In other lands: none of the words, no launch, no tow" + (bad(app) ? ": …" + bad(app) + "…" : ""));
   const g = await ev(GTAB);
-  ok(g && !bad(g), "5 the garage's Boats tab with both: none of the words" + (bad(g || "") ? ": …" + bad(g) + "…" : ""));
+  ok(g && /hauled out on the Nordkinn, a crossing away\./.test(g) && /afloat on the Nordkinn, a crossing away\./.test(g) && !bad(g), "5 the garage's Boats tab says where both are: none of the words" + (bad(g || "") ? ": …" + bad(g) + "…" : ""));
   await ev("GS.hour += 1.2; true"); await sleep(1500);
   await ev("save(); true"); await sleep(300);
-  const s = JSON.parse(await stored()), h = s.x.sys.vehicles.s.owned.find(q => q.uid === hard0.uid);
-  ok(h && h.hard === 1 && Math.abs(h.x - hard0.x) < 0.01 && Math.abs(h.z - hard0.z) < 0.01, "5 the save written there still has her on the cradle at the yard's coordinates");
+  const s = JSON.parse(await stored()), v = s.x.sys.vehicles.s, h = v.land === "proving" && v.owned.length === 0 && v.lands && v.lands.nordkinn ? v.lands.nordkinn.owned.find(q => q.uid === hard0.uid) : null;
+  ok(h && h.hard === 1 && Math.abs(h.x - hard0.x) < 0.01 && Math.abs(h.z - hard0.z) < 0.01, "5 the save written there files her under the Nordkinn, still on the cradle at the yard's coordinates");
   const t = await said();
   ok(noBad(t, "5 a toast"), "5 nothing toasted (" + t.length + ") says the words");
   ok(errors.length === 0, "5 no page error after an hour of clock" + errs());
