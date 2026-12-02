@@ -220,7 +220,11 @@ You can hire a caretaker for it in Staff, and it shows on the Map's Depots layer
 With the keys comes **the lamp**, and a **Lights** app on the tablet. The lamp burns paraffin from a 180 L tank at the
 foot of the tower, 2.5 L an hour, and a sun valve shuts it by day: it burns only while the sun is down, so a full tank
 is about three days of polar night. Kystverket pays a **stipend of $12 for every hour it's lit**, on Mondays, with a
-statement in the app; dark hours it should have burned are counted there and earn nothing. Oil comes in 60 L drums
+statement in the app; dark hours it should have burned are counted there and earn nothing. A long stretch
+away (a trip to another land, the summer skip) is burned through hour by hour when you are back, each day by its own
+sun, with the keeper's rounds, the driver's hauls and the oil on your account as they would have gone: one note on
+the tablet sums it up (hours burned, how often the tank ran dry, drums ordered and hauled, the stipend waiting), and
+the Monday statement that pays it says how many days it is for. Oil comes in 60 L drums
 ($45, ordered in the app): a drum waits at the Kjøllefjord quay like any claimed pickup (the Jobs app and the compass
 track it, it rides in a parcel slot), and stopping at the lighthouse rolls it into the oil store. In the tower room,
 stand at the drum rack and use the use control to **pump a drum into the tank** by hand (a few seconds; use again to

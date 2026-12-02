@@ -68,7 +68,8 @@ const LIGHTS = {
   lowH: 12,           // lamp hours left that count as "low"
   reach: 0.7,         // m from the rack / the stair for the use control
   dropR: 22,          // m: a sled stopped this close to a small light hands its drums over (a site's own radius)
-  skipH: 24 * 14      // a clock jump longer than this many game hours counts as this many
+  skipH: 24 * 120,    // a clock jump longer than this many game hours counts as this many (16.2d3b1: was 14 days, so a month in another land burned and paid a fortnight)
+  quietH: 36          // a catch-up longer than this (a trip to another land, the summer skip) is told in ONE note, not one per dry tank, drum and round
 };
 // keepers (6.3a). round: game hours between a keeper's rounds at work 1.0 (divided by their work, so 0.36 = 16.7 h);
 // lowH: a round pumps a drum in when the tank is under this many lamp hours; wage: base + per year, $ a week
@@ -112,7 +113,17 @@ function rec(id) {
   r.kT = isFinite(+r.kT) ? Math.max(0, +r.kT) : 1e3;
   return r;
 }
-const dark = h => api.sunEl(((h % 24) + 24) % 24) < LIGHTS.darkEl;
+// the sun over the lamp at game hour h, by the date OF THAT HOUR (16.2d3b1: api.sunEl takes today's date, so weeks caught
+// up in one go all burned by the sun of the day you came home; in November the dark hours grow by the day)
+function sunAt(h) {
+  const la = (api.world && +api.world.lat) || 70.9 * Math.PI / 180, d = api.CAL.dec(h), ha = ((((h % 24) + 24) % 24) - 12) * Math.PI / 12;
+  return Math.asin(clamp(Math.sin(la) * Math.sin(d) + Math.cos(la) * Math.cos(d) * Math.cos(ha), -1, 1)) * 180 / Math.PI;
+}
+const dark = h => sunAt(h) < LIGHTS.darkEl;
+/* a long catch-up is told once (16.2d3b1). hush counts what happened while the hours are walked; tell() is the
+   lamps', the keeper's and the driver's way to the tablet and stays silent meanwhile. */
+let hush = null;
+function tell(n) { if (hush) { hush.n++; return; } api.TABLET.notify(n); }
 // is this light dark when it should be burning? (tracklayer.js asks before it flashes the lamp: only YOUR dry lamp is)
 function out(id) { const lp = lampOf(id); if (!lp || !api || !owns(lp)) return false; return !rec(id).on; }
 const hoursLeft = (r, lp) => r.oil / N(lp, "burn");
@@ -126,9 +137,26 @@ function burn(lp, r, t, dt) {
   if (r.oil <= 0.001) { r.oil = 0; r.on = false; wentOut(lp, r); }
 }
 function wentOut(lp, r) {
-  r.low = true;
-  try { api.TABLET.notify({ app: "lights", kind: "alert", ttl: 10, title: `${lp.name} is dark`, body: keeperOf(lp) && keeperWork(lp) > 0 ? `The tank ran dry and the lamp is out. No stipend until it burns again: ${r.store >= 1 ? `${kFirst(lp)} will pump a drum in and light it on the next round` : `haul a drum out and ${kFirst(lp)} will pump it in and light the lamp`}.` : `The tank ran dry and the lamp is out. No stipend until it burns again: ${r.store >= 1 ? "pump a drum into the tank" : "haul a drum out"} and climb the ${lp.up} to light it.` }); } catch (e) { }
+  r.low = true; if (hush) hush.out[lp.id] = (hush.out[lp.id] || 0) + 1;
+  try { tell({ app: "lights", kind: "alert", ttl: 10, title: `${lp.name} is dark`, body: keeperOf(lp) && keeperWork(lp) > 0 ? `The tank ran dry and the lamp is out. No stipend until it burns again: ${r.store >= 1 ? `${kFirst(lp)} will pump a drum in and light it on the next round` : `haul a drum out and ${kFirst(lp)} will pump it in and light the lamp`}.` : `The tank ran dry and the lamp is out. No stipend until it burns again: ${r.store >= 1 ? "pump a drum into the tank" : "haul a drum out"} and climb the ${lp.up} to light it.` }); } catch (e) { }
   try { api.TABLET.refresh("lights"); } catch (e) { }
+}
+/* 16.2d3b1: the one note after a long catch-up (a trip to another land, the summer skip, any jump over LIGHTS.quietH).
+   What each lamp burned of what it should have, how often it ran dry, how it stands now, what the driver ordered on
+   your account and hauled, and the stipend waiting for Monday. lastLong is the same for scenarios. */
+let lastLong = null;
+function tellLong(dh, act, was, q) {
+  const days = Math.max(1, Math.round(dh / 24)), parts = []; let due = 0, bad = false;
+  act.forEach(([lp, r], i) => {
+    const lit = Math.round(r.lit - was[i][0]), need = Math.round(r.need - was[i][1]), o = q.out[lp.id] || 0;
+    due += r.lit * N(lp, "stipend"); if (!r.on) bad = true;
+    parts.push(`${lp.name} burned ${lit} of ${need} dark hours${o ? `, ran dry ${o === 1 ? "once" : o + " times"}` : ""}${!r.on ? " and is dark now" : hoursLeft(r, lp) < LIGHTS.lowH ? " and the tank is low" : ""}.`);
+  });
+  const m = driverOf();
+  if (m && (q.ord || q.land)) parts.push(`${String(m.name).split(" ")[0]} ${q.ord ? `ordered ${plural(q.ord, "drum")} on your account (${api.fmtCash(q.ord * LIGHTS.drumCost)})` : ""}${q.ord && q.land ? " and " : ""}${q.land ? `hauled ${plural(q.land, "drum")} out` : ""}.`);
+  parts.push(`Stipend waiting for Monday: ${api.fmtCash(Math.round(due))}.`);
+  lastLong = { dh, days, notes: q.n, ord: q.ord, land: q.land, out: q.out, due: Math.round(due) };
+  api.TABLET.notify({ app: "lights", kind: bad ? "warn" : "info", ttl: 12, title: `Kystverket · the last ${days} days`, body: parts.join(" ") });
 }
 function step() {
   const s = S(), h = hour();
@@ -136,7 +164,7 @@ function step() {
   const dh = Math.min(LIGHTS.skipH, h - s.hT); if (dh < 0.01) return;
   const t0 = h - dh; s.hT = h;
   const own = mine(); if (!own.length) return;
-  const n = Math.max(1, Math.ceil(dh / 0.25)), dt = dh / n, act = [];
+  const n = Math.max(1, Math.ceil(dh / 0.25)), dt = dh / n, act = [], long = dh > LIGHTS.quietH;
   for (const lp of own) {
     const r = rec(lp.id);
     if (r.fresh) { delete r.fresh; welcome(lp, r); continue; }           // the keys came today: the clock starts now
@@ -146,15 +174,19 @@ function step() {
   }
   // lamps and the oil driver go through the hours together, piece by piece: a drum that lands at 03:00 of a night
   // slept through is there for the keeper's 04:00 round
-  for (let i = 0; i < n; i++) {
-    const t = t0 + (i + 0.5) * dt;
-    for (const [lp, r, kw] of act) { burn(lp, r, t, dt); if (kw > 0) { r.kT += dt; if (r.kT >= roundH(kw)) keeperRound(lp, r); } }
-    drvStep(t, dt);
-  }
+  const was = long && act.length ? act.map(([lp, r]) => [r.lit, r.need]) : null;
+  if (was) hush = { n: 0, ord: 0, land: 0, out: {} };
+  try {
+    for (let i = 0; i < n; i++) {
+      const t = t0 + (i + 0.5) * dt;
+      for (const [lp, r, kw] of act) { burn(lp, r, t, dt); if (kw > 0) { r.kT += dt; if (r.kT >= roundH(kw)) keeperRound(lp, r); } }
+      drvStep(t, dt);
+    }
+  } finally { if (was) { const q = hush; hush = null; try { tellLong(dh, act, was, q); } catch (e) { } } }
   for (const [lp, r, kw] of act) {
     if (r.on && hoursLeft(r, lp) < LIGHTS.lowH && !r.low) {
       r.low = true;
-      if (!(kw > 0 && r.store >= 1)) try { api.TABLET.notify({ app: "lights", kind: "warn", ttl: 9, title: `${lp.name}: oil low`, body: `About ${Math.round(hoursLeft(r, lp))} lamp hours left in the tank. ${r.store >= 1 ? `${plural(drumsOf(r.store), "drum")} in the oil store: pump one in.` : drvHas(lp) ? `Nothing in the oil store: ${dFirst()} has ${plural(drvHas(lp), "drum")} for it at the quay or on the way.` : "Nothing in the oil store: order a drum and haul it out."}` }); } catch (e) { }
+      if (!(kw > 0 && r.store >= 1) && !long) try { tell({ app: "lights", kind: "warn", ttl: 9, title: `${lp.name}: oil low`, body: `About ${Math.round(hoursLeft(r, lp))} lamp hours left in the tank. ${r.store >= 1 ? `${plural(drumsOf(r.store), "drum")} in the oil store: pump one in.` : drvHas(lp) ? `Nothing in the oil store: ${dFirst()} has ${plural(drvHas(lp), "drum")} for it at the quay or on the way.` : "Nothing in the oil store: order a drum and haul it out."}` }); } catch (e) { }
     } else if (r.on && hoursLeft(r, lp) >= LIGHTS.lowH) r.low = false;
   }
 }
@@ -207,7 +239,7 @@ function drvPos(q) {
   if (R) { const a = posAt(R, f * R.len); return { x: a.x, z: a.z }; }    // on the run (6.3b2a); no way by land: the straight line
   return { x: W.depot.x + (to.x - W.depot.x) * f, z: W.depot.z + (to.z - W.depot.z) * f };
 }
-const dNote = (title, body, kind) => { try { api.TABLET.notify({ app: "lights", kind: kind || "info", ttl: 8, title, body }); } catch (e) { } };
+const dNote = (title, body, kind) => { try { tell({ app: "lights", kind: kind || "info", ttl: 8, title, body }); } catch (e) { } };
 // which light's drums go next: the one with the fewest lamp hours in tank + store
 function drvPick() {
   let best = null, bh = 1e9;
@@ -226,6 +258,7 @@ function drvOrder(q, m) {
       const c = mkClaim(lp); if (!c) break;
       api.GS.cash -= LIGHTS.drumCost; r.q++; api.GS.claims.push(c); k++; if (q.told === "cash") q.told = "";
     }
+    if (hush) hush.ord += k;
     if (k) { dNote(`${m.name} ordered paraffin`, `${plural(k, "drum")} for ${lp.name} on your account (${api.fmtCash(k * LIGHTS.drumCost)}): the standing order.`); try { api.TABLET.refresh("lights"); } catch (e) { } }
   }
 }
@@ -241,7 +274,7 @@ function drvTake(q, lp) {
 function drvLand(q, m, lp, w) {
   const r = rec(lp.id), n = q.n, clean = q.d / (DRV.vOut * w), over = q.t - clean;
   const late = q.t > clean * DRV.late[0] + DRV.late[1];
-  r.store += LIGHTS.drum * n; r.q = Math.max(0, r.q - n); q.n = 0; q.wkN += n; if (late) q.wkLate++;
+  r.store += LIGHTS.drum * n; r.q = Math.max(0, r.q - n); q.n = 0; q.wkN += n; if (late) q.wkLate++; if (hush) hush.land += n;
   const kp = keeperOf(lp) && keeperWork(lp) > 0;
   dNote(`${m.name} reached ${lp.at}`, `${plural(n, "paraffin drum")} rolled into the oil store: ${plural(drumsOf(r.store), "drum")} there.${late ? ` ${Math.max(1, Math.round(over))} hour${Math.round(over) > 1 ? "s" : ""} late: held up by the weather.` : ""}${kp ? "" : !r.on ? ` The lamp is out and nobody is keeping it: pump a drum in and light it in ${lp.where}.` : hoursLeft(r, lp) < LIGHTS.lowH ? ` The tank is low and nobody is keeping the lamp: pump one in at the rack.` : ""}`, late ? "warn" : "good");
   try { api.TABLET.refresh("lights"); } catch (e) { }
@@ -1104,11 +1137,11 @@ function keeperRound(lp, r) {
   const L = Math.min(LIGHTS.drum, r.store), did = [];
   if (L >= 1 && hoursLeft(r, lp) < KEEP.lowH && N(lp, "tank") - r.oil >= L - 1e-6) {
     r.oil += L; r.store -= L; if (r.store < 0.5) r.store = 0; did.push("pump");
-    if (r.store < 1) { try { api.TABLET.notify({ app: "lights", kind: "warn", ttl: 9, title: `${lp.name}: last drum pumped in`, body: `${kFirst(lp)} pumped the last drum into the tank: about ${Math.round(hoursLeft(r, lp))} lamp hours, and the oil store is empty. ${driverOf() && driverWork() > 0 ? `${dFirst()} hauls the next ones out from the quay${drvRec().so ? "" : " once you order them"}.` : "Order drums and haul them out."}` }); } catch (e) { } }
+    if (r.store < 1) { try { tell({ app: "lights", kind: "warn", ttl: 9, title: `${lp.name}: last drum pumped in`, body: `${kFirst(lp)} pumped the last drum into the tank: about ${Math.round(hoursLeft(r, lp))} lamp hours, and the oil store is empty. ${driverOf() && driverWork() > 0 ? `${dFirst()} hauls the next ones out from the quay${drvRec().so ? "" : " once you order them"}.` : "Order drums and haul them out."}` }); } catch (e) { } }
   }
   if (!r.on && r.oil > 0) {
     r.on = true; r.low = hoursLeft(r, lp) < LIGHTS.lowH; did.push("light");
-    try { api.TABLET.notify({ app: "lights", kind: "good", ttl: 8, title: `${lp.name} is lit again`, body: `${kFirst(lp)} climbed the ${lp.up} and lit the lamp.` }); } catch (e) { }
+    try { tell({ app: "lights", kind: "good", ttl: 8, title: `${lp.name} is lit again`, body: `${kFirst(lp)} climbed the ${lp.up} and lit the lamp.` }); } catch (e) { }
   }
   r.kDid = did.join("+");
   if (did.length) { try { api.TABLET.refresh("lights"); } catch (e) { } }
@@ -1124,15 +1157,17 @@ function welcome(lp, r) {
   try { api.TABLET.notify({ app: "lights", kind: "info", ttl: 11, title: `Kystverket · ${lp.name}`, body: `The lamp is yours to keep burning: ${api.fmtCash(N(lp, "stipend"))} for every hour it's lit, paid Mondays. ${lp.small ? "There's" : "The last keeper left"} about ${Math.round(hoursLeft(r, lp))} hours of paraffin in the tank.` }); } catch (e) { }
 }
 function monday(week) {
-  const s = S(), own = mine(); if (!own.length) return;
+  const s = S(), own = mine(); if (!own.length) { s.mT = hour(); return; }
   let pay = 0, lit = 0, need = 0;
   for (const lp of own) { const r = rec(lp.id); lit += r.lit; need += r.need; pay += r.lit * N(lp, "stipend"); r.lit = 0; r.need = 0; }
   pay = Math.round(pay); api.GS.cash += pay;
   if (s.drv && typeof s.drv === "object") { s.drv.wkN = 0; s.drv.wkLate = 0; }
   const d = week && week.label || "", miss = Math.max(0, Math.round(need - lit));
-  s.last.unshift({ d, pay, lit: Math.round(lit), need: Math.round(need) }); s.last = s.last.slice(0, 4);
+  // 16.2d3b1: a statement that covers more than a week (the lamp's Monday waits while you are in another land) says how many days
+  const hN = hour(), span = typeof s.mT === "number" && isFinite(s.mT) && hN > s.mT ? hN - s.mT : 0, days = span >= 240 ? Math.round(span / 24) : 0; s.mT = hN;
+  s.last.unshift(days ? { d, pay, lit: Math.round(lit), need: Math.round(need), days } : { d, pay, lit: Math.round(lit), need: Math.round(need) }); s.last = s.last.slice(0, 4);
   api.save(); try { api.TABLET.refresh("lights"); } catch (e) { }
-  setTimeout(() => { try { api.TABLET.notify({ app: "lights", kind: miss > 2 ? "warn" : "good", title: `Kystverket · week to ${d}`, body: `Lamp stipend +${api.fmtCash(pay)} for ${Math.round(lit)} lamp hours${miss > 2 ? ` · dark for ${miss} hours it should have burned` : ""}`, ttl: 8 }); } catch (e) { } }, 7600);
+  setTimeout(() => { try { api.TABLET.notify({ app: "lights", kind: miss > 2 ? "warn" : "good", title: `Kystverket · ${days ? days + " days" : "week"} to ${d}`, body: `Lamp stipend +${api.fmtCash(pay)} for ${Math.round(lit)} lamp hours${miss > 2 ? ` · dark for ${miss} hours it should have burned` : ""}`, ttl: 8 }); } catch (e) { } }, 7600);
 }
 
 // ---- drums: ordered in the app, a claimed pickup at the quay, rolled into the store at the light ----
@@ -1270,7 +1305,7 @@ function render(el) {
       warn: !r.on && keeperWork(lp) > 0 ? (r.oil > 0 || nd ? `The lamp is out. ${kFirst(lp)} will ${r.oil > 0 ? "light it" : "pump a drum in and light it"} on the next round, or do it yourself in ${lp.where}.` : `The lamp is out, the tank is dry and the oil store is empty. Order a drum and haul it out from the quay: ${kFirst(lp)} does the rest.`) : !r.on ? (r.oil > 0 ? `The lamp is out. There's oil in the tank: climb the ${lp.up} in ${lp.where} and light it.` : nd ? `The lamp is out and the tank is dry. Pump a drum into the tank at the rack in ${lp.where}, then climb up and light it.` : "The lamp is out, the tank is dry and the oil store is empty. Order a drum and haul it out from the quay.") : "",
       pay: api.fmtCash(LIGHTS.drumCost), act: "lord:" + lp.id, actLabel: "ORDER A DRUM", blocked: full || cash < LIGHTS.drumCost });
   }
-  if (s.last.length) h += U.sec("Stipend statements", "") + `<div class="tsml2">${s.last.map(q => `<div class="tsm2 tprow"><b>${U.esc(q.d)}</b><span>Stipend +${api.fmtCash(q.pay)} · ${q.lit} of ${q.need} dark hours lit</span>${q.need - q.lit > 2 ? U.chip("DARK " + (q.need - q.lit) + " H", "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
+  if (s.last.length) h += U.sec("Stipend statements", "") + `<div class="tsml2">${s.last.map(q => `<div class="tsm2 tprow"><b>${U.esc(q.d)}</b><span>Stipend +${api.fmtCash(q.pay)} · ${q.lit} of ${q.need} dark hours lit${q.days ? ` · ${q.days | 0} days` : ""}</span>${q.need - q.lit > 2 ? U.chip("DARK " + (q.need - q.lit) + " H", "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
   const days = lp => Math.round(N(lp, "tank") / N(lp, "burn") / 24);
   if (own.length === 1 && !own[0].small) h += `<p class="tnote2">The lamp burns ${LIGHTS.burn} L of paraffin an hour while the sun is down (a sun valve shuts it by day), so a full tank is about ${days(own[0])} days of polar night. A drum is ${LIGHTS.drum} L: it waits at the quay, rides out in a parcel slot, and is pumped into the tank by hand at the rack in the tower room. A lamp that runs dry stays out until someone climbs up and lights it.</p>`;
   else h += `<p class="tnote2">A lamp burns paraffin only while the sun is down (a sun valve shuts it by day): ${own.map(lp => `${lp.at} ${N(lp, "burn")} L an hour from a ${N(lp, "tank")} L tank, about ${days(lp)} days of polar night`).join("; ")}. A drum is ${LIGHTS.drum} L: it is ordered for one light, waits at the quay, rides out in a parcel slot, and is pumped into the tank by hand at the rack. A lamp that runs dry stays out until someone climbs up and lights it.</p>`;
@@ -1495,7 +1530,7 @@ TLX.register({
     dsTick(dt);
   }
 });
-TLX.lights = { LIGHTS, LAMPS, rec, out, owns: id => { const lp = lampOf(id); return !!lp && owns(lp); }, mine, step, sync, monday, order, land, light: id => { const lp = lampOf(id); return !!lp && light(lp); },
+TLX.lights = { LIGHTS, LAMPS, rec, out, sunAt, long: () => lastLong, owns: id => { const lp = lampOf(id); return !!lp && owns(lp); }, mine, step, sync, monday, order, land, light: id => { const lp = lampOf(id); return !!lp && light(lp); },
   PUMP, startPump: id => startPump(lampOf(id)), stopPump, use: () => PROV.use(), dark, hoursLeft: id => hoursLeft(rec(id), lampOf(id)), stock: id => stock(lampOf(id)), state: S,
   // 6.2b: the smaller lights
   // 6.3a: keepers
