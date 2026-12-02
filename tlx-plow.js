@@ -101,6 +101,7 @@ const GRT = {
   minV: 1,         // m/s: the spinner is driven off the road wheels, slower than this nothing comes out
   back: 3.4,       // m behind the truck's centre the grit lands
   bin: 10,         // m: a road stretch is gritted in lengths this long
+  cells: 64,       // the most lengths a saved stretch's table may hold (a 400 m stretch has 40): a longer one is a damaged save's
   mu: 1.35,        // the tyres' grip on a freshly gritted length (hard pack 0.42 -> 0.57)
   hours: 10,       // game hours a gritted length lasts
   fade: 0.6,       // it is at full strength for this share of them, then fades out
@@ -227,6 +228,9 @@ function tidy() {
   drvTidy(s);                                                                    // 4.2b1: the driveways
   lotTidy(s);                                                                    // 4.2c1: the lots
   strTidy(s);                                                                    // 4.2c2b: heaps in a street
+  /* beta 0452 #4: a damaged save's table (hours as strings, objects, null, Infinity) is made numbers before anything reads it or it is
+     saved again: a string that reads as an hour is that hour, anything else is 0 (never gritted); a table longer than a stretch has lengths is dropped */
+  for (const k of Object.keys(s.grit)) { const g = s.grit[k]; if (!g || !Array.isArray(g.h) || g.h.length > GRT.cells) { delete s.grit[k]; continue; } for (let i = 0; i < g.h.length; i++) { const v = g.h[i], n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? +v : 0; g.h[i] = Number.isFinite(n) && n > 0 ? n : 0; } }
   for (const k of Object.keys(s.grit)) { const g = s.grit[k]; if (!g || !Array.isArray(g.h) || !Number.isFinite(g.s0) || !g.h.some(h => h > 0 && api.GS.hour - h < GRT.hours)) delete s.grit[k]; }   // worn off: forgotten
   { const ids = [], cs = []; s.shed.forEach((id, i) => { const d0 = byId(id); if (!d0 || d0.factory) return; const c = s.shedC[i]; ids.push(id); cs.push(Number.isFinite(c) ? Math.max(0, Math.min(100, c)) : 100); }); s.shed = ids; s.shedC = cs; }
   const own = trucks();
