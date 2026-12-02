@@ -98,6 +98,9 @@ const NORDKINN_WOODS = {
    steamerNextCall answer nothing without one), build.boards (the parcels board, contracts and Bytteboden post
    nothing without one, and their apps say AWAY_LINE), and the names the game says (town, quayName, badge).
    tlx.js switches each expansion system on or off by the booted region (TLX.here).
+   Since 16.1b2c2 a land with no quay has a landing of its own: its sites function gives the depot site look "landing",
+   stands it on the shore (landingSpot) on a levelled bench (benchGround), and buildSites builds the hut, the fuel drum,
+   the seamark and the door for that look (block comment "the landing's own look").
    Not yet: lat (CAL_LAT / LAT still hold 70.9; 16.5), stream / extent (16.3, 16.4), wild (16.4), build.villages
    (the villages are built inside buildSites / buildTown; 16.1b splits them out). Nothing is saved here. */
 const REGIONS = {
@@ -136,8 +139,10 @@ function provingWild(x, z) { return clamp(Math.hypot(x - RG.landing.x, z - RG.la
 // the proving ground's places: the landing and nothing else. SITES keeps its identity (it is handed out by reference),
 // so the Nordkinn's rows are taken out of it; the garage's record stays, placeless, for the readers that hold it.
 function provingSites() {
-  const L = { id: "landing", name: "The landing", seed: [RG.landing.x, RG.landing.z], type: "depot", clear: 60 };
-  const p = flatSpot(L.seed[0], L.seed[1], 260); L.x = p[0]; L.z = p[1]; L.y = groundAt(L.x, L.z);
+  const L = { id: "landing", name: "The landing", seed: [RG.landing.x, RG.landing.z], type: "depot", clear: 60, look: "landing" };
+  const sp = landingSpot(L.seed[0], L.seed[1], 240), p = sp || flatSpot(L.seed[0], L.seed[1], 260);
+  if (sp) benchGround(sp[0] - 4, sp[1] + 1, Math.max(groundAt(sp[0], sp[1]), SEA + 2.3), 27, 60);
+  L.x = p[0]; L.z = p[1]; L.y = groundAt(L.x, L.z);
   const g = garageSite; g.x = g.z = g.y = undefined;
   SITES.length = 0; SITES.push(L);
   depot = L;
@@ -145,6 +150,41 @@ function provingSites() {
   // SPAWN is where every "back to the start" puts the sled (a blackout, the N reset's fallback, the summer's return,
   // the mod menu's depot row): here that is the landing. It used to stay the Nordkinn's quay, 2.7 km out on this fell.
   SPAWN.x = RG.landing.x; SPAWN.z = RG.landing.z; SPAWN.yaw = RG.landing.yaw;
+}
+/* Where a landing stands (16.1b2c2): on the shore, not 200 m up the fell behind it (flatSpot took the flattest ground
+   within 260 m of the row's seed, which was a shelf 11 m up and 227 m from the water: the "landing" had no water at
+   it and the boat kind's jetty stood out of sight down the hill). For each line across the shore near the seed: walk
+   west to the tideline, then stand as near it as the ground is 2.2 m over the sea (this shore climbs 3-4 m in a
+   hundred, so that is 75-90 m back), on open ground, where the hut's own footprint is flattest; a shore where the
+   water is deep a boat's length out is preferred (a jetty can stand there).
+   The shore is to the west: this is the proving ground's own function. null if no line gives a spot. */
+function landingSpot(sx, sz, R) {
+  let best = null, bs = 1e9;
+  for (let z = sz - R; z <= sz + R; z += 8) {
+    let xs = null; for (let x = sx; x > -HALF + 200; x -= 4) if (isSea(x, z)) { xs = x; break; }
+    if (xs === null) continue;
+    const deep = SEA - groundAt(xs - 16, z);
+    for (let back = 70; back <= 118; back += 6) {
+      const x = xs + back;
+      if (bioAt(x, z) !== 0 || bioAt(x - 11, z) !== 0 || groundAt(x, z) < SEA + 2.2 || groundAt(x - 14, z) < SEA + 1.6) continue;
+      const sc = slopeAt(x, z, 6) + slopeAt(x - 11, z, 6) + slopeAt(x - 5, z, 14) + Math.abs(z - sz) * 0.0002 + back * 0.002 + (deep < 1.8 ? 0.3 : 0);
+      if (sc < bs) { bs = sc; best = [x, z]; }
+    }
+  }
+  return best;
+}
+/* A landing's ground is a bench cut level into the shore (16.1b2c2). The shore climbs 4 m in a hundred, and on that a
+   sled left idling with its rider aboard does not hold: from the landing's own spot it ran 49 m down toward the water
+   in 19 s (the old shelf up the fell was 3.3 in a hundred, just inside what the track holds). Every ground node within
+   r0 of (cx, cz) is set to h, blended back to the fell's own shape by r1; the sea's nodes are left alone. Called from
+   a region's sites function, which runs after genWorld and before anything is built or the far terrain is baked. */
+function benchGround(cx, cz, h, r0, r1) {
+  const i0 = Math.max(0, Math.floor((cx - r1 + HALF) / GRES)), i1 = Math.min(GN - 1, Math.ceil((cx + r1 + HALF) / GRES)), j0 = Math.max(0, Math.floor((cz - r1 + HALF) / GRES)), j1 = Math.min(GN - 1, Math.ceil((cz + r1 + HALF) / GRES));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const k = j * GN + i, w = 1 - sstep(r0, r1, Math.hypot(i * GRES - HALF - cx, j * GRES - HALF - cz));
+    if (w <= 0 || bio[k] === 3 || ground[k] < SEA + 0.3) continue;
+    ground[k] = lerp(ground[k], h, w);
+  }
 }
 let RG = REGIONS.nordkinn;
 // what a board's app says in a land that has no board (the proving ground; later, anywhere the work has not reached)
@@ -6091,8 +6131,8 @@ function buildSites() {
       KIT.house(bx + 14, bz + 4, 8, 6, 2.9, 0.2, white);
       KIT.lamp(bx + 6, bz - 6);
     } else {
-      const big = s.type === "depot", D = big ? 9 : s.kind === "village" ? 7 : 5.5, W = big ? 12 : s.kind === "village" ? 8 : 6.5, Hh = big ? 3.6 : 2.7, a = 0.58, hs = D / 2 + 0.5, Ls = hs / Math.cos(a);
-      const wall = big ? red : s.kind === "village" ? L(0x7a5a3a) : s.kind === "home" ? (KIT[s.paint] || wood) : wood;
+      const big = s.type === "depot", hut = s.look === "landing", D = hut ? 4.6 : big ? 9 : s.kind === "village" ? 7 : 5.5, W = hut ? 6 : big ? 12 : s.kind === "village" ? 8 : 6.5, Hh = hut ? 2.3 : big ? 3.6 : 2.7, a = hut ? 0.7 : 0.58, hs = D / 2 + 0.5, Ls = hs / Math.cos(a);
+      const wall = hut ? L(0x3d332c) : big ? red : s.kind === "village" ? L(0x7a5a3a) : s.kind === "home" ? (KIT[s.paint] || wood) : wood;   // a landing's hut is tarred, not the depot's red (16.1b2c2: landingDress)
       // walls and gables wear the town houses' board cladding (houseClad, metric UVs), on a stone plinth; the door and
       // service windows get painted frames and day-dark glass (houseFacade + houseWinMat) instead of cream boxes lit at noon
       const wallG = new THREE.BoxGeometry(D, Hh, W); houseUV(wallG, D, W, 0);
@@ -6117,7 +6157,7 @@ function buildSites() {
       add(g, new THREE.BoxGeometry(0.9, 0.2, 0.9), snowM, -D / 4, Hh + 2.65, W / 3);
       s.chimney = [bx - D / 4, g.position.y + Hh + 2.8, bz + W / 3];
       add(g, new THREE.BoxGeometry(0.1, 2.0, 1.1), doorM, D / 2 + 0.03, 1.0, 0);
-      if (big) {
+      if (big && !hut) {
         // the fuel pump stands against the wall, clear of where the sled parks
         add(g, new THREE.BoxGeometry(0.7, 1.7, 0.6), pumpM, D / 2 + 2.2, 0.85, W / 2 - 1);
         add(g, new THREE.BoxGeometry(0.8, 0.12, 0.7), snowM, D / 2 + 2.2, 1.76, W / 2 - 1);
@@ -6130,6 +6170,7 @@ function buildSites() {
       const sbox = { x: bx, z: bz, c: 1, s: 0, hw: D / 2 + 0.55, hd: W / 2 + 0.6 };
       for (let u = -D / 2 + 1.3; u <= D / 2 - 1.2; u += 1.9) for (let v = -W / 2 + 1.3; v <= W / 2 - 1.2; v += 1.9) addOb({ x: bx + u, z: bz + v, r: 1.45, top: 1e9, ax: 0, box: sbox });
       if (s.kind === "village") KIT.village(s, 1000 + s.id.length * 77 + s.seed[0]);
+      if (hut) landingDress(s, g, add, D, W);
       if (s.kind === "home") {
         // a stacked woodpile along the gable end and a mailbox post out by the track
         for (let k = 0; k < 3; k++) add(g, new THREE.BoxGeometry(0.9, 0.9, 3.2), woodD, -D / 2 - 0.7, 0.45 + k * 0.02, 0, 0);
@@ -6166,6 +6207,111 @@ function buildSites() {
     s.beacon = new THREE.Mesh(beaconGeo, beaconMat(bc, 0.2));
     s.beacon.position.set(s.x, s.y + 480, s.z); s.beacon.visible = false; scene.add(s.beacon);
   }
+}
+
+/* ---------------- the landing's own look (16.1b2c2) ----------------
+   A land with no quay has a landing: where the boat puts you ashore. Until this slice the proving ground's landing
+   was the Nordkinn's red depot shed with its fuel pump, standing 227 m up the fell from the water. A landing is a
+   site of type "depot" with look "landing" (the region's sites function sets it; landingSpot puts it on the shore):
+     the hut      buildSites' own house, small (4.6 x 6 m), tarred, white trim; a woodpile along the back wall, fish
+                  boxes by the door, a lamp on a post
+     the door     a walk-in room (intAddRoom, id "landinghut"): bunk, stove, table under the window, the coast's chart.
+                  Inside you are warm wherever the sled stands (WARMX), like by a lit fire
+     the drum     a 200 L drum on a trestle 6 m out in the yard, two more standing by it. s.drum = { x, z }: the free
+                  fill a depot gives is given within DRUM_REACH of it, not anywhere in the yard (the frame's site tick)
+     the seamark  a timber tripod with a red diamond, seaward of the hut: what a boat steers for
+     the jetty    is the boat kind's (tlx-boats.js sites one at any land's depot). landingJetty, called once the
+                  expansion is up, treads a path from the door round the hut down to its root and stands a lamp there
+   Nothing saved: all of it is built from the world at boot. Test: tools/playtest/scenarios/x16_landing.mjs. */
+const DRUM_REACH = 6.5;
+// one line when the drum starts to fill a tank that had room, one when it is full: the quay fills without a word,
+// but there the pump is the whole yard; here you have to have found the drum
+const DRUM = { on: false, full: false };
+function drumSay() {
+  const room = GS.cap - GS.fuel;
+  if (!DRUM.on) { DRUM.on = true; DRUM.full = room < 0.5; if (room >= 0.5) toast("The drum's tap is open: filling up."); }
+  else if (!DRUM.full && room < 0.02) { DRUM.full = true; toast("Tank full, from the landing's drum.", "good"); }
+}
+function landingDress(s, g, add, D, W) {
+  const { woodD, wood, snowM, metal, L } = KIT, bx = s.x - 11, bz = s.z;
+  const sub = (x, z, ry = 0) => { const q = new THREE.Group(); q.position.set(x, groundAt(x, z) - 0.05, z); q.rotation.y = ry; scene.add(q); return q; };
+  const cylM = (q, rt, rb, h, mat, x, y, z, seg = 12) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; q.add(m); return m; };
+  const bxM = (q, w, h, d, mat, x, y, z) => add(q, new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+  // the +z end of the walls: the house's own obstacle rows stop 1.3 m short of it at this size
+  { const sbox = { x: bx, z: bz, c: 1, s: 0, hw: D / 2 + 0.55, hd: W / 2 + 0.6 }; for (const u of [-1.0, 0.9]) addOb({ x: bx + u, z: bz + W / 2 - 1.4, r: 1.45, top: 1e9, ax: 0, box: sbox }); }
+  // firewood stacked along the back (seaward) wall, and the fish boxes by the door
+  bxM(g, 0.8, 1.05, 3.4, woodD, -D / 2 - 0.55, 0.78, -0.4); bxM(g, 0.78, 0.5, 1.2, wood, -D / 2 - 0.55, 0.52, 2.0);
+  bxM(g, 0.9, 0.16, 3.6, snowM, -D / 2 - 0.55, 1.37, -0.4).castShadow = false;
+  addOb({ x: bx - D / 2 - 0.55, z: bz - 0.4, r: 0.9, top: 1e9 }); addOb({ x: bx - D / 2 - 0.55, z: bz + 1.2, r: 0.9, top: 1e9 });
+  { const fishM = [L(0xc9a23a), L(0x5b7f96), L(0xc9a23a)];
+    for (let k = 0; k < 3; k++) bxM(g, 0.56, 0.3, 0.82, fishM[k], D / 2 + 0.42 + (k === 2 ? 0.03 : 0), 0.42 + k * 0.31, -W / 2 + 0.75 + (k === 1 ? 0.05 : 0));
+    bxM(g, 0.6, 0.1, 0.86, snowM, D / 2 + 0.45, 1.34, -W / 2 + 0.75).castShadow = false; }
+  KIT.lamp(s.x - 6.4, s.z - 3.8);
+  // the fuel drum on its trestle: two X frames, the drum lying in them, a tap and a hose at the yard end
+  const dx = s.x - 4.6, dz = s.z + 2.8, q = sub(dx, dz), blue = L(0x2f5d7c), oxide = L(0x8a3a26), dark = L(0x23262a);
+  for (const tz of [-0.3, 0.3]) for (const sd of [-1, 1]) bxM(q, 0.08, 1.15, 0.08, woodD, 0, 0.5, tz).rotation.z = sd * 0.52;
+  bxM(q, 0.07, 0.07, 0.72, woodD, 0, 0.5, 0);
+  cylM(q, 0.29, 0.29, 0.9, blue, 0, 1.08, 0, 16).rotation.x = Math.PI / 2;
+  for (const rz of [-0.16, 0.16]) cylM(q, 0.302, 0.302, 0.035, dark, 0, 1.08, rz, 16).rotation.x = Math.PI / 2;
+  cylM(q, 0.025, 0.025, 0.12, metal, 0, 0.86, 0.5, 6).rotation.x = Math.PI / 2;
+  cylM(q, 0.018, 0.018, 0.62, dark, 0.02, 0.56, 0.56, 6); bxM(q, 0.05, 0.14, 0.05, metal, 0.02, 0.24, 0.56);
+  bxM(q, 0.36, 0.07, 0.88, snowM, 0, 1.39, 0).castShadow = false;
+  cylM(q, 0.29, 0.29, 0.9, oxide, 0.98, 0.45, -0.3, 14); cylM(q, 0.3, 0.3, 0.09, snowM, 0.98, 0.94, -0.3, 14).castShadow = false;
+  cylM(q, 0.29, 0.29, 0.9, blue, 1.08, 0.45, 0.36, 14); cylM(q, 0.3, 0.3, 0.09, snowM, 1.08, 0.94, 0.36, 14).castShadow = false;
+  bxM(q, 0.17, 0.34, 0.3, L(0xb5372a), -0.72, 0.17, 0.25);
+  addOb({ x: dx, z: dz, r: 0.7, top: 1e9 }); addOb({ x: dx + 1.03, z: dz + 0.03, r: 0.62, top: 1e9 });
+  s.drum = { x: dx, z: dz };
+  // the seamark: three poles to a point 6 m up, a red diamond under it that shows from every side
+  { const mx = bx - 8.5, mz = bz - 9, m = sub(mx, mz), up = new THREE.Vector3(0, 1, 0), red = L(0xb5372a);
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.094 + 0.5, base = new THREE.Vector3(Math.cos(a) * 1.35, 0, Math.sin(a) * 1.35), top = new THREE.Vector3(0, 6, 0);
+      const p = cylM(m, 0.06, 0.09, base.distanceTo(top), woodD, (base.x + top.x) / 2, 3, (base.z + top.z) / 2, 7);
+      p.quaternion.setFromUnitVectors(up, top.clone().sub(base).normalize());
+      const b2 = new THREE.Vector3(Math.cos(a + 2.094) * 1.35, 0, Math.sin(a + 2.094) * 1.35), h = 2.2 / 6;
+      const u = base.clone().lerp(top, h), v = b2.clone().lerp(top, h), br = cylM(m, 0.04, 0.04, u.distanceTo(v), woodD, (u.x + v.x) / 2, 2.2, (u.z + v.z) / 2, 6);
+      br.quaternion.setFromUnitVectors(up, v.clone().sub(u).normalize());
+    }
+    for (const ry of [0.5, 0.5 + Math.PI / 2]) { const d = bxM(m, 1.15, 1.15, 0.05, red, 0, 4.9, 0); d.rotation.set(0, ry, Math.PI / 4); d.rotation.order = "YXZ"; }
+    cylM(m, 0.05, 0.05, 0.7, woodD, 0, 6.3, 0, 6);
+    addOb({ x: mx, z: mz, r: 1.3, top: 1e9 }); s.seamark = { x: mx, z: mz }; }
+  // the door: a ring in front of it, the room behind
+  s.hutDoor = { x: bx + D / 2 + 1.25, z: bz, ry: Math.PI / 2, hw: D / 2, hd: W / 2, bx, bz };
+  s.hutBeacon = intAddRoom({ id: "landinghut", name: "The landing hut", x: s.hutDoor.x, z: s.hutDoor.z, ry: Math.PI / 2, jig: [150, -150], door: "The hut's door", build: landingRoom,
+    enter: () => toast("The landing hut: a bunk, the stove going, a chart of this coast on the wall. Walk back into the doorway to go out.") });
+  WARMX.push(() => INT.on && INT.cab && INT.cab.id === "landinghut" ? 1 : 0);
+}
+// the hut's one room, 5.2 x 4.4 m: bunk along the back wall, table under the window, stove on the right
+function landingRoom(R, K) {
+  R.hx = 2.6; R.hz = 2.2; R.h = 2.3;
+  K.shell(R, { doorX: -1.4, wins: [["x", R.hz + 0.08, 1.0, 1.1, 1.0, 1.75]] });
+  K.rug(R, -0.2, 0.1, 1.7, 1.1);
+  K.bunk(R, -1.5, R.hz - 0.5, 0);
+  K.table(R, 1.0, R.hz - 0.42, 1.0, 0.6); K.chair(R, 1.0, R.hz - 1.1, 0);
+  R.fire = K.stove(R, R.hx - 0.4, 0.3, false, -Math.PI / 2);
+  K.wood(R, R.hx - 0.4, -0.9, 9, Math.PI / 2);
+  K.crate(R, R.hx - 0.45, -R.hz + 0.4, 0.6, 0.5, 0.5);
+  K.hooks(R, 0.5, -R.hz + 0.1, Math.PI, 3, true);
+  K.wallGear(R, -R.hx + 0.04, -0.2, Math.PI / 2, "chart");
+  K.wallGear(R, -0.4, R.hz - 0.04, 0, "clock");
+  K.lamp(R, 0.2, 0.3, "kero", 1.85);
+}
+// the way from the hut's door to the jetty the boat kind sited (tlx-boats.js): a trodden path round the hut's seaward
+// end and down the shore, and a lamp at the jetty's root. Called once from boot, after initExpansion.
+function landingJetty() {
+  const s = depot, h = s && s.hutDoor, J = window.TLXB && TLXB.DOCKS && TLXB.DOCKS[0];
+  if (!h || !J || s.jetty) return;
+  const sd = J.z >= h.bz ? 1 : -1, cz = h.bz + sd * (h.hd + 2.2), fx = Math.sin(J.yaw), fz = Math.cos(J.yaw);
+  const pts = [[h.x + 0.4, h.z], [h.x + 0.6, cz], [h.bx - h.hw - 2.6, cz], [J.x - fx * 1.5, J.z - fz * 1.5]];
+  addLane(pts, 0.85, 0.6);
+  // snow stakes down the open leg, alternate sides, every 7 m: what shows the way when the path has drifted in
+  { const a = pts[2], b = pts[3], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, n = Math.max(2, Math.floor(L / 7));
+    const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.022, 0.03, 1.7, 5), KIT.L(0xd9622b), n), tip = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 0.16, 5), KIT.L(0xf2f2ea), n), m4 = new THREE.Matrix4();
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n * L, sdk = k % 2 ? 1 : -1, x = a[0] + ux * t - uz * 1.5 * sdk, z = a[1] + uz * t + ux * 1.5 * sdk, y = groundAt(x, z);
+      m4.makeTranslation(x, y + 0.8, z); im.setMatrixAt(k, m4); m4.makeTranslation(x, y + 1.45, z); tip.setMatrixAt(k, m4); }
+    im.castShadow = true; im.frustumCulled = tip.frustumCulled = false; scene.add(im); scene.add(tip); s.stakes = n; }
+  const lx = J.x - fx * 3 + fz * 2.1, lz = J.z - fz * 3 - fx * 2.1;
+  if (!isSea(lx, lz) && groundAt(lx, lz) > SEA + 0.3) KIT.lamp(lx, lz);
+  s.jetty = { x: J.x, z: J.z, yaw: J.yaw, len: J.len };
 }
 
 /* ---- gas stations and fuel cabins: low-poly models ---- */
@@ -14429,7 +14575,7 @@ function updGame(dt, spd) {
   GS.storm += (wxT - GS.storm) * (1 - Math.exp(-dt / 10));
   const nX = FOOT.on && tutHidden() ? FOOT.x : P.x, nZ = FOOT.on && tutHidden() ? FOOT.z : P.z;   // tutorial: no sled yet, so where you're standing
   let near = null; for (const s of SITES) if (Math.hypot(nX - s.x, nZ - s.z) < 22) near = s;
-  if (near !== GS.near && near) toast(near === garageSite ? garageLine() : near.fuelPrice ? `${near.name}. Warm stove inside, and jerry cans on the porch: fuel at ${fuelFmt(near.fuelPrice)}.` : near === depot ? `${RG.quayName}. Warm up and refuel.` : near.kind === "village" ? `${near.name}. The shop has coffee on.` : near.type === "relay" ? `${near.name}. The keeper waves you in.` : near.type === "home" ? `${near.name}. Someone's already at the window.` : `${near.name}. Warm stove inside.`);
+  if (near !== GS.near && near) toast(near === garageSite ? garageLine() : near.fuelPrice ? `${near.name}. Warm stove inside, and jerry cans on the porch: fuel at ${fuelFmt(near.fuelPrice)}.` : near === depot ? (depot.drum ? `${RG.quayName}. The stove is going in the hut, and the drum on its trestle fills your tank: pull up beside it.` : `${RG.quayName}. Warm up and refuel.`) : near.kind === "village" ? `${near.name}. The shop has coffee on.` : near.type === "relay" ? `${near.name}. The keeper waves you in.` : near.type === "home" ? `${near.name}. Someone's already at the window.` : `${near.name}. Warm stove inside.`);
   GS.near = near;
   // your own depot cabins (O6) warm you like any cabin; the new lakeside ones aren't in SITES
   const reC = reNearCab(P.x, P.z, 22), reHome = reC && GS.re && GS.re.own[reC.id] ? reC : null;
@@ -14457,10 +14603,12 @@ function updGame(dt, spd) {
     if (wl !== null && (P.y < wl - 0.4 || HELP.stillWet > 4) && !HELP.on) { HELP.stillWet = 0; startDrown(); } }
   // The quay and the garage top you up free; while you're there the low warning stays quiet (it used to re-fire
   // every frame until the tank passed 20%) and re-arms so it can warn once more if you leave still low.
-  const freeFill = near === depot || near === garageSite || shoreS === depot;
-  if (freeFill) { GS.fuel = Math.min(GS.cap, GS.fuel + 6 * dt); GS.outWarned = GS.lowWarned = false; }
+  // At a landing the fuel is the drum on its trestle (16.1b2c2): the fill is given beside it, not anywhere in the yard.
+  const atDrum = !depot.drum || Math.hypot(P.x - depot.drum.x, P.z - depot.drum.z) < DRUM_REACH;
+  const freeFill = near === depot && atDrum || near === garageSite || shoreS === depot;
+  if (freeFill) { if (depot.drum && near === depot && !shoreS) drumSay(); GS.fuel = Math.min(GS.cap, GS.fuel + 6 * dt); GS.outWarned = GS.lowWarned = false; } else if (DRUM.on) DRUM.on = false;
   fuelStep(dt, spd);
-  if (GS.fuel < GS.cap * 0.2 && !GS.lowWarned && GS.fuel > 0 && !FS.spot && !freeFill && !fuelSpot()) { GS.lowWarned = true; if (sledDef().plug) { const np = nearestPlug(); toast(`Battery low. Any village, cabin or home will plug you in${np ? `: nearest ${np.name}, ${fmtMi(np.d)}` : ""}.`, "warn"); } else { const nf = nearestFuel(); toast(`Fuel low. ${nf ? `Nearest pumps: ${nf.name}, ${fmtMi(nf.d)}, ${fuelFmt(nf.price)}.` : "Stick to packed trail, it burns less."}`, "warn"); } }
+  if (GS.fuel < GS.cap * 0.2 && !GS.lowWarned && GS.fuel > 0 && !FS.spot && !freeFill && !fuelSpot()) { GS.lowWarned = true; if (depot.drum && near === depot) toast(`Fuel low. The drum by the hut fills you: pull up beside it.`, "warn"); else if (sledDef().plug) { const np = nearestPlug(); toast(`Battery low. Any village, cabin or home will plug you in${np ? `: nearest ${np.name}, ${fmtMi(np.d)}` : ""}.`, "warn"); } else { const nf = nearestFuel(); toast(`Fuel low. ${nf ? `Nearest pumps: ${nf.name}, ${fmtMi(nf.d)}, ${fuelFmt(nf.price)}.` : "Stick to packed trail, it burns less."}`, "warn"); } }
   if (GS.fuel <= 0 && !GS.outWarned) { GS.outWarned = true; toast(`Out of fuel. ${INP.dev === "touch" ? "Tap " + btn("help") : "Press " + btn("help")} ${VEH.cur && VEH.cur.helpText && !FOOT.on ? VEH.cur.helpText() : `for a fuel delivery ($${helpCost("fuel")}), or walk it off`}.`, "bad"); }
   schoolTick(dt, spd);
   sarTick(dt, spd);
@@ -14568,7 +14716,7 @@ function updGameHud() {
     $("jobTitle").textContent = `Pick up: ${c.tour ? "tourists" : c.cargo}${GS.claims.length > 1 ? "  (+" + (GS.claims.length - 1) + " more)" : ""}`;
     $("jobSub").textContent = `Waiting at ${f.name} · ${fmtMi(dist)} · stop there to load`;
   } else if (WP.x !== null) { $("jobTitle").textContent = "Marker"; $("jobSub").textContent = `${fmtMi(dist)} · tap the Map to move it, CLEAR MARKER to drop it`; }
-  else if (GS.near === depot) { $("jobTitle").textContent = RG.quayName; $("jobSub").textContent = "Warm up and refuel"; }
+  else if (GS.near === depot) { $("jobTitle").textContent = RG.quayName; $("jobSub").textContent = depot.drum ? "Warm up in the hut · fuel at the drum" : "Warm up and refuel"; }
   else { $("jobTitle").textContent = "No cargo"; $("jobSub").textContent = `${TC.on ? "TABLET" : "Tab"} for work · quay ${fmtMi(dist)}`; }
   if (inBoat && SITES.includes(tgt) && !tutTarget()) $("jobSub").textContent += aim !== tgt ? " · to its jetty" : " · no jetty there";
   if (!tr) JOBT.auto = $("jobTitle").textContent;
@@ -18984,7 +19132,7 @@ function boot() {
   P.x = L0.x; P.z = L0.z; P.yaw = L0.yaw; camState.yaw = L0.yaw;
   buildFar(); buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); if (B.views) buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
   if (B.npcs) buildNpcs(); buildWalker(); buildWinchGear();
-  if (B.fish) { buildFishShops(); initFishing(); } if (B.hospital) buildHospital(); if (B.lanes) buildLanes(); initExpansion(); if (B.town) townRoads(); if (B.rocks) buildRockField();
+  if (B.fish) { buildFishShops(); initFishing(); } if (B.hospital) buildHospital(); if (B.lanes) buildLanes(); initExpansion(); landingJetty(); if (B.town) townRoads(); if (B.rocks) buildRockField();
   NPCS.forEach((n, i) => {                       // start them out on the map, not in your lap
     const s0 = SITES[2 + i * 2] || SITES[1];
     n.x = s0.x + 40; n.z = s0.z + 40; n.y = surf(n.x, n.z); n.yaw = Math.random() * 6.28; npcPickTarget(n);

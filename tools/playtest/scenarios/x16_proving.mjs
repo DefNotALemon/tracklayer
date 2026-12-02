@@ -76,7 +76,7 @@ const bare = await J(`({ sites: SITES.map(s => s.id), doors: KIT.doors.length, y
   schools: Object.keys(SCHOOLS).filter(k => SCHOOLS[k].x !== undefined).length, re: RE_CABINS.filter(c => c.x !== undefined).length, ferry: ferryInfo().c, steamState: steamerAt(GS.hour).s, badge: placeBadge(depot.x, depot.z), near: GS.near && GS.near.id })`);
 console.log("3", JSON.stringify(bare));
 ok(bare.sites.length === 1 && bare.sites[0] === "landing" && bare.near === "landing", "3 one place, the landing, and you are at it");
-ok(bare.doors === 0 && bare.yards <= 1 && bare.routes === 0, "3 no house door, no road, and no plowed ground but the landing's own yard (" + bare.yards + ")");
+ok(bare.doors === 0 && bare.yards <= 4 && bare.routes === 0, "3 no house door, no road, and no plowed ground but the landing's own yard and its path to the jetty (" + bare.yards + "; 16.1b2c2 added the path's three legs)");
 ok(!bare.steamer && !bare.quay && bare.ferry === null && bare.steamState === "away", "3 no quay and no ferry");
 ok(bare.npcs === 0 && bare.stations === 0 && bare.schools === 0 && bare.re === 0 && bare.garage, "3 no other rider, fuel station, school, cabin for sale or garage");
 ok(bare.kids < 450, "3 the scene is small (" + bare.kids + " children; the Nordkinn has about 1,600)");
