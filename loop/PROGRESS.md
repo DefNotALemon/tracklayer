@@ -22,6 +22,70 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 16:50 — 16.2d3b2 landed: the ski trails' clock walks a whole trip on the return (120 days at most, it stepped the last 72 hours), each hour by its own date, the Mondays in it settled, told in one note; tlx-trails v7 (G4) — 4855e17
+
+Triage: reports 0474, 0475 read. Last triaged report 473 -> 475.
+- 0474 (16.2d3a the road record's four weeks): no BLOCKER, no BUG. #5 POLISH (the count is global, a road signed
+  on a call home earns nothing with no word why) and #6 POLISH (the only warning is the fourth note): left listed.
+- 0475 (3.5a semis on a shut road): no BLOCKER, no BUG. #1 POLISH (the scenario takes 9 minutes): left listed.
+- 0476-0478 arrived during the pass: NOT triaged.
+- Slice: the next unticked one, 16.2d3b2 (measure, then decide).
+
+- **Before** (measured by the new scenario; Lysløypa and Mehamn familieløype taken on and freshly set on 1 Nov,
+  nobody grooming after, the game's own weather, rescue calls off; every new game has its own weather, so the
+  numbers differ run to run). 30 days lived at home hour by hour with each Monday's hook, four new games: 82 to
+  120 visits, $224 to $318 in the end (the first two Mondays pay, the last three are the lamps' power alone, −$46
+  to −$53), both tracks not prepared. The same month in one jump with the 72-hour catch-up: the three days to 1 Dec
+  stepped from the track as it was left: 30 to 53 visits, $461 to $734, the tracks snowed under. (That figure has
+  the Monday in those 72 hours settled as the build settles it; the old code left it to the next hook.)
+- **Built** (tlx-trails.js; no tracklayer.js change, no `?v=` bump of it). `TR.away` 120 days; `TR.hours` 72 is now
+  the told end of a catch-up. `catchUp()`: the hours before the last 72 are walked under `hush` (no post, toast,
+  rescue call, save or note) with `openOv` answering `isOpen()` by the walked hour's date (`openAt`); a Monday's
+  first hour walked is settled there (`settle(d, H)`, `settleTell`) when its own hook cannot have done it; `s.mD` /
+  `s.mW` (saved) keep any Monday from being settled twice; `tellLong` writes the one note; `tidy()` is the save
+  hook's rounding, also run where a Monday or a skidag is settled in the walk. `weekPay(t, bonus, H)`.
+  `TLXSK.monday`, `.openAt`, `.long` for scenarios. README: three sentences. EXPANSION.md: the slice, the audit
+  table's trails row, the decision, the Status row.
+- **Found on the way**: the first gate run's walk did NOT match the month lived (95 visits against 87). The save at
+  each Monday at home rounds the live segments to a thousandth and the walk did not save; one rounding flipped a
+  skier's choice and the dice ran apart. With `tidy()` in the walk: equal in 6 runs of 6 (4 quick runs, 1 alone
+  before it by luck is not counted, the final gate's, and the real trip in it).
+- **After** (`x16_awaytrails.mjs`, 27 checks, all passed, page errors none; the final gate's run): the jump is the
+  control to the dollar, the visit, the statement line and the dice: 82 visits, 197.3 skier-km, $301; one note
+  ("82 visits, 197 skier-km on your 2 trails. Paid on the 4 Mondays in it: $500, power for the lamps −$146. Now
+  Lysløypa, Mehamn familieløype: not prepared."); 41 posts of the walked days not sent to the news bus; walked in
+  93 ms; a return on a Monday settled once; a night over Sunday midnight left to the hook; a Monday slept past
+  settled under its own date; 400 days count as 120 (109 ms); a damaged clock or mark never throws; a real trip
+  (proving ground, `clockOn(720)`, state byte-equal there; home: $301, one note).
+- **Changed in another test**: `x16_books.mjs` step 5 asserted "the cash as the trip left it" on the return; the
+  trail's two Mondays of that trip are now in it ($378; the same two weeks at home in that run: $368). Two lines
+  edited to expect that.
+- **Gate**. Run 1 (before `tidy()` and the x16_books edit): smoke, x1_save, h1_trails, h1_life, h1_skiers,
+  x16_awaylamp passed; x16_awaytrails 3 FAIL (the mismatch above and a threshold of mine), x16_books 1 FAIL (the
+  expectation above), x16_sysaudit 1 FAIL ("not in the table: news"). Run 2 (the landed tree): smoke, x1_save,
+  x16_sysaudit, x16_books, x16_awaytrails, h1_trails, h1_life, h1_skiers, x16_awaylamp: see the line below.
+  Eight of nine: exit 0, fails 0, page errors none once each. x16_awaylamp: 2 FAIL, both my own test's rounding
+  from the last pass (it read the lamp hours to a tenth and expected the stipend to the dollar: $7,428 against
+  $7,429; the lamp code is untouched): the two compares now allow $2; run alone after that: 24 of 24, exit 0.
+  NOT re-run as a whole gate after that one-file test edit. Load average 4.7 to 6.9 during the gate. Origin moved
+  by playtest reports only (no code) before the push.
+- **x16_sysaudit's FAIL in run 1 is NOT explained**: no trail is held in that scenario, so this slice posts nothing
+  there; a news post with a position was in the save after out and back (the table says news holds none). It
+  passed in run 2 unchanged. A guess, not checked: a weather or village post made during the run. For the next
+  pass: news posts do carry x/z (`TLXN.post`), so the table's news row is wrong whenever one is on file.
+- **Still** looked at: `01_lysloypa_after_30_days` (the Løyper page of Lysløypa, 1280x720: the note on top, the
+  Lamps card, the statements "Mon 30 Nov · lamps 70 h lit · −$53": whole, nothing clipped). Seen in it and not
+  touched: the Lamps card says "$1 an hour" for a rate of $0.75.
+- **Decision** (listed in EXPANSION.md, Lemon can overturn): a trail goes on as you left it, lamps included.
+  This overturns 16.1b2b1's "a held ski trail earns and bills nothing while you are away" for the return.
+- **Changed beyond the trip**: at home a jump over 72 hours is walked whole and told in one note, and a Monday
+  slept past in one jump is settled by the catch-up.
+- **Not verified**: the 640x360 embed with the note; pad and touch (no new control); a trip across the melt or
+  the summer (the dates are asserted, a played spring is not); seven trails at once; a skidag bonus earned in a
+  walked stretch (none was: nobody groomed); rescue calls in the told 72 hours of a return (none arose at 400
+  times the odds: the track was dead by then); whether Lemon wants lamps to burn on an unkept trail.
+- **Next**: 16.2d3b3 (the roads' snow).
+
 ## 2026-12-02 15:50 — 16.2d3b1 landed: the lamp's clock walks a whole trip on the return (120 days at most, it walked 14), by each day's own sun, told in one note; tlx-lights v8 (G4) — 553665d
 
 Triage: reports 0471-0473 read. Last triaged report 470 -> 473.
