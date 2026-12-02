@@ -105,7 +105,7 @@ const NORDKINN_WOODS = {
    (the villages are built inside buildSites / buildTown; 16.1b splits them out). Nothing is saved here. */
 const REGIONS = {
   nordkinn: {
-    id: "nordkinn", name: "The Nordkinn", lat: 70.9, stream: false, extent: HALF, seed: 0,
+    id: "nordkinn", name: "The Nordkinn", lat: 70.9, stream: false, extent: HALF, seed: 0, sail: 0,
     lobes: LOBES, fjord: FJORD, bays: BAYS, shelf: SHELF, lakes: LAKES,
     land: landF, base: baseH, sites: computeSites, landing: SPAWN, wild: nordkinnWild, woods: NORDKINN_WOODS,
     town: "Kjøllefjord", quayName: "Kjøllefjord quay", badge: "KJØLLEFJORD", tab: "NORDKINN", at: "the quay", on: "On the Nordkinn",
@@ -116,7 +116,7 @@ const REGIONS = {
      lakes, and none of the Nordkinn's builders. Its one place is the landing. Never offered in normal play: the only
      way in is a save whose x.region says "proving" (the harness; 16.2 adds the mod menu's Travel page). */
   proving: {
-    id: "proving", name: "The proving ground", lat: 62, stream: false, extent: HALF, seed: 1601,
+    id: "proving", name: "The proving ground", lat: 62, stream: false, extent: HALF, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
     land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
@@ -7284,6 +7284,72 @@ const SLOT = { N: 5, lock: false, t0: 0, played: 0,
   cards() { const ix = SLOT.idx(), out = []; for (let n = 1; n <= SLOT.N; n++) { let d = null; const b = SLOT.blob(n); if (b) { try { d = JSON.parse(b); } catch (e) { d = null; } } const m = ix.m[n] || {}; out.push({ n, cur: n === ix.cur, empty: !d || (n === ix.cur && !hasSave() && !d), name: SLOT.name(n), card: SLOT.cardOf(d), place: m.place || "", played: +m.played || 0, pic: m.pic || "" }); } return out; }
 };
 window.TLSLOT = SLOT;
+/* ---- the crossing (16.2a): going from one land to another.
+   One land is loaded at a time (loop/EXPANSION.md "Design notes for 16"), so a crossing is the save slots' move: the
+   game is saved with the other land's name in x.region, the save is locked so the page still on screen cannot write
+   over it, and the page loads again; boot() reads the name (regionPeek) and builds that land. travel(id, how):
+   - refuses with a line (travelWhy) and changes nothing;
+   - takes the fare, moves the clock on by the crossing's hours (crossHours: each land's row says how many hours of
+     sea it lies from the Nordkinn, `sail`) and calls CAL.tick() at once. A midnight passed on the way so fires the day
+     hooks HERE, in the land you leave, where every system that settles a day or a Monday is running or says
+     mondayAway. CAL.lastDay is not saved, so a day that passed with no tick would never be settled at all;
+   - names the land in the save, saves, reads the save back (no room to save = the crossing is off, the fare returned);
+   - locks the save, leaves a note for the next boot (CROSS.KEY: from, to, how, hrs, fare), puts the card on the black
+     screen (where, how, the fare, the hours) and asks for the reload after CROSS.cardMs.
+   The next boot reads the note once (crossPeek) and takes it away: with a note for the land it built, the title menu
+   is skipped, the ride starts, and startRide says the arrival line in place of the welcome and rolls no "already on
+   the move" job. A page closed while the card is up lands in the other land all the same: the save already says so.
+   What crosses today: you and the sled; money, the calendar, what you own and every system's books are one game in
+   every land. Not yet: the truck or boat you are in (refused; 16.2b gives machine records a land) and what you have
+   in hand (jobs, claims and tourists are not in the save and are lost as on any reload; 16.2c).
+   The only door is the mod menu's Travel page (modTravelPage); the ship in 17 calls the same function. */
+const CROSS = { busy: false, cardMs: 3200, arr: null, KEY: "tracklayer.cross.v1" };
+const CROSS_HOW = { mod: { say: "By the mod menu's door", fare: 0 } };
+function crossHours(a, b) { const A = REGIONS[a], B = REGIONS[b]; return Math.max(1, Math.round(Math.abs(((A && A.sail) || 0) - ((B && B.sail) || 0)))); }
+function travelWhy(id, how) {
+  if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(REGIONS, id)) return "No such land.";
+  if (id === RG.id) return "You are there.";
+  if (SLOT.lock || CROSS.busy) return "Changing games: one moment.";
+  if (!started || GS.dead) return "Not now.";
+  if (SCHOOL.on) return "Finish the course first.";
+  if (VEH.cur) return "Get out first: for now only you and your sled make the crossing.";
+  const H = CROSS_HOW[how] || CROSS_HOW.mod;
+  if (H.fare > GS.cash) return `The fare is ${fmtCash(H.fare)}.`;
+  return modBusy();
+}
+function travel(id, how) {
+  const why = travelWhy(id, how); if (why) { toast(why, "warn"); return false; }
+  const H = CROSS_HOW[how] || CROSS_HOW.mod, from = RG.id, to = REGIONS[id], hrs = crossHours(from, id), fare = H.fare | 0;
+  CROSS.busy = true;
+  if (godOpen) toggleGod(false);
+  TABLET.close(true);
+  GS.cash -= fare;
+  GS.hour += hrs; CAL.tick();                                           // a midnight on the way settles here, before the save
+  TLX.setRegion(id); save();
+  let kept = false;
+  try { const d = JSON.parse(localStorage.getItem("tracklayer.save.v2") || "null"); kept = !!(d && d.x && d.x.region === id); } catch (e) { }
+  if (!kept) { TLX.setRegion(from); GS.cash += fare; CROSS.busy = false; save(); toast("No room to save the game: the crossing is off.", "warn"); return false; }
+  SLOT.lock = true;
+  try { localStorage.setItem(CROSS.KEY, JSON.stringify({ from, to: id, how: CROSS_HOW[how] ? how : "mod", hrs, fare })); } catch (e) { }
+  GS.dead = true;                                                       // hands off: the game on screen is no longer the saved one
+  const n = CAL.now();
+  $("blackMsg").innerHTML = `<b>THE CROSSING</b>To ${to.town}. ${H.say}: ${fare ? fmtCash(fare) + " fare" : "no fare"}, ${hrs} hour${hrs === 1 ? "" : "s"} on the clock. You land ${n.label}, ${fmtTime(GS.hour % 24)}.`;
+  $("black").hidden = false;
+  setTimeout(() => SLOT.reload(), CROSS.cardMs);
+  return true;
+}
+// the note a crossing left for this boot: read once, taken away, kept only if it is for the land this page built
+function crossPeek() {
+  let n = null;
+  try { n = JSON.parse(localStorage.getItem(CROSS.KEY) || "null"); localStorage.removeItem(CROSS.KEY); } catch (e) { }
+  CROSS.arr = n && typeof n === "object" && n.to === RG.id && Object.prototype.hasOwnProperty.call(REGIONS, n.from) ? n : null;
+  return CROSS.arr;
+}
+function crossArriveLine() {
+  const a = CROSS.arr, q = RG.quayName, h = a.hrs | 0;
+  return `${q[0].toUpperCase() + q.slice(1)}: ${CAL.now().label}, ${fmtTime(GS.hour % 24)}. ${h} hour${h === 1 ? "" : "s"} on the crossing.`;
+}
+TLX.travel = (id, how) => travel(id, how); TLX.travelWhy = (id, how) => travelWhy(id, how);
 /* A stored game made safe to load (beta 0366 #2). A save file brought in from outside, or a save somebody edited, can
    hold anything: cash "lots" loaded as a string and every sum after it glued text together. Numbers become numbers
    (or their default), and anything in `own` that is not the kind of thing a new game has there (a table, a list, a
@@ -14962,15 +15028,16 @@ function startRide() {
   for (const id of ["speedo", "mapWrap", "help", "job"]) $(id).hidden = false;   // "zone" (top-left date/place/weather card) stays off at Lemon's request
   setTouchUI();
   makeJobs(depot);
-  if (TUT.stage < 99) tutStart(); else if (rejoinRoll()) rejoinRide();
-  setTimeout(() => { const f = ferryInfo(); toast(`Welcome to ${RG.town}. ${f.st.s === "in" ? "The ferry's in." : f.c ? `Next ferry sails ${fmtTime(f.c.dep)}.` : ""}`); }, 1300);
+  if (TUT.stage < 99) tutStart(); else if (!CROSS.arr && rejoinRoll()) rejoinRide();
+  if (CROSS.arr) setTimeout(() => toast(crossArriveLine(), "good"), 1300);   // off a crossing (16.2a): the arrival line, not the welcome
+  else setTimeout(() => { const f = ferryInfo(); toast(`Welcome to ${RG.town}. ${f.st.s === "in" ? "The ferry's in." : f.c ? `Next ferry sails ${fmtTime(f.c.dep)}.` : ""}`); }, 1300);
   if (innerWidth <= 640 || TC.on) $("help").hidden = true;
   canvas.focus();
 }
-function titleLaunch() {
+function titleLaunch(auto) {
   if (TT.mode !== "menu") return;
   TT.mode = "launch";
-  if (FSC.api && GFX.phone && !GFX.standalone) FSC.go();        // inside the tap's gesture, so the browser allows it
+  if (!auto && FSC.api && GFX.phone && !GFX.standalone) FSC.go();        // inside the tap's gesture, so the browser allows it (auto: off a crossing, no gesture)
   $("fsTip").hidden = true;
   initAudio(); if (audio && audio.AC.state === "suspended") audio.AC.resume();
   const tr = $("tTread").getBoundingClientRect(), lay = document.createElement("div");
@@ -18872,6 +18939,7 @@ function modRoot() {
     { label: "Cheats", sub: "Fuel, power, gravity", val: godAny() ? "ACTIVE" : "", on: godAny(), page: modCheatPage },
     { label: "Time & weather", sub: CAL.now().label + " · " + fmtTime(GS.hour), page: modWorldPage },
     { label: "Teleport", sub: "Any place on the map", page: modTpPage },
+    { label: "Travel", sub: "Cross to another land", val: RG.name, page: modTravelPage },
     { label: "Career", sub: "Rank, licences, jobs, tutorial", page: modCareerPage });
   return { title: "Mod menu", rows };
 }
@@ -18970,6 +19038,24 @@ function modTpPage() {
   if (WP.x !== null) rows.push({ label: "Map marker", sub: "The yellow marker you dropped on the Map", go: () => modTp(WP.x, WP.z, modWho().yaw, "your marker") });
   for (const s of SITES) if (s.x !== undefined && s.name) rows.push({ label: s.name, sub: s === depot ? "Home depot" : fmtMi(Math.hypot(s.x - modWho().x, s.z - modWho().z)), go: () => godTeleport(s) });
   return { title: "Teleport", rows };
+}
+/* Travel (16.2a): one row per other land. A crossing loads the page again and what you have in hand does not come, so
+   a row is pressed twice: the first press arms it for 8 s (it reads PRESS AGAIN), the second crosses. Nothing is said
+   on the first press. */
+function modTravelPage() {
+  const rows = [{ head: true, label: "You are in " + RG.town }], now = performance.now();
+  for (const id of Object.keys(REGIONS)) {
+    if (id === RG.id) continue;
+    const R = REGIONS[id], why = travelWhy(id, "mod"), hrs = crossHours(RG.id, id), armed = !why && MOD.cross && MOD.cross.id === id && now - MOD.cross.t < 8000;
+    rows.push({ label: R.name, sub: why || `${hrs} hour${hrs === 1 ? "" : "s"} on the clock · no fare`, val: why ? "" : armed ? "PRESS AGAIN" : "CROSS", on: !!armed, go: () => modCross(id) });
+  }
+  return { title: "Travel", rows };
+}
+function modCross(id) {
+  const why = travelWhy(id, "mod"), now = performance.now();
+  if (why) { MOD.cross = null; toast(why, "warn"); return; }
+  if (MOD.cross && MOD.cross.id === id && now - MOD.cross.t < 8000) { MOD.cross = null; travel(id, "mod"); }
+  else MOD.cross = { id, t: now };
 }
 function modCareerPage() {
   const rows = [
@@ -19143,6 +19229,7 @@ function boot() {
   ready = true;
   loadSettings(); buildSettings(); buildGarageTabs(); ctFonts(); setTimeout(() => tabChart(), 2500);
   titleReady();
+  if (crossPeek()) titleLaunch(true);                                    // off a crossing (16.2a): no title menu, straight into the ride
 }
 requestAnimationFrame(frame);
 // let the title paint (and its faces arrive) before the world build blocks the page for a moment
