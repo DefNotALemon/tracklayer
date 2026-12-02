@@ -22,6 +22,44 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 20:05 — beta fix 0435 #3 landed: a lowered convoy boom lifts only for one leaving from the inside (a rider rolling back outside it had it lifted; tlx-convoy v4) (G4) — 2437538
+
+Triage: reports 0434, 0435, 0436 read (436 now).
+- 0434 (16.1b2c1 woods per land): four passes, nothing to do.
+- 0435 #3 (3.5c, lane A's; "BUG-ish / unverified": the entry boom up beside a lone rider while the road still
+  waits): **real, taken this pass**, below. 0435 #1 (a walker at a lowered boom "gets no hint or toast"): dropped,
+  `tell()` reads the walker's own position and says why the boom is down within 80 m; only the queue-of-one is a
+  rider's, by design. 0435 #4 (an unattended sled rolls back on the grade and loses the line): the tester's own
+  puppet, as the report says; not a finding.
+- 0436 #1 (POLISH: a road stretch plowed on one side loses that half on a reload, `RC` is memory only): left
+  listed, the file's header says the cut is not saved. 0436 #2: the tester's puppet (inconclusive by its own word).
+
+- **Cause** (`drawGates`, tlx-convoy.js): the boom is lifted "for one leaving from the inside" when you are within
+  40 m inside to 14 m PAST the gate and moving outward at over 1 m/s. The 14 m past the line is there to hold the
+  boom up until a leaver is clear, but nothing asked whether you had ever been inside: a rider 4-14 m outside a
+  lowered boom moving away from it met the test. An idling sled on the Lebesby road's grade rolls back at
+  0.6-5 m/s (the report), which is the tester's 2 runs of 3 (why the third stayed down was not run down: the sled
+  there stood 7.4 m off the centre line, most likely still or sliding across the road rather than along it). The
+  boom is not solid and traffic reads `admits()`, not the boom, so
+  no car came through and nothing was gained: a wrong picture, not a free road.
+- **Fix**: a latch per gate, `g.yl`: set while you move out on the inside of the gate, kept past the line, dropped
+  when you are out of the gate's reach. Past the line the boom is held up only with the latch.
+- **Test first**: `x3_boomleave.mjs` (16 checks) against a `git archive` of origin/main (26db5ea): 4 FAIL (rolling
+  back from 4 m outside: boom 1.00; riding away from 3 m outside: 1.00; rolling away after having been out: 1.00;
+  the Lebesby boom mirrored: 1.00). On this build 0 FAIL: 0.00 over 154 / 132 / 176 reads; riding out from 35 m
+  inside the boom is at 1.00 from 6 m before the line to 14 m past it and down again by 22 m past, at both gates.
+- **Gate**: smoke, x1_save, x3_boomleave, x3_convoy and the tester's x3_convoy_queue_one_skip_beta: exit 0,
+  fails 0, page errors none (the tester's "booms down" line now passes). x3_convoyline failed one line in the gate,
+  "E: and off the Map", and the same line on a `git archive` of origin/main: the check counted every mark on the
+  Map's marks layer, and other systems pin marks there now; it counts the convoy's own flag instead. A second line
+  of it ("E: the hint") read "" in one run of two here and in the run on main: the hint line was read in the
+  same moment you fall in; it is polled now (one clean run since, so the cause is likely, not proven). Run alone after both: 45 ok, 0 FAIL. No game code in either.
+  Reports 0437 and 0438 arrived while this pass was gating: not read (N stays 436).
+- **Not done**: no still was taken (the boom's angle is read from the system, `g.up`, which is what drives the
+  pivot); the latch was not tried in a truck or on foot (the same `youOn` numbers; on foot your speed along the
+  road reads 0, so a walker never lifted it and still does not). Next for lane A: 16.2 (too big for one pass:
+  split it first).
+
 ## 2026-12-01 19:35 — 16.1b2c2 landed: the landing's own look (on the shore on a level bench; a tarred hut with a door and a room, a fuel drum that fills a tank beside it, a seamark, a staked path to the jetty; v318) (G4) — 483cf5e
 
 Triage: report 0433 read (433 now): the tow rope across a night and a swap; two POLISH, no BLOCKER or BUG (the rope
