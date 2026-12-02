@@ -22,6 +22,39 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 09:05 — 16.2b2b2b landed: a rig left off the sled is in one land only; v325 (G4) — 2b03209
+
+Triage: report 0453 read (16.2b2b2a blade carry, tester 1): four passes, no BLOCKER or BUG. Its "not covered" (a
+plow truck's own blade driven across, pad/touch on the card) is the same list as the slice's "seen and left".
+Last triaged report 452 -> 453. So the pass took the next unticked slice, 16.2b2b2b.
+
+- **Before** (on main): `state.rig` is filed per land, the part is `GS.own.parts.hitch`, one for every land. A
+  trailer unhitched at home and left on its jack was behind the sled again in the proving ground (a fresh
+  `{ on: "sled" }` record there), with its bays, and could be stood down there too: two of the one rig you own.
+- **Built** (tlx-vehicles.js v46, block comment "the rig is one thing in every land"; three one-line hooks in
+  tracklayer.js: `fitPart`, `heldWhy`, `rigNeed`). `rigLands()` runs once in init: landing where the rig does
+  not stand takes the PART off the sled (hitch "none") and marks the standing record `left: 1`; landing where a
+  `left` record stands with an empty hitch gives it back, and `rigRestore` puts it at its spot. The rule at a
+  counter: the same rig is refused while it is a crossing away (`VEH.rigFarWhy`), another rig goes on and the one
+  left is in the shed again (`rigTick` drops the far record and says so; not during a school course). The card
+  (`rigStays` in `crossSay`) and the arrival line (`RIGSAY` in `crossLine`) say where it is. Old and damaged
+  saves: see EXPANSION.md.
+- **Test**: new `x16_carry2.mjs`, 39 checks over four crossings, a plain reload and four planted saves: ALL
+  PASSED, page errors none. The first run failed one check that was the test's own (it read a `{ on: "sled" }`
+  record filed for the proving ground as "a record elsewhere"): the assert was narrowed to a STANDING record.
+  The very first start of the scenario sat 7 minutes without booting (no output at all, smoke passed straight
+  after, the same file booted on the next try): a harness hang, cause not found.
+- **Gate** (one run): smoke, x1_save, x16_carry2, x16_carry, x16_carryblade, x16_machines, x2_hitch: each exit 0, fails 0, page errors none. Not run: the other x2 hitch and strap scenarios, x16_carryboat, x16_audit, the school scenarios. Origin moved by two playtest reports (0454, 0455, not triaged here) before the push: no code, no re-run.
+- **Stills** (`~/.hermes/cache/scratch/tlloop/a1202b/out/`): `01_abroad_no_trailer` the sled at the landing with
+  nothing behind it and the refusal's toast; `02_home_trailer_stands` the trailer on its jack at the quay with
+  the sled set down 1.1 m from it (it looks parked on top of it: the test left the rig where a crossing lands
+  you; listed under "seen and left").
+- **Not verified**: pad and touch (no new control); a rig left in a third land; a school course while the rig is
+  abroad; whether the sled and a rig standing at the landing push each other on arrival; the garage's Parts card
+  (it still shows the fit button; the refusal is a toast, read from the toast list, not from a still of the card).
+- **Next**: 16.2c (what you leave behind: jobs, claims, mail, tourists, a rescue case; a new game abroad) with
+  0451 #1's one line (`H.fare > 0 &&`), then 16.2d.
+
 ## 2026-12-02 07:55 — beta fix 0452 #4: a damaged save's grit table is made numbers on load; tlx-plow v41 (G4) — d34c1db
 
 Triage: report 0452 read. Last triaged report 451 -> 452.
