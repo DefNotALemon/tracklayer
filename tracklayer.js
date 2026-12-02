@@ -7196,7 +7196,8 @@ function deliver(site) {
   let total = 0, notes = [], clean = true, lost = 0, fuelL = 0;
   const note = n => { if (!notes.includes(n)) notes.push(n); };
   for (const j of here) {
-    let p = j.pay, bondBack = !!j.bond;
+    const bnd = bondOf(j);                                /* beta 0460: a damaged record's bond is read as a sane number or as none */
+    let p = j.pay, bondBack = !!bnd;
     if (j.big) {
       if (j.cond < 30) { p = 0; bondBack = false; note("refused, too damaged"); clean = false; }
       else if (j.cond < 99) { p *= j.cond / 100; note(Math.round(j.cond) + "% condition"); if (j.cond < 80) clean = false; }
@@ -7208,7 +7209,7 @@ function deliver(site) {
     const kf = j.pay > 0 ? clamp(p / j.pay, 0, 1) : 0;
     if (j.tipL && kf > 0) fuelL += Math.max(1, Math.round(j.tipL * kf * payMul()));
     if (payMul() > 1 && p > 0) { p *= payMul(); note("polar night ×1.5"); }
-    if (j.bond) { if (bondBack) p += j.bond; else lost += j.bond; }
+    if (bnd) { if (bondBack) p += bnd; else lost += bnd; }
     total += Math.round(p); bumpDelivered();
   }
   GS.cash += total;
@@ -7217,7 +7218,7 @@ function deliver(site) {
     GS.fuel += add; GS.outWarned = GS.lowWarned = false;
     if (over > 0.4) { const c = Math.round(over * FUEL.price); GS.cash += c; note(`tank full: ${Math.round(over)} L paid as $${c}`); }
   }
-  const what = here.length > 1 ? here.length + " loads" : here[0].cargo.toLowerCase();
+  const what = here.length > 1 ? here.length + " loads" : cargoOf(here[0]).toLowerCase();
   toast(`Delivered ${what} to ${site.name}: +$${total}${fuelL ? ` +${fuelL} L` : ""}${notes.length ? " (" + notes.join(", ") + ")" : ""}${lost ? ` · −$${lost} bond` : ""}`, total > 0 || fuelL ? "good" : "bad");
   const wasRoam = GS.delivered - here.length >= ROAM_AT;
   if (site.type !== "depot" && !tutD && giftX().deliv) try { giftX().deliv(site, { n: here.length, total, clean, late: notes.some(n => /late|missed the boat|refused/.test(n)) }); } catch (e) { console.error(e); }   /* now and then the door has something for you (tlx-gifts.js) */
@@ -7247,8 +7248,8 @@ function blackout(kind) {
   GS.dead = true; TABLET.close(); if (FISH) FISH.abort(); sarAbort("blackout"); clearRecovery(); if (typeof rescueAbort === "function") rescueAbort();
   if (GS.tour) { GS.tour = null; setTimeout(() => toast("Your tourists got a lift back to town with the rescue crew. No fare."), 4200); }
   const tow = kind === "tow", wet = kind === "sea", fee = Math.round((tow ? 100 : wet ? 140 : 60) * (1 - (ST ? ST.rescue : 0)));
-  const cargo = GS.load.length ? (GS.load.length > 1 ? GS.load.length + " loads" : GS.load[0].cargo.toLowerCase()) : "";
-  const bonds = GS.load.reduce((a, j) => a + (j.bond || 0), 0);
+  const cargo = GS.load.length ? (GS.load.length > 1 ? GS.load.length + " loads" : cargoOf(GS.load[0]).toLowerCase()) : "";
+  const bonds = GS.load.reduce((a, j) => a + bondOf(j), 0);
   // a tow, a blackout or the fjord: whatever you were carrying is gone, and so are the bonds on it
   const lost = cargo ? (tow ? ` The tow crew only takes you and the sled — your ${cargo} stayed out there.` : ` The ${cargo} didn't make it.`) + (bonds ? ` The shippers keep your $${bonds} in bonds.` : "") : "";
   GS.cash = Math.max(0, GS.cash - fee);
@@ -7346,6 +7347,20 @@ function crossHours(a, b) { const A = REGIONS[a], B = REGIONS[b]; return Math.ma
    rescue record, a crate's state, the load of the machine that crosses) and empties your hands; .undo() puts it all
    back when the save did not fit, .done() ends the calls that have things standing in the world (only once the
    crossing is certain). */
+/* A load's bond and name, read safely (beta 0460). The game writes a bond as a whole number of dollars, at most a
+   quarter of the load's pay, and a cargo name as text. A damaged or hand-edited record can hold anything: "40" made
+   cash a string ("1000" + "40"), an object made it "$NaN", -500 took money, 1e15 gave it. Every reader of a bond
+   (delivery, blackout, a crossing) goes through bondOf: a number or a numeric string, more than 0, never more than a
+   quarter of the load's own pay ($500 where the pay is unreadable too); anything else is no bond. cargoOf gives
+   "load" where there is no name. Hoisted functions: nothing here may sit in the TDZ. */
+function bondOf(j) {
+  if (!j) return 0;
+  const t = typeof j.bond, b = t === "number" ? j.bond : t === "string" && j.bond.trim() !== "" ? Number(j.bond) : NaN;
+  if (!isFinite(b) || b <= 0) return 0;
+  const p = typeof j.pay === "number" && isFinite(j.pay) && j.pay > 0 ? Math.ceil(j.pay * 0.25 / 5) * 5 : 500;
+  return Math.round(Math.min(b, p));
+}
+function cargoOf(j) { return j && typeof j.cargo === "string" && j.cargo.trim() ? j.cargo : "load"; }
 function crossLeave(apply) {
   const say = [], arrs = (VEH.crossLoads ? VEH.crossLoads() : [GS.load]).filter(Array.isArray), load = [].concat(...arrs), mine = load.filter(j => j && !j.school && !j.tut);
   let back = 0, kept = 0, rep = 0;
@@ -7354,9 +7369,9 @@ function crossLeave(apply) {
   if (GS.rescueJob) say.push("the recovery call is given up, no pay");
   if (GS.tour) say.push("your tourists get a lift back, no fare");
   const crates = mine.filter(j => j.crate), goods = mine.filter(j => !j.crate);
-  for (const j of goods) if (j.bond) { if (j.priority || j.cond < 30) kept += j.bond; else back += j.bond; }
-  if (goods.length) say.push(`${goods.length === 1 ? "the " + String(goods[0].cargo).toLowerCase() + " aboard goes" : goods.length + " loads aboard go"} back to ${goods.length === 1 ? "its shipper" : "their shippers"}, unpaid${back ? `, ${fmtCash(back)} in bonds returned` : ""}${kept ? `, ${fmtCash(kept)} in bonds kept` : ""}`);
-  for (const j of crates) say.push(`the ${String(j.cargo).toLowerCase()} goes back to the seller's shed`);
+  for (const j of goods) { const b = bondOf(j); if (b) { if (j.priority || j.cond < 30) kept += b; else back += b; } }
+  if (goods.length) say.push(`${goods.length === 1 ? "the " + cargoOf(goods[0]).toLowerCase() + " aboard goes" : goods.length + " loads aboard go"} back to ${goods.length === 1 ? "its shipper" : "their shippers"}, unpaid${back ? `, ${fmtCash(back)} in bonds returned` : ""}${kept ? `, ${fmtCash(kept)} in bonds kept` : ""}`);
+  for (const j of crates) say.push(`the ${cargoOf(j).toLowerCase()} goes back to the seller's shed`);
   const cl = GS.claims.filter(j => j && !j.tut), book = cl.filter(j => j.tour).length, held = cl.length - book;
   if (held) say.push(`${held === 1 ? "the job you claimed is" : held + " jobs you claimed are"} let go`);
   if (book) say.push("the aurora booking is cancelled");
