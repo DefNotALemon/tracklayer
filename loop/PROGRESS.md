@@ -22,6 +22,58 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 11:25 — beta fix 0459 #3/#4: a damaged save's truck records load with a name each and a place on the land; tlx-vehicles v49 (G4) — 6a688ce
+
+Triage: reports 0460, 0461 read. Last triaged report 459 -> 461. (0462-0464 arrived while the gate ran: NOT triaged.)
+- 0459 #3/#4 BUG (lane A's, milestone 2; promised by the last pass): taken, this entry.
+- 0460 #1-#3 BUG (lane A's, 16.2c): a load's bond that is a string, an object, negative or huge corrupts cash at a
+  crossing (`crossLeave`: "1000" + "40"). Damaged saves only, but it is silent cash corruption. NOT fixed here:
+  next pass, ahead of 16.2d. 0460 #4 POLISH (a load with no cargo name reads "the undefined") goes with it.
+- 0461 #1 POLISH (a lot heap saved 1e9 m off stays held): left listed. 0461 #2 passes.
+
+- **Before** (on main, the tester's `x2_buy_hostile_t1_beta`, 2 FAIL lines): two saved records with uid `v1` both
+  loaded as `v1` (`rec(uid)` finds the first for both: selling, boarding, the trailer's ball, a blade all hit the
+  wrong truck). A truck saved at x 1e12 loaded there; one saved with x null / "abc" stood at the middle of the map
+  after the next save. Not in the report, found reading the code: with `cur` naming the truck at 1e12 the PLAYER
+  was put 1e12 m out; the sled trailer had the same holes; a counter wound back (`seq: 0`) handed out a uid in use.
+- **Built** (tlx-vehicles.js `soundRecords`, run once in init after `carryIn`, before anything is placed from the
+  save; block comment above it). Names: every record of this land has its own non-empty string uid; the first
+  holder keeps the name and so whatever points at it; `seq` is raised past every `vN` in use here or in another
+  land. Places: x or z not a number, or more than half `world.size` from the middle, and a truck stands on the
+  garage forecourt by the rule a bought one uses (`forecourtSpot`; no garage in the land: by the depot), a boat
+  where her kind floats her (`cross.spot`), a free sled trailer as a truck, a hitched one behind its truck. `bog`
+  and `safe` of a moved record are dropped. A saved trailer that is an array is no trailer. A sound record is not
+  touched.
+- **Test**: new `x2_records_sound.mjs`, 32 checks: ALL PASSED, page errors none.
+  1. a sound save (one truck parked at 1500, -900): uid, x, z, yaw to the digit, `seq` as saved.
+  2. five records (v1 twice, one with no uid, one with the number 7, v9; positions null/"abc", 1e12, 5000, two
+     sound; `seq` 0): 5 of 5 kept, uids v1 v10 v11 v12 v9, `seq` 12; the three bad ones 8.0 / 8.0 / 11.0 m from the
+     garage on plowed ground, nearest pair 10.3 m apart; the two sound ones exactly as saved; the next truck bought
+     is v13; saved and loaded again nobody moves or is renamed.
+  3. at the wheel of the v1 saved at 1e12 with a twin v1: you are in the first, 8.0 m from the garage, 0.03 m off
+     the snow, no NaN; the twin is v3 where it was saved.
+  4. the trailer: free at -1e12 / null -> 8.0 m from the garage, 10.3 m clear of the truck; hitched with its
+     position gone -> 6.7 m behind its truck.
+  5. a skiff saved at 1e12 with a truck's uid: her own uid, lying on the sea inside the land.
+  The tester's `x2_buy_hostile_t1_beta`: 2 FAIL -> 0.
+- **Gate** (one run, 12 scenarios): smoke, x1_save, x2_records_sound, x2_buy_hostile_t1_beta,
+  x2_fleet_hostile_records_beta, x2_fleet_hostile_probe_beta, x2_haul, x2_swap_twotrucks_beta, x14_skiff, x16_carry,
+  x16_machines: each exit 0, fails 0, page errors none. x2_haul_hostile_save_beta in that run: exit 13, the page
+  never came back from its first reload (no FAIL line, no page error). Run alone it booted and failed three lines
+  on its `array` case (a trailer saved as `[1,2,3]` loads as a trailer with no pose; by the code it does on main
+  too, NOT run on main to prove it): fixed with one line, then alone: exit 0, 58 ok. After that line a second run of smoke, x1_save,
+  x2_records_sound, x2_buy_hostile_t1_beta: each exit 0, fails 0, page errors none; the other eight were NOT run
+  again on the final tree.
+  Origin moved by playtest reports only (0462-0464) before the push: no code, no re-run.
+- **Not verified**: no still looked at (the three trucks stand on spots a bought truck gets; numbers only); the
+  proving ground (no garage: the depot fallback is by code reading, not run); a duplicate uid ACROSS two lands
+  (the carried truck's own name is the only legit case and it is spliced out); what tlx-plow keeps under the old
+  name of a renamed twin (a blade filed under `v1` stays with the first v1); the sled's own saved position
+  (`state.sled`) is still only made a number, not brought onto the land; the gate hang on
+  x2_haul_hostile_save_beta was not reproduced or explained (seen once, with script-load resets in the runs
+  around it).
+- **Next**: 0460 #1-#4 (bonds at a crossing), triage 0462-0464, then 16.2d.
+
 ## 2026-12-02 10:45 — beta fix 0458 #4: on touch the blade keeps its button on the garage forecourt; v327, tlx-plow v42, tlx-vehicles v48 (G4) — 3a55ee7
 
 Triage: reports 0456-0459 read. Last triaged report 455 -> 459.
