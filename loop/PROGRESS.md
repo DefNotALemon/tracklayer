@@ -22,6 +22,49 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 13:20 — 16.2d2 landed: the audit table of all 33 systems against the lands, held by a test; no script change (G4) — cf5d733
+
+Triage: reports 0467-0469 read. Last triaged report 466 -> 469.
+- 0467 (16.2c bonds rerun): 0460 #1-#4 confirmed fixed. Nothing new.
+- 0468 (4.2c2b street heap rerun): no game bug. #2 POLISH (`x4_streetheap` section B reads after a fixed
+  `sleep(3200)` and fails under load while the pile is still being laid; the tester's fix: poll `pend < 0.05`):
+  left listed, NOT done here.
+- 0469 (16.2d1 clockOn break test): no BLOCKER, no BUG. #2 POLISH (`clockOn` walks 800 days at most, the rest in
+  one jump): left listed; no crossing is years long.
+- So the pass took the next unticked slice, 16.2d2.
+
+- **Built**: no game code. `tools/playtest/scenarios/x16_sysaudit.mjs` and the table in EXPANSION.md under 16.2d2
+  (five columns: lands, weekly books, the clock between Mondays, saved positions). The flags, the lands and the
+  positions are read off the running game by the scenario; the clock column is from reading each file's catch-up
+  line (roads, cars, lights, trails, staff, prop, housing, boats, plow's `conH`, armed, raids). NOT read: the
+  clocks of news, folk, gifts, rig, and how far gram catches up; the table says so in those rows.
+- **Found**: nothing to fix. 33 systems: 11 go with the rider, 22 are the Nordkinn's. Seven have a `monday`; five
+  say `mondayAway` (plow, police, housing, staff, prop) and those are the five `x16_books` runs with money in them,
+  so that was all of them; lights and trails wait and catch up at home. Nine can hold a position in the save. Of
+  the rider systems only vehicles holds positions that are read back, and it keeps a set per land; the camera
+  writes each photograph's x, z and never reads them.
+- **Test** (`x16_sysaudit.mjs`, 30 checks, ALL PASSED, page errors none, twice: alone and in the gate):
+  1. every system has a row, no row is stale, `monday` / `mondayAway` / `away()` are the table's.
+  2. at home (pickup, sled trailer, skiff, one photograph): 125 positions in the save (vehicles 3, rig 3, armed 5,
+     raids 3, gram 110, camera 1), all of the table's systems, finite, inside the square, 124 on land and the
+     skiff afloat.
+  3. abroad: 11 on, 22 off; every off system byte-equal to the save; home's machines under `lands.nordkinn`
+     where they stood; `TLX.monday` ran plow, police, housing, staff, prop once each and no other, no throw, no
+     logged error, scene children +0, tablet apps +0; the 17 other off systems untouched; no Map layer pins a
+     point of home (one pin there, the landing's dock); an hour of the clock and a save: still untouched.
+  4. home again: the fingerprint; the 10 positions of vehicles, rig, raids and camera exactly where they were,
+     the ground under each machine the same to a centimetre; all 125 on the Nordkinn's ground; the Map pins the
+     machines again.
+- **Gate**: one run on the tree as landed: smoke, x1_save, x16_sysaudit, x16_books, x16_monday each exit 0, fails 0, page errors none once.
+- **Not verified**: that the scenario fails when a system is added with no row (the check is three lines; it was
+  NOT tried with a fake system); plow's street heap, the police's last sighting and the trails' open rescue (in
+  the table from the code; none was in the test save, so none was carried out and back); money on the Monday
+  abroad (this save moved $0; `x16_books` and `x16_monday` hold the sums); the real crossing (the trip is two
+  planted reloads, as in `x16_books`); pad, touch and stills (no control, no picture: nothing a player sees
+  changed).
+- **Next**: 16.2d3 (long absences: the lamp's 14-day cap, the trails' 72 hours, the roads' long sleep, the road
+  record's income away).
+
 ## 2026-12-02 12:55 — 16.2d1 landed: a crossing longer than a day settles every day on the way; v329, tlx-property v6 (G4) — 720111d
 
 Triage: report 0466 read. Last triaged report 465 -> 466.
