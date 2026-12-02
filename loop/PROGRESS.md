@@ -48,8 +48,8 @@ Triage: reports 0474, 0475 read. Last triaged report 473 -> 475.
   table's trails row, the decision, the Status row.
 - **Found on the way**: the first gate run's walk did NOT match the month lived (95 visits against 87). The save at
   each Monday at home rounds the live segments to a thousandth and the walk did not save; one rounding flipped a
-  skier's choice and the dice ran apart. With `tidy()` in the walk: equal in 6 runs of 6 (4 quick runs, 1 alone
-  before it by luck is not counted, the final gate's, and the real trip in it).
+  skier's choice and the dice ran apart. With `tidy()` in the walk: equal in 5 runs of 5 (4 quick runs and the
+  final gate's; a run before it that also came out equal is not counted).
 - **After** (`x16_awaytrails.mjs`, 27 checks, all passed, page errors none; the final gate's run): the jump is the
   control to the dollar, the visit, the statement line and the dice: 82 visits, 197.3 skier-km, $301; one note
   ("82 visits, 197 skier-km on your 2 trails. Paid on the 4 Mondays in it: $500, power for the lamps −$146. Now
