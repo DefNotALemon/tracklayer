@@ -7317,6 +7317,53 @@ window.TLSLOT = SLOT;
 const CROSS = { busy: false, cardMs: 3200, arr: null, KEY: "tracklayer.cross.v1" };
 const CROSS_HOW = { mod: { say: "By the mod menu's door", fare: 0 } };
 function crossHours(a, b) { const A = REGIONS[a], B = REGIONS[b]; return Math.max(1, Math.round(Math.abs(((A && A.sail) || 0) - ((B && B.sail) || 0)))); }
+/* ---- what you leave behind (16.2c).
+   What you have in hand belongs to the land you are in: a parcel is for a door there, a booking is for people there,
+   a rescue case lies on that fell. None of it can cross, so each thing is settled by its own rule before the
+   crossing's save, and the player is told what that is before the second press (the Travel row's line), on the card
+   and once more in the arrival line's second toast (the card is readable for about 2.4 s).
+   "In hand" is what crosses with YOU: GS.load of the machine that makes the crossing (the sled, or the truck or boat
+   you are at the wheel of, and then the parked sled's load too: its record goes with the truck; VEH.crossLoads says
+   which), the claims, an aurora tour, a grooming job, a recovery call, a
+   rescue case. What lies in a machine you leave parked stays in it (tlx-vehicles saves a parked record's load) and
+   is there when you come back. The mail in your pack is saved and goes with you: every land's landing takes it.
+   The rules:
+   - a load aboard goes back to its shipper. Its bond comes back unless delivering it now would have lost it too:
+     under 30% condition, or a priority run (the clock was the job). No pay, no delivery counted;
+   - something bought on Bytteboden goes back to the seller's shed, to be collected again (blackout's rule);
+   - a claim and a booking are let go, free: no bond had been paid;
+   - tourists aboard get a lift back, no fare (blackout's rule); a grooming job and a recovery call are given up;
+   - a rescue case is handed to the next crew: reputation -4 (sarHandOver's rule).
+   crossLeave() only reads: { n, back, kept, rep, text }. crossLeave(true) applies what the save holds (cash, the
+   rescue record, a crate's state, the load of the machine that crosses) and empties your hands; .undo() puts it all
+   back when the save did not fit, .done() ends the calls that have things standing in the world (only once the
+   crossing is certain). */
+function crossLeave(apply) {
+  const say = [], arrs = (VEH.crossLoads ? VEH.crossLoads() : [GS.load]).filter(Array.isArray), load = [].concat(...arrs), mine = load.filter(j => j && !j.school && !j.tut);
+  let back = 0, kept = 0, rep = 0;
+  const c = SAR.cur && !SAR.cur.school && !SAR.cur.res ? SAR.cur : null;
+  if (c) { rep = 4; say.push(`${c.name} is handed to the next rescue crew (reputation −4)`); }
+  if (GS.rescueJob) say.push("the recovery call is given up, no pay");
+  if (GS.tour) say.push("your tourists get a lift back, no fare");
+  const crates = mine.filter(j => j.crate), goods = mine.filter(j => !j.crate);
+  for (const j of goods) if (j.bond) { if (j.priority || j.cond < 30) kept += j.bond; else back += j.bond; }
+  if (goods.length) say.push(`${goods.length === 1 ? "the " + String(goods[0].cargo).toLowerCase() + " aboard goes" : goods.length + " loads aboard go"} back to ${goods.length === 1 ? "its shipper" : "their shippers"}, unpaid${back ? `, ${fmtCash(back)} in bonds returned` : ""}${kept ? `, ${fmtCash(kept)} in bonds kept` : ""}`);
+  for (const j of crates) say.push(`the ${String(j.cargo).toLowerCase()} goes back to the seller's shed`);
+  const cl = GS.claims.filter(j => j && !j.tut), book = cl.filter(j => j.tour).length, held = cl.length - book;
+  if (held) say.push(`${held === 1 ? "the job you claimed is" : held + " jobs you claimed are"} let go`);
+  if (book) say.push("the aurora booking is cancelled");
+  if (GS.groomJob) say.push("the grooming job is given up, no pay");
+  const out = { n: say.length, back, kept, rep, text: say.length ? "You leave behind: " + say.join("; ") + "." : "" };
+  if (!apply) return out;
+  const was = { cash: GS.cash, rep: SAR.rep, lost: SAR.lost, arrs: arrs.map(a => [a, a.slice()]), claims: GS.claims, groom: GS.groomJob, tour: GS.tour, tourHere: GS.tourHere, crates: crates.map(j => [j.crate, j.crate.state]), sel: JOBT.sel };
+  GS.cash += back;
+  if (c) { SAR.rep = clamp(SAR.rep - 4, 0, 100); SAR.lost++; }
+  for (const j of crates) j.crate.state = "wait";
+  for (const a of arrs) a.length = 0; GS.claims = []; GS.groomJob = null; GS.tour = null; JOBT.sel = null;
+  out.undo = () => { GS.cash = was.cash; SAR.rep = was.rep; SAR.lost = was.lost; for (const [a, items] of was.arrs) { a.length = 0; for (const j of items) a.push(j); } GS.claims = was.claims; GS.groomJob = was.groom; GS.tour = was.tour; GS.tourHere = was.tourHere; for (const [h, st] of was.crates) h.state = st; JOBT.sel = was.sel; };
+  out.done = () => { try { sarAbort("cross"); rescueAbort(); applyLoadout(); } catch (e) { } };
+  return out;
+}
 function travelWhy(id, how) {
   if (typeof id !== "string" || !Object.prototype.hasOwnProperty.call(REGIONS, id)) return "No such land.";
   if (id === RG.id) return "You are there.";
@@ -7325,7 +7372,7 @@ function travelWhy(id, how) {
   if (SCHOOL.on) return "Finish the course first.";
   { const w = VEH.crossWhy ? VEH.crossWhy() : VEH.cur && !FOOT.on ? "Get out first." : ""; if (w) return w; }   /* 16.2b1: the sled strapped on its trailer; 16.2b2a: the truck you are in crosses with you; 16.2b2b1: so does the boat you steer; 16.2b2b2a: and a truck with a plow blade on */
   const H = CROSS_HOW[how] || CROSS_HOW.mod;
-  if (H.fare > GS.cash) return `The fare is ${fmtCash(H.fare)}.`;
+  if (H.fare > 0 && H.fare > GS.cash) return `The fare is ${fmtCash(H.fare)}.`;   /* beta 0451 #1: with cash below zero a free door said "The fare is $0." */
   return modBusy();
 }
 function travel(id, how) {
@@ -7336,17 +7383,19 @@ function travel(id, how) {
   TABLET.close(true);
   if (VEH.crossOut) VEH.crossOut(id);                                   /* 16.2b1: on foot beside a truck: it stays, the sled is yours again. 16.2b2a: at its wheel: it is noted to cross with you */
   const withYou = VEH.crossSay ? VEH.crossSay() : "";
+  const lv = crossLeave(true);                                          /* 16.2c: what is in hand is settled by its own rule, before the save */
   GS.cash -= fare;
   GS.hour += hrs; CAL.tick();                                           // a midnight on the way settles here, before the save
   TLX.setRegion(id); save();
   let kept = false;
   try { const d = JSON.parse(localStorage.getItem("tracklayer.save.v2") || "null"); kept = !!(d && d.x && d.x.region === id); } catch (e) { }
-  if (!kept) { TLX.setRegion(from); GS.cash += fare; CROSS.busy = false; if (VEH.crossBack) VEH.crossBack(); save(); toast("No room to save the game: the crossing is off.", "warn"); return false; }
+  if (!kept) { TLX.setRegion(from); GS.cash += fare; lv.undo(); CROSS.busy = false; if (VEH.crossBack) VEH.crossBack(); save(); toast("No room to save the game: the crossing is off.", "warn"); return false; }
   SLOT.lock = true;
-  try { localStorage.setItem(CROSS.KEY, JSON.stringify({ from, to: id, how: CROSS_HOW[how] ? how : "mod", hrs, fare })); } catch (e) { }
+  try { localStorage.setItem(CROSS.KEY, JSON.stringify({ from, to: id, how: CROSS_HOW[how] ? how : "mod", hrs, fare, left: lv.text })); } catch (e) { }
   GS.dead = true;                                                       // hands off: the game on screen is no longer the saved one
+  lv.done();
   const n = CAL.now();
-  $("blackMsg").innerHTML = `<b>THE CROSSING</b>To ${to.town}. ${H.say}: ${fare ? fmtCash(fare) + " fare" : "no fare"}, ${hrs} hour${hrs === 1 ? "" : "s"} on the clock. You land ${n.label}, ${fmtTime(GS.hour % 24)}.${withYou ? " " + withYou : ""}`;
+  $("blackMsg").innerHTML = `<b>THE CROSSING</b>To ${to.town}. ${H.say}: ${fare ? fmtCash(fare) + " fare" : "no fare"}, ${hrs} hour${hrs === 1 ? "" : "s"} on the clock. You land ${n.label}, ${fmtTime(GS.hour % 24)}.${withYou ? " " + withYou : ""}${lv.text ? `<span>${tabEsc(lv.text)}</span>` : ""}`;
   $("black").hidden = false;
   setTimeout(() => SLOT.reload(), CROSS.cardMs);
   return true;
@@ -7362,7 +7411,9 @@ function crossArriveLine() {
   const a = CROSS.arr, q = RG.quayName, h = a.hrs | 0, w = VEH.crossLine ? VEH.crossLine() : "";
   return `${q[0].toUpperCase() + q.slice(1)}: ${CAL.now().label}, ${fmtTime(GS.hour % 24)}. ${h} hour${h === 1 ? "" : "s"} on the crossing.${w ? " " + w : ""}`;
 }
-TLX.travel = (id, how) => travel(id, how); TLX.travelWhy = (id, how) => travelWhy(id, how);
+// what the crossing settled before you left (16.2c), said once more where it can be read: "" when your hands were empty
+function crossLeftLine() { const a = CROSS.arr, t = a && typeof a.left === "string" ? a.left.slice(0, 600) : ""; return t ? t.replace(/^You leave behind:/, "Left behind when you crossed:") : ""; }
+TLX.travel = (id, how) => travel(id, how); TLX.travelWhy = (id, how) => travelWhy(id, how); TLX.travelLeaves = () => { const l = crossLeave(); return { n: l.n, back: l.back, kept: l.kept, rep: l.rep, text: l.text }; };
 // what startRide says when a script is still missing after the page's own tries (LOADMISS, top of this file)
 function loadMissLine() {
   const n = LOADMISS.length, f = LOADMISS.slice(0, 2).join(", ") + (n > 2 ? ` and ${n - 2} more` : "");
@@ -15000,6 +15051,19 @@ function newGame() {
   restat(); GS.fuel = GS.cap; applySettings(); save();
 }
 function titleWipe() {
+  /* 16.2c: a new game from another land's title menu. newGame() would write a Nordkinn game from a page that shows
+     the other land (its sites in the market, its landing as the spawn) and RIDE would play it there. So the save is
+     taken away under the slot lock and the page loads again: no save boots the Nordkinn and a first game, as an
+     empty slot does. Settings, paint and the slot's name stay. */
+  if (RG.id !== TLX.HOME) {
+    if (SLOT.lock) return;
+    SLOT.lock = true;
+    try { const ix = SLOT.idx(); localStorage.removeItem("tracklayer.save.v2"); localStorage.removeItem("tracklayer.slot." + ix.cur); localStorage.removeItem("tracklayer.save.v1"); localStorage.removeItem(CROSS.KEY); if (ix.m[ix.cur]) { ix.m[ix.cur].played = 0; ix.m[ix.cur].pic = ""; ix.m[ix.cur].place = ""; SLOT.put(ix); } } catch (e) { }
+    const q = $("tPanel"); q.className = "tpanel fresh"; q.innerHTML = `<p>New game. First of November at Kjøllefjord.</p>`;
+    TT.mode = "fresh"; TT.sel = 0;
+    setTimeout(() => SLOT.reload(), 1700);
+    return;
+  }
   newGame();
   const p = $("tPanel"); p.className = "tpanel fresh"; p.innerHTML = `<p>New game. First of November at Kjøllefjord.</p>`;
   TT.mode = "fresh"; TT.sel = 0;
@@ -15050,6 +15114,7 @@ function startRide() {
   if (TUT.stage < 99) tutStart(); else if (!CROSS.arr && rejoinRoll()) rejoinRide();
   if (CROSS.arr) setTimeout(() => toast(crossArriveLine(), "good"), 1300);   // off a crossing (16.2a): the arrival line, not the welcome
   else setTimeout(() => { const f = ferryInfo(); toast(`Welcome to ${RG.town}. ${f.st.s === "in" ? "The ferry's in." : f.c ? `Next ferry sails ${fmtTime(f.c.dep)}.` : ""}`); }, 1300);
+  if (CROSS.arr && crossLeftLine()) setTimeout(() => toast(crossLeftLine(), "warn"), 2600);   /* 16.2c: and what was settled before you left */
   if (LOADMISS.length) setTimeout(() => toast(loadMissLine(), "warn"), 4200);   // beta 0442 #2: said once the welcome or the arrival line has had its turn
   if (innerWidth <= 640 || TC.on) $("help").hidden = true;
   canvas.focus();
@@ -19066,8 +19131,8 @@ function modTravelPage() {
   const rows = [{ head: true, label: "You are in " + RG.town }], now = performance.now();
   for (const id of Object.keys(REGIONS)) {
     if (id === RG.id) continue;
-    const R = REGIONS[id], why = travelWhy(id, "mod"), hrs = crossHours(RG.id, id), armed = !why && MOD.cross && MOD.cross.id === id && now - MOD.cross.t < 8000;
-    rows.push({ label: R.name, sub: why || `${hrs} hour${hrs === 1 ? "" : "s"} on the clock · no fare`, val: why ? "" : armed ? "PRESS AGAIN" : "CROSS", on: !!armed, go: () => modCross(id) });
+    const R = REGIONS[id], why = travelWhy(id, "mod"), hrs = crossHours(RG.id, id), armed = !why && MOD.cross && MOD.cross.id === id && now - MOD.cross.t < 8000, lv = why ? null : crossLeave();
+    rows.push({ label: R.name, sub: why || `${hrs} hour${hrs === 1 ? "" : "s"} on the clock · no fare${lv.n ? ". " + lv.text : ""}`, val: why ? "" : armed ? "PRESS AGAIN" : "CROSS", on: !!armed, wrap: true, go: () => modCross(id) });   /* wrap: what you leave behind is read whole, not cut at the panel's edge (16.2c) */
   }
   return { title: "Travel", rows };
 }
@@ -19148,7 +19213,7 @@ function renderGod() {
   rows.forEach((r, i) => {
     if (r.head) { const h = document.createElement("div"); h.className = "mhead"; h.textContent = r.label; box.appendChild(h); return; }
     const b = document.createElement("div"); b.setAttribute("role", "button");
-    b.className = "row" + (i === MOD.sel ? " sel" : "") + (r.on ? " on" : "");
+    b.className = "row" + (i === MOD.sel ? " sel" : "") + (r.on ? " on" : "") + (r.wrap ? " wrap" : "");
     const val = r.adj ? `<span class="val adj"><i data-d="-1">◀</i><span>${modEsc(r.val)}</span><i data-d="1">▶</i></span>` : r.val ? `<span class="val">${modEsc(r.val)}</span>` : "";
     b.innerHTML = `<span class="main">${r.path ? `<small>${modEsc(r.path)}</small>` : ""}<b>${modEsc(r.label)}</b>${r.sub ? `<em>${modEsc(r.sub)}</em>` : ""}</span>${val}${r.page ? `<span class="chev">›</span>` : ""}`;
     b.addEventListener("click", e => { MOD.sel = i; const d = e.target && e.target.dataset ? +e.target.dataset.d : 0; if (d && r.adj) { r.adj(d); renderGod(); } else modGo(); });

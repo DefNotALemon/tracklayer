@@ -1,5 +1,7 @@
 // Beta (0226): keyboard-drive the stretch (not a puppet) with the blade down; does the credit count from the first metre? Exit 1 if fewer than 80% of lengths on the driven side are marked after one drive.
 import { boot, ev, sleep, done, down, up, reload, shot, sideCam, camOff } from "../lib.mjs";
+// SNOW= sets the stretch's level (default 0.15). At 0.35 the pickup cannot pull away from rest with the blade down (0226 #2, by
+// design: it needs a run at it from the clear road), so the drive never starts and the run sits to its cap (0455 #2).
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const clock = () => ev("gameClock");
@@ -58,7 +60,7 @@ const both = async (id, i, len) => { const s0 = i * SEG + 4, s1 = Math.min(len -
   await ev("TLXPL.road.clear(); true"); await blade(true); await pup(id, s0, s1, 1.5); console.log("   pass1", JSON.stringify(await ev(`JSON.stringify(__rc(${JSON.stringify(id)}, ${i}))`))); await pup(id, s1, s0, 1.5); await blade(false); };
 const stat = i => J(`({ rc: __rc(${aid}, ${i}), sn: __rt(${aid}).st.s[${i}], st: TLXR.status(${aid}), opened: TLX.state("plow").opened })`);
 const bins = () => J(`(() => { const c = TLXPL.road.get(${aid} + ":" + ${A.i}); return c ? { c: c.c, m: c.m.map(a => Array.from(a).join("")) } : null; })()`);
-await ev(`TLXR.setSnow(${aid}, ${+(process.env.SNOW || 0.35)}, ${A.i}); true`); await ev("TLXPL.road.clear(); true");
+await ev(`TLXR.setSnow(${aid}, ${+(process.env.SNOW || 0.15)}, ${A.i}); true`); await ev("TLXPL.road.clear(); true");
 const s0 = A.i * SEG + 6, s1 = (A.i + 1) * SEG - 6;
 await ev(`__put(${aid}, ${s0}, 1, 1.5); true`); await blade(true); await sleep(500);
 let t0 = await clock(), key = null, last = null, trail = [];

@@ -2364,6 +2364,15 @@ function crossOut(to) {
   s.carry = { uid: s.cur, to: String(to || "") };
 }
 function crossBack() { delete S().carry; }
+/* 16.2c: the loads that would make the crossing with you (the crossing settles them before the save), as the live arrays:
+   the machine's you are on or in, and at the wheel of a truck that crosses the parked sled's too (the sled's record goes
+   with the truck, and a parcel in it would be read against the other land's sites and dropped with no word). On foot
+   beside a truck it is the sled's alone: the truck stays (crossOut) with what lies in it. */
+function crossLoads() {
+  const s = S(); if (s.cur == null) return [api.GS.load];
+  let sl = LIVE.get("sled"); if (!sl) { sl = desLoad(s.sled && s.sled.load); LIVE.set("sled", sl); }
+  return api.FOOT.on || carryWhy(curRec()) ? [sl] : [api.GS.load, sl];
+}
 
 TLX.register({
   id: "vehicles", v: 1,
@@ -2372,7 +2381,7 @@ TLX.register({
   init(a) {
     api = a; T = a.THREE; CELL = a.world.cell; HALF = a.world.half;
     landIn();
-    Object.assign(api.veh, { crossWhy, crossOut, crossBack, crossSay, crossLine });
+    Object.assign(api.veh, { crossWhy, crossOut, crossBack, crossSay, crossLine, crossLoads });
     for (const k in KINDS) if (KINDS[k].init) KINDS[k].init(a);                 // other kinds (14.1 boats) set up first: a reload may put you in one below
     _q1 = new T.Quaternion(); _q2 = new T.Quaternion(); _q3 = new T.Quaternion(); _Y = new T.Vector3(0, 1, 0); _X = new T.Vector3(1, 0, 0); _p = new T.Vector3(); _s = new T.Vector3(); _mm = new T.Matrix4();
     const s = S();
