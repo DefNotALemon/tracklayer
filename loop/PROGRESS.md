@@ -22,6 +22,72 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 19:35 — 16.1b2c2 landed: the landing's own look (on the shore on a level bench; a tarred hut with a door and a room, a fuel drum that fills a tank beside it, a seamark, a staked path to the jetty; v318) (G4) — 483cf5e
+
+Triage: report 0433 read (433 now): the tow rope across a night and a swap; two POLISH, no BLOCKER or BUG (the rope
+gone after a night with nothing said, and a re-hook the tester could not explain: both left listed in the report).
+Reports 0434 and 0435 arrived while this pass was building: read, not triaged (N stays 433). 0434 holds. 0435 #3
+(the entry boom of a convoy gate rising for a lone rider before the convoy hour, 2 runs of 3, marked "BUG-ish /
+unverified") is on 3.5c, lane A's: the next pass should take it before 16.2.
+So this pass took lane A's next slice, 16.1b2c2.
+
+- **Test first**: `x16_landing.mjs` run against a `git archive` of origin/main (2d68dd7): 22 failing lines. There
+  the landing was the Nordkinn's red depot shed with its pump, 227 m from the tideline and 11 m up; the jetty 202 m
+  away; no door ring; a tank filled anywhere within 22 m (4 L -> 14.8 L in 3 s, 17 m from where the drum now is).
+- **Built** (tracklayer.js only):
+  1. `landingSpot` + `benchGround`: the landing stands 81 m from the tideline, 2.3 m over the sea, on a bench cut
+     level (27 m flat, blended out by 60 m).
+  2. `look: "landing"` in buildSites: the house at 4.6 x 6 m, tarred, no pump; `landingDress`: firewood, fish
+     boxes, a lamp, the seamark, the drum on its trestle with two standing by, and the door (`intAddRoom`
+     `landinghut`, `landingRoom`: bunk, stove, table, chart; a `WARMX` entry warms you inside).
+  3. The free fill at a depot with a drum is given within 6.5 m of the drum (`DRUM_REACH`, `drumSay`); the
+     arrival line, the panel's second line and the low-fuel warning name it.
+  4. `landingJetty` (after `initExpansion`): a lane of three legs from the door round the hut to the boat kind's
+     jetty, snow stakes down the open leg, a lamp at the jetty's root.
+- **Found while looking at the stills, and fixed before landing**: the first version stood the landing on the
+  shore's own slope (4.1%). The night stills' speedometer read 5 and 6 mph with nobody touching the sled; measured,
+  a sled left idling at the landing's spot with its rider aboard ran 49 m toward the water in 19 s of game clock
+  (0.02 m/s on main's 3.3% shelf). The bench is the fix: 0.1 m in 18 s. The test now holds the sled there 12 s.
+- **Numbers** (`x16_landing.mjs`, 41 checks): 22 failing lines on main -> 0. Shore 227 m -> 81 m; jetty 202 m ->
+  70 m, 3.2 m of sea off its end; slope at the sled's spot 0.041 -> 0.000; yards 1 -> 4; a tank beside the drum
+  4 L -> full, cash unchanged; 18 m from it 4 L -> 4.0 L; inside the hut with the sled 420 m off warmth 40 -> over
+  41 in 3.5 s; the lane 68 m, 73 of 73 samples trodden. Home before and after: ground `8448a19c`, fresh `ef41096f`,
+  bio `8d258bbe`, 20 sites, 3,965 yards; the quay fills 3 L -> over 4 L in 2.5 s from 15 m.
+- **Gate** (one run each, NOSTILLS): smoke, x1_save, x16_landing, x16_proving, x16_ways, x16_boats, x16_words,
+  x16_audit, x16_region, x16_monday, g2_iexit: each exit 0, fails 0, page errors none. Comments and the `?v=` were
+  edited while that gate ran, so x16_landing (with stills), smoke and x1_save were run again on the final tree:
+  each exit 0, fails 0, page errors none. Not run: x16_books, the `_break` scenarios, ui_responsive (the panel's new second line is 36
+  characters, longer than "Warm up and refuel", and shows only at a landing), any x14 scenario (tlx-boats is not
+  touched; its jetty moved with the landing).
+- `x16_proving` step 3 was changed with the game: it allowed one yard, the lane adds three (`yards <= 4`).
+
+Stills looked at (`~/.hermes/cache/scratch/tlloop/a20/r6/`, before: `a20/r0/b01_noon_hut`): `01_hut_drum` (the
+hut level on the bench, drum and trestle, lamp, the sled at 0 mph, stakes at the left), `02_drum_close`,
+`03_landing_wide` (hut, seamark, the jetty beyond), `04_from_the_water` (jetty, lamp, hut and seamark behind),
+`07_way_to_the_jetty` (the stakes down to the jetty), `06_hut_inside`, `11_hut_drum` and `14_from_the_water` at
+night (windows lit, two pools of lamp light, aurora), `05_fell_skyline`.
+
+Seen and not fixed:
+- The lane is not visible as a trodden line: the whole yard is plowed white. The stakes carry it.
+- The lamp is the town's street lamp, a white post by day. A landing wants its own.
+- The gable end reads pale tan in low sun beside the dark eave wall (`01`, `02`); dark at night. Not looked into.
+- The red jerry can by the trestle is a plain cube.
+- The hint "the hut's door is 7 m off: get off and walk in" stays on while you sit at the drum, because the
+  sled's own spot is that near the door. True, but it is on screen all the time you fuel.
+- White lumps far along the shore and at sea (`04`, left edge): still not identified.
+
+Not verified: the door and the drum by a pad or by touch (neither needs a button; the lines were read on a
+keyboard profile only); a truck or the skiff's own fill at the landing after the change (`shoreS === depot` still
+fills a boat tied at the jetty: not run); the low preset; the bench and lane in the snow-free seasons; what the
+bench's rim looks like from close (it adds up to about 7% to the shore's slope over 33 m; seen only in the wide
+still); the 8 m skyline steps from 1 km in (the slice asked for a look "once the landing is dressed": from the
+landing there are none to see).
+
+No README change: no player can reach another land yet.
+
+Next for lane A: beta 0435 #3 (convoy boom before the hour), then 16.2 (travel and what stays where; carries the
+boat-record items: a boat afloat at home, beta 0432 #2/#3).
+
 ## 2026-12-01 18:50 — 16.1b2c1 landed: the other two ways to ride abroad, and three things the Nordkinn left behind there (no wood on another land's fell, no NO FERRY under the minimap, a mail sack is not handed in at a landing; v317) (G4) — 4aa4d5c
 
 Triage: reports 0431-0432 read (432 now). 0431 the used blades hold on v316. 0432 the boat kind abroad holds; its
