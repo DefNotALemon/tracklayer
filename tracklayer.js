@@ -7326,6 +7326,27 @@ window.TLSLOT = SLOT;
 const CROSS = { busy: false, cardMs: 3200, arr: null, KEY: "tracklayer.cross.v1" };
 const CROSS_HOW = { mod: { say: "By the mod menu's door", fare: 0 } };
 function crossHours(a, b) { const A = REGIONS[a], B = REGIONS[b]; return Math.max(1, Math.round(Math.abs(((A && A.sail) || 0) - ((B && B.sail) || 0)))); }
+/* ---- the clock moved on by hours at once (16.2d1): a long crossing.
+   CAL.tick() fires the day hooks ONCE for a change of day, however many days went by, with the day it is now: fine
+   for a frame, wrong for a jump. A crossing of 80 hours that left on a Sunday evening and landed on a Thursday
+   fired one hook, for Thursday: Monday's wages, rent and statements were never settled (the hooks ask "is today a
+   Monday"), and the cabins counted one night for four. clockOn(hrs) walks the clock to each midnight on the way and
+   ticks there, so every day's hooks run once, in order, each with its own date and with GS.hour inside that day
+   (hooks read the clock themselves: the polar night, a system's own day count), as the season skip settles its
+   weeks. The hours add up to exactly hrs. A summer skip met on the way (CAL.summerSkip moves CAL.off, the time of
+   day stays) does not stop the walk. Hoisted: travel() is reachable from the mod menu at any time. Returns the
+   number of days it ticked through. */
+function clockOn(hrs) {
+  let left = +hrs; if (!isFinite(left) || left <= 0) { CAL.tick(); return 0; }
+  let days = 0, guard = 0;
+  while (left > 1e-9 && guard++ < 800) {
+    const tod = ((CAL.abs() % 24) + 24) % 24, step = Math.min(left, 24 - tod + 1e-6), d0 = CAL.dayIndex();
+    GS.hour += step; left -= step; CAL.tick();
+    if (CAL.dayIndex() !== d0) days++;
+  }
+  if (left > 0) { GS.hour += left; CAL.tick(); }
+  return days;
+}
 /* ---- what you leave behind (16.2c).
    What you have in hand belongs to the land you are in: a parcel is for a door there, a booking is for people there,
    a rescue case lies on that fell. None of it can cross, so each thing is settled by its own rule before the
@@ -7408,7 +7429,7 @@ function travel(id, how) {
   const withYou = VEH.crossSay ? VEH.crossSay() : "";
   const lv = crossLeave(true);                                          /* 16.2c: what is in hand is settled by its own rule, before the save */
   GS.cash -= fare;
-  GS.hour += hrs; CAL.tick();                                           // a midnight on the way settles here, before the save
+  clockOn(hrs);                                                         // every midnight on the way settles here, one day at a time, before the save (16.2d1)
   TLX.setRegion(id); save();
   let kept = false;
   try { const d = JSON.parse(localStorage.getItem("tracklayer.save.v2") || "null"); kept = !!(d && d.x && d.x.region === id); } catch (e) { }

@@ -543,6 +543,10 @@ TLX.register({
     try { placeAll(); } catch (e) { console.error("TLX prop places", e); }
     if (api.TABLET && api.TABLET.addLayer) api.TABLET.addLayer("depots", () => ownedP().filter(l => l.at).map(l => ({ x: l.at.x, z: l.at.z, name: (l.short || l.name).toUpperCase(), kind: "depot" })));
     if (api.SEASON && api.SEASON.addBill) api.SEASON.addBill({ name: "Properties: summer lets", perWeek: () => ownedP().reduce((q, l) => q + l.rent * 7 * 0.5, 0) });
+    // 16.2d1: at home too the nights are counted at each midnight, not only from step(): a crossing of several days
+    // walks its midnights with no frame between them (clockOn in tracklayer.js), and step()'s count afterwards is
+    // capped at PROP.nightsMax. nights() keeps its own day count, so the two never count a night twice.
+    if (a.CAL && a.CAL.onDayChange) a.CAL.onDayChange(() => { try { nights(); } catch (e) { console.error("TLX prop nights", e); } });
   },
   // 16.1b2a: abroad the guests still come. The rooms' dirt and the caretakers' rounds wait for your return (step()
   // catches up then); the nights are counted at each midnight as at home and the lets are banked on Monday.

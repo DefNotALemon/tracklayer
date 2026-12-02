@@ -63,7 +63,9 @@ ok(home.x.region === "nordkinn" && home.hour === 21, "1 it is a Nordkinn save");
 // 2: the control at home
 errors.length = 0;
 await reload(home); await ev(SETUP); await sleep(1000);
-await ev("GS.hour += 6; true"); await sleep(2500);
+// (16.2d1: lived as play lives them, the frame after midnight settling the Monday at midnight; one jump of six hours
+// settled it at 03:00 and paid three more hours of wages on that statement than the crossing's walk does)
+{ const h2 = await J("GS.hour"); await ev("GS.hour = 24.002; true"); for (let t = 0; t < 40 && (await J("window.__mon.length")) < 1; t++) await sleep(150); await ev(`GS.hour = ${h2} + 6; true`); await sleep(2200); }
 const ctl = await J(`({ mon: window.__mon.length, r: ${RIDER} })`);
 console.log("2 control", JSON.stringify(ctl));
 ok(ctl.mon === 1 && ctl.r.wages.length === 1 && ctl.r.wages[0] > 0, "2 at home the six hours pass one Monday and it pays the wages once ($" + ctl.r.wages[0] + ")");
@@ -95,8 +97,8 @@ await ev("save(); true");
 const after = JSON.parse(await stored());
 ok(why.region === "nordkinn" && !why.busy && !why.lockNow && why.h >= 21 && why.h < 21.2 && why.asked === 0 && !why.black && after.x.region === "nordkinn" && after.hour >= 21 && after.hour < 21.2 && after.cash === JSON.parse(before).cash, "3 and nothing changed: the land, the clock, the cash, no card, no reload asked");
 await sleep(600);
-const said3 = await J("window.__tsaw.concat((TOASTQ || []).map(t => t.msg))");   // shown, or waiting its turn: four toasts show at once, and after a reload the first slots can be taken for 3.4 s
-ok(said3.some(t => /No such land/.test(t)) && said3.some(t => /Get out first/.test(t)), "3 the refusals are said (" + said3.filter(t => /land|Get out|there/.test(t)).join(" | ") + ")");
+const said3 = await J("window.__tsaw.concat((TOASTQ || []).map(t => t.msg), Array.from($(\"toasts\").children).map(c => c.textContent))");   // shown, or waiting its turn: four toasts show at once, and after a reload the first slots can be taken for 3.4 s. The box itself is read too: a toast that left the queue in the last 80 ms is on screen and not yet in the recorder (failed twice under a loaded Mac, 16.2d1)
+ok(said3.some(t => /No such land/.test(t)) && said3.some(t => /Get out first/.test(t)), "3 the refusals are said (" + said3.filter(t => /land|Get out|there/.test(t)).join(" | ") + ")" + (said3.some(t => /Get out first/.test(t)) ? "" : " ALL: " + said3.join(" | ")));
 
 // 4: arm, stale, cross
 errors.length = 0;

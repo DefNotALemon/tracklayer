@@ -63,7 +63,8 @@ ok(home.x.region === "nordkinn" && home.hour === 21, "1 it is a Nordkinn save");
 // 2: the control at home
 errors.length = 0;
 await reload(home); await ev(SETUP); await sleep(1000);
-await ev("GS.hour += 6; true"); await sleep(2500);
+// (16.2d1, as in x16_travel: the midnight is lived first, as a frame in play settles the Monday at midnight)
+{ const h2 = await J("GS.hour"); await ev("GS.hour = 24.002; true"); for (let t = 0; t < 40 && (await J("window.__mon.length")) < 1; t++) await sleep(150); await ev(`GS.hour = ${h2} + 6; true`); await sleep(2200); }
 const ctl = await J(`({ mon: window.__mon.length, r: ${RIDER} })`);
 console.log("2 control", JSON.stringify(ctl));
 ok(ctl.mon === 1 && ctl.r.wages.length === 1 && ctl.r.wages[0] > 0, "2 at home the six hours pass one Monday and it pays the wages once ($" + ctl.r.wages[0] + ")");
