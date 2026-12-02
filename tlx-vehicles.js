@@ -2160,7 +2160,11 @@ function dropGhost(uid) { uid = String(uid); const R = GH.get(uid); if (!R) retu
    move: the sled trailer (with the sled strapped on it, if it is) and a rig on the truck's hitch. The sled is yours in
    every land, so it stands at the landing where it would have stood (or on the deck), with the tank it had. You are
    put back at the wheel by the same lines of init that put you back after any reload in a truck.
-   Still refused, each with its own line: a boat (16.2b2b); a truck wearing a plow blade (the blade's books are the
+   A boat (16.2b2b1): the boat you are at the tiller of crosses the same way, if her kind says how (impl.cross:
+   why(r) refuses, spot() is where she floats in the land you reach: a free berth at its first jetty, else lying off
+   the jetty's end; line(spot) is the arrival's words). No spot (a land with no jetty) and she is left in the set she
+   was filed in, where you left her, and the arrival line says so (CAME.stay).
+   Still refused, each with its own line: a boat whose kind does not say how; a truck wearing a plow blade (the blade's books are the
    Nordkinn's: other systems say so through TLXV.addStay); a truck with something coupled that carries weight (a
    semitrailer on the fifth wheel); the sled strapped on a trailer that is NOT behind the truck you are in.
    crossBack() takes the note away again when the crossing's save did not fit. crossSay() is the card's line before
@@ -2170,7 +2174,7 @@ let CARRY = null, CAME = null;
 const kindOf = r => { const d = byId(r.id); return d ? d.kind : "truck"; };
 function carryWhy(r) {
   if (!r) return "Get out first.";
-  if (KINDS[r.id]) return "Get out first: a boat does not make the crossing yet.";
+  if (KINDS[r.id]) { const K = KINDS[r.id].cross; if (!K) return "Get out first: a boat does not make the crossing yet."; let w = ""; try { w = K.why ? K.why(r) || "" : ""; } catch (e) { w = ""; } return w; }   /* 16.2b2b1: the boat you steer crosses */
   for (const f of STAYS) { let w = ""; try { w = f(r.uid); } catch (e) { w = ""; } if (w) return w; }
   if (xLoad(r.uid).kg > 0) return `What the ${kindOf(r)} is coupled to does not make the crossing yet: uncouple it first, or get out and the ${kindOf(r)} stays here.`;
   return "";
@@ -2201,7 +2205,22 @@ function carryIn() {
   const k = CARRY; CARRY = null; if (!k) return;
   const s = S(), P = api.P, set = k.set;
   const i = Array.isArray(set.owned) ? set.owned.findIndex(r => r && r.uid === k.uid) : -1; if (i < 0) return;
-  const raw = set.owned[i], d = raw && byId(raw.id); if (!d || KINDS[raw.id] || api.tutHidden()) return;
+  const raw = set.owned[i], d = raw && byId(raw.id); if (!d || api.tutHidden()) return;
+  if (KINDS[raw.id]) {                                                          /* 16.2b2b1: a boat floats where her kind says; with no water for her she stays as she was filed */
+    const K = KINDS[raw.id].cross; if (!K || !K.spot) return;
+    let n = null; try { n = K.spot(); } catch (e) { n = null; }
+    if (!n || ![n.x, n.z, n.yaw].every(Number.isFinite)) { CAME = { kind: d.kind, stay: landOn(k.from) }; return; }
+    set.owned.splice(i, 1);
+    const r = Object.assign({ fuel: d.fuel, cond: 100 }, raw, { x: n.x, z: n.z, yaw: wrapA(n.yaw), load: Array.isArray(raw.load) ? raw.load : [] });
+    r.fuel = fuelNum(r.fuel, d.fuel); delete r.bog; delete r.safe; delete r.out; delete r.outBy; delete r.hard;
+    s.owned.push(r);
+    const sl = isO(k.sled) ? k.sled : {};
+    s.sled = { x: P.x, z: P.z, yaw: P.yaw, y: 0, fuel: fuelNum(sl.fuel, 0), bog: null, safe: null, load: Array.isArray(sl.load) ? sl.load : [] };
+    s.cur = r.uid;
+    let line = ""; try { line = K.line ? K.line(n) || "" : ""; } catch (e) { line = ""; }
+    CAME = { kind: d.kind, boat: true, line };
+    return;
+  }
   const tow = isO(set.haul) && set.haul.on === raw.uid, rig = isO(set.rig) && set.rig.on === raw.uid && !tow;
   const o = { x: NUM(raw.x), z: NUM(raw.z), yaw: NUM(raw.yaw) }, n = landSpot(d, tow || rig);
   const move = q => {                                                           // the same place beside the truck, wherever the truck now stands
@@ -2230,6 +2249,8 @@ function crossSay() {
 }
 function crossLine() {
   if (!CAME) return "";
+  if (CAME.stay) return `There is no water here to float the ${CAME.kind}: she stayed ${CAME.stay}, where you left her.`;
+  if (CAME.boat) return CAME.line || `The ${CAME.kind} came across with you.`;
   const w = carryWords(CAME);
   return `${w[0].toUpperCase() + w.slice(1)} came across with you${CAME.strap ? "" : ": your sled stands beside it"}.`;
 }
@@ -2246,7 +2267,7 @@ function landIn() {
     s.owned = mine && Array.isArray(mine.owned) ? mine.owned : []; s.haul = mine && isO(mine.haul) ? mine.haul : null;
     if (mine && isO(mine.rig)) s.rig = mine.rig; else delete s.rig;
     s.cur = null; s.sled = null;
-    if (note) CARRY = { uid: note.uid, sled: note.sled, set: s.lands[was] };  /* 16.2b2a: the truck you drove aboard (carryIn, later in init) */
+    if (note) CARRY = { uid: note.uid, sled: note.sled, set: s.lands[was], from: was };  /* 16.2b2a: the truck you drove aboard (carryIn, later in init) */
   } else if (mine && Array.isArray(mine.owned)) {                               /* a damaged save: a set filed under the land the live one is of. Nothing is thrown away */
     if (!Array.isArray(s.owned)) s.owned = [];
     for (const r of mine.owned) if (r && !s.owned.some(q => q && q.uid === r.uid)) s.owned.push(r);
@@ -2295,6 +2316,7 @@ TLX.register({
     _q1 = new T.Quaternion(); _q2 = new T.Quaternion(); _q3 = new T.Quaternion(); _Y = new T.Vector3(0, 1, 0); _X = new T.Vector3(1, 0, 0); _p = new T.Vector3(); _s = new T.Vector3(); _mm = new T.Matrix4();
     const s = S();
     s.owned = (Array.isArray(s.owned) ? s.owned : []).filter(r => r && byId(r.id)).map(r => Object.assign({ x: 0, z: 0, yaw: 0, fuel: byId(r.id).fuel, cond: 100, load: [] }, r, { load: Array.isArray(r.load) ? r.load : [] }));
+    for (const r of s.owned) { const c = r.cond == null || r.cond === "" ? NaN : Number(r.cond); r.cond = Number.isFinite(c) ? clamp(c, 0, 100) : 100; }   /* beta 0432 #3: a damaged record's condition (null, "abc") is sound, not "as is" (the next save wrote it as 0) */
     for (const r of s.owned) r.fuel = fuelNum(r.fuel, byId(r.id).fuel);          /* beta 0301 #1 / 0308 #2: a damaged save's tank ("abc", NaN, -5, 9999) is a number in 0..the tank's size before anything reads it */
     if (s.sled && typeof s.sled === "object") s.sled.fuel = fuelNum(s.sled.fuel, 0);
     if (s.sled && !Array.isArray(s.sled.load)) s.sled.load = [];

@@ -7322,7 +7322,7 @@ function travelWhy(id, how) {
   if (SLOT.lock || CROSS.busy) return "Changing games: one moment.";
   if (!started || GS.dead) return "Not now.";
   if (SCHOOL.on) return "Finish the course first.";
-  { const w = VEH.crossWhy ? VEH.crossWhy() : VEH.cur && !FOOT.on ? "Get out first." : ""; if (w) return w; }   /* 16.2b1: the sled strapped on its trailer; 16.2b2a: the truck you are in crosses with you, a boat or a bladed truck does not */
+  { const w = VEH.crossWhy ? VEH.crossWhy() : VEH.cur && !FOOT.on ? "Get out first." : ""; if (w) return w; }   /* 16.2b1: the sled strapped on its trailer; 16.2b2a: the truck you are in crosses with you; 16.2b2b1: so does the boat you steer; a bladed truck does not */
   const H = CROSS_HOW[how] || CROSS_HOW.mod;
   if (H.fare > GS.cash) return `The fare is ${fmtCash(H.fare)}.`;
   return modBusy();

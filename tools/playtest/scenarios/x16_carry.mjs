@@ -1,7 +1,7 @@
 // Expansion 16.2b2a: the truck you drive aboard crosses with you. At the wheel of a wheeled truck the crossing goes:
 // the truck's record moves from the set of the land you leave to the set of the land you reach, set down on clear
 // ground beside the landing with its tank and its dents; the sled trailer on its ball (and the sled strapped on it)
-// and a rig on its hitch come by the same move; you arrive at the wheel. A boat, a truck wearing a plow blade and a
+// and a rig on its hitch come by the same move; you arrive at the wheel. A truck wearing a plow blade and a
 // strapped sled on a trailer that is not behind this truck are refused, each with its own line.
 // Asserts, exit 1 on a failure. Run: tools/playtest/run.sh tools/playtest/scenarios/x16_carry.mjs  (NOSTILLS=1: no stills)
 //  1 at home: two pickups, the sled trailer, a skiff; the refusals at a wheel
@@ -81,14 +81,14 @@ ok(made.t && made.t2 && made.b && made.haul && made.land === "nordkinn", "1 at h
 const T = made.t, T2 = made.t2, B = made.b, H = made.haul;
 {
   const why = await J(`(() => { const o = {}, s = TLXV.state(), pl = TLX.state("plow");
-    FOOT.on = false; TLXV.swapTo("${B.uid}"); o.boat = travelWhy("proving"); o.tb = travel("proving"); TLXV.swapTo(null);
+    FOOT.on = false; TLXV.swapTo("${B.uid}"); o.boat = travelWhy("proving"); TLXV.swapTo(null);
     TLXV.swapTo("${T.uid}"); o.free = travelWhy("proving");
     pl.blades["${T.uid}"] = { id: "b23", cond: 100, throw: "r" }; o.blade = travelWhy("proving"); o.t1 = travel("proving"); delete pl.blades["${T.uid}"];
     s.haul.strap = { x: 0, z: 0.3, yaw: 0 }; o.strap = travelWhy("proving"); o.t2 = travel("proving"); s.haul.strap = null;
     o.after = travelWhy("proving"); TLXV.swapTo(null);
     o.region = TLX.regionSaved(); o.lock = SLOT.lock; o.busy = CROSS.busy; o.cur = s.cur; o.carry = s.carry === undefined ? null : s.carry; return o; })()`);
   console.log("1 why", JSON.stringify(why));
-  ok(/boat does not make the crossing/.test(why.boat) && why.tb === false, "1 at the skiff's tiller the crossing is refused: " + why.boat);
+  ok(why.boat === "", "1 at the skiff's tiller the crossing is allowed too (16.2b2b1: x16_carryboat)");
   ok(why.free === "" && why.after === "", "1 at the pickup's wheel it is allowed (it used to say \"Get out first\")");
   ok(/plow blade/.test(why.blade) && /stays here/.test(why.blade) && why.t1 === false, "1 with a plow blade on the pickup it is refused: " + why.blade);
   ok(/strapped/.test(why.strap) && /not behind this truck/.test(why.strap) && why.t2 === false, "1 with the sled strapped on a trailer that is not on this pickup's ball it is refused: " + why.strap);
@@ -205,7 +205,7 @@ await sleep(3500); await ev(CALM); await sleep(1200);
   errors.length = 0;
   await reload(q2); await ev(CALM); await sleep(1500);
   const b = await J(`({ rg: RG.id, seen: ${SEEN}, home: TLXV.state().lands.nordkinn.owned.map(r => r.uid) })`);
-  ok(b.rg === "proving" && b.seen.cur === null && b.seen.ids.length === 0 && b.home.includes(B.uid) && errors.length === 0, "5 a note for the skiff: she stays on her berth at home" + errs());
+  ok(b.rg === "proving" && b.seen.cur === B.uid && b.seen.ids.length === 1 && !b.home.includes(B.uid) && b.home.length === 2 && errors.length === 0, "5 a note for the skiff: she comes over as a truck would (16.2b2b1), the two pickups stay" + errs());
   const q3 = JSON.parse(JSON.stringify(p)); q3.x.sys.vehicles.s.carry = { uid: T.uid, to: "proving" }; q3.x.sys.vehicles.s.cur = null;
   errors.length = 0;
   await reload(q3); await ev(CALM); await sleep(1500);

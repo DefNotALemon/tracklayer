@@ -84,11 +84,11 @@ const T = made.t, B = made.b, H = made.haul;
   const g = await ev(GTAB("trucks"));
   ok(g && !/a crossing away/.test(g) && /Owned ×1/.test(g), "1 the garage's Trucks tab is as it was: no line about another land");
   const why = await J(`(() => { const o = {}, s = TLXV.state();
-    FOOT.on = false; TLXV.swapTo("${B.uid}"); o.wheel = travelWhy("proving"); o.t = travel("proving"); TLXV.swapTo(null);
+    FOOT.on = false; TLXV.swapTo("${B.uid}"); o.wheel = travelWhy("proving"); TLXV.swapTo(null);
     s.haul.strap = { x: 0, z: 0, yaw: 0 }; o.strap = travelWhy("proving"); o.t2 = travel("proving"); s.haul.strap = null;
     o.ok = travelWhy("proving"); o.region = TLX.regionSaved(); o.lock = SLOT.lock; o.busy = CROSS.busy; o.cur = s.cur; o.fuel = GS.fuel; return o; })()`);
   console.log("1 why", JSON.stringify(why));
-  ok(/Get out first/.test(why.wheel) && /boat/.test(why.wheel) && why.t === false, "1 at the skiff's tiller the crossing is refused (16.2b2a: a truck you are in crosses, x16_carry): " + why.wheel);
+  ok(why.wheel === "", "1 at the skiff's tiller the crossing is allowed (16.2b2a: a truck you are in crosses, x16_carry; 16.2b2b1: a boat, x16_carryboat)");
   ok(/strapped/.test(why.strap) && /straps off/.test(why.strap) && why.t2 === false, "1 with the sled strapped on the trailer it is refused: " + why.strap);
   ok(why.ok === "" && why.region === "nordkinn" && !why.lock && !why.busy && why.cur === null && from(why.fuel, 11, SLED_MAX), "1 and nothing changed: the land, no lock, back on the sled with its own tank (" + why.fuel.toFixed(1) + " L)");
 }
