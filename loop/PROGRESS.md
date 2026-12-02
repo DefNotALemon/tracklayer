@@ -22,6 +22,60 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 00:35 — 16.2b2b2a landed: a truck with a plow blade on crosses with you, and a plow driver whose truck is abroad waits and says so; v324 (G4) — 0e871e1
+
+Triage: reports 0450, 0451 read. No BLOCKER or BUG. Last triaged report 449 -> 451.
+- 0450 #1 POLISH (a skiff with an empty tank arrives with 22 L): the jetty's hose, 14.2b's rule, already logged
+  as "her tank is a floor" in the v323 entry. Left as it is. 0450 #5 (on foot beside a skiff the boat's record
+  was not asserted to stay): `x16_machines` asserts it for the pickup and the skiff. Nothing to build.
+- 0451 #1 POLISH (cash below zero and a $0 fare: "The fare is $0."): real, one line (`H.fare > 0 &&`), left
+  listed for the next pass in tracklayer.js. 0451 #2 unverified by its own account (forced flags that may not be
+  the real names): left listed for 16.2d's audit (crossing while aboard the ferry, while under a sled tow).
+
+Slice: 16.2b2b2 was two passes (the plow's books; then the rig, which is tlx-vehicles' and the garage's), so it is
+split. This is 16.2b2b2a.
+- **Before**: at the wheel of a bladed truck the crossing said "A truck with a plow blade on does not make the
+  crossing yet". Had it gone, `tidy()` at home would have put the blade in the shed ("the truck is gone") and
+  `tick()` would have returned at that blade every frame; the driver would have lost the truck without a word.
+- **Decided**: abroad the blade is on the truck (bolted on; the plow truck's is part of it): model, weight, hull
+  circle, lifted, no control, no cut.
+- **Built**. tlx-plow.js (block comment "a bladed truck that is not on the Nordkinn"): no `addStay`; the load says
+  `own`; `farTruck`, `truckAway`, `homeTrucks`, `FARB`; `tidy()` keeps a far truck's blade and does nothing in
+  another land; `tick()` steps over it; `away(api)` hangs model, load, hull; `crossSays` (the card's and the
+  arrival's sentence, and the driver's name); `pdrRec` reads the Nordkinn's trucks from any land; `pdrTidy`,
+  `pdrKitWhy`, `pdrRun` / `pdrStuck`'s reason, the role's note, the garage's foot line; `conAway`: `aw` -1 and
+  `awT`, the statement's `noT`. tlx-vehicles.js: `TLXV.addSay`, `saysOf` in `crossSay` / `crossLine`, `CAME.uid`,
+  `carryWhy` lets an `own` load through. tracklayer.js: a comment only.
+- **Found and fixed**: since 16.2b1 (v321) `pdrRec` looked for the driver's truck in the land you were in, so a
+  driver in a truck of yours earned nothing on a Monday you spent abroad. `x16_books` 4b had failed on main since
+  then (run on a copy of HEAD before any edit: "4b no driver, record or truck", 2 FAILED) and was in no gate. It
+  passes now; its lookup reads the truck from the Nordkinn's set, where it stands.
+- **Test** (`x16_carryblade.mjs`, 44 checks, new; cannot pass on main, where the wheel is refused): see the slice
+  text in EXPANSION.md. Numbers: the card "The pickup crosses with you. Its Fjellskjær 2.3 rides lashed up: there
+  is no road of yours to plow over there. Ole has no truck for the Gamvik road until it is back."; abroad the
+  blade lifted 0.3 m on the truck, the records 63% left / 91% right, shed 0; Monday abroad with the truck there:
+  $0, 0 L, 0 points, line `away 2, noT 1`; with the pickup at home: $267, 3.09 L, 8.53 points; at home with the
+  truck abroad: 7 stretches due for four hours, driver in, $0, "Ole Mikkelsen cannot go out | Snow on the Gamvik
+  road, and the Fjellvogn you gave them is in the proving ground. They wait."; given the other pickup: out; home
+  again at the wheel: 63% left, the use control drops it. `x16_carry` expects the blade to be allowed.
+- **First run**: all 44 passed; no game change came of the test.
+- **Stills looked at** (`~/.hermes/cache/scratch/tlloop/a_carry2/o1/`): `02_proving_blade` the pickup on dry
+  snow by the landing's hut, the yellow blade on its nose clear of the ground, the lamp bar over the bonnet, the
+  sled beside it, nothing sunk or floating; `03_home_blade_down` the pickup in a Kjøllefjord street with the
+  blade down and the hint "BLADE DOWN · 0 km/h · nothing to cut · throwing left".
+- **Gate** (one run, before the rebase): smoke, x1_save, x16_carryblade, x16_carry, x16_books, x16_machines,
+  x16_monday, x5_plowdriver_mine, x4_blade, x4_plowtruck: each exit 0, fails 0, page errors none. The rebase
+  pulled two playtest reports and no code, so the gate was not run again. Not run: x16_carryboat, x16_travel,
+  the other x4 / x5 scenarios, the `_break` scenarios.
+- **Seen and left**: the truck's tank read 48.9 L abroad from 41 (the landing's drum fills a tank beside it: a
+  floor, as logged); with your only blade abroad the kommune still tenders a road; no line abroad says the use
+  control is the horn there.
+- **Not verified**: the plow truck (factory blade) and a hopper of grit across; pad and touch (no new control);
+  a truck abroad whose driver's record says "out" (a damaged save); the blade's hull circle against a rock abroad.
+- **Next**: report 0452 came in during the pass and is NOT triaged here (the count stays at 451): its #4 is a
+  BUG (low) on lane A's gritter (a damaged save's grit table goes non-finite after spreading) and comes first.
+  Then 16.2b2b2b (the rig left off the sled) with 0451 #1's one line, then 16.2c.
+
 ## 2026-12-02 00:05 — 16.2b2b1 landed: the boat you steer aboard crosses with you (a free berth at the other land's jetty, off its end when both are taken); v323 (G4) — 8fb0f87
 
 Triage: reports 0448, 0449 read. No BLOCKER or BUG. Last triaged report 447 -> 449.
