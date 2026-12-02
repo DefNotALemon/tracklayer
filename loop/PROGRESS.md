@@ -22,6 +22,47 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 21:40 — beta fix 0442 #2 landed: a script that does not load has the page load itself again (twice at most, a crossing's own load included), and what is still missing is named in play; v320 (G4) — f39b564
+
+Triage: reports 0440, 0441, 0442 read (442 now).
+- 0440 (3.5c boom lift): the fix holds. #3/#4 POLISH (the boom comes down 3 s after a rider stops 10 m past it; one
+  creeping out under 1 m/s never lifts it): the boom is not solid, left listed.
+- 0441 (4.1a1 blade abroad): three passes, #3 a test gap (apps not registered abroad). Nothing to fix.
+- 0442 #2 BUG (16.2a, lane A's): taken, below. #3 POLISH (the test's vague message): done with it.
+
+- **Cause**: nothing in the game noticed a `<script>` that failed to load. A lost `tlx-*.js` never registers, so
+  the game ran one system short with no error; on an ordinary load the player is at least at the title menu, but
+  a crossing's reload goes straight into play. Only the test harness retried (lib.mjs).
+- **Built**: index.html's first script (the page's only inline one) lists every script whose load fails
+  (`window.__tlMiss`, a capturing `error` listener) and holds `__tlRetry()`: with something missing and fewer than
+  two tries used (`tracklayer.loadtry` in sessionStorage, cleared by a whole load; no sessionStorage = no retry,
+  never a loop) it reloads the page. tracklayer.js asks it on its first line and returns at once if the page is
+  going: no world, no save read, the crossing's note left for the whole page. The page's `load` asks too if
+  tracklayer.js never ran (the file itself lost). Tries spent: the game runs without the part, `LOADMISS` names
+  it, and `startRide` says, 4.2 s in, "Part of the game did not load (tlx-police.js): the connection dropped. Load
+  the page again to get it back. Your save is kept as it is." ("Close the game and open it again" on the desktop
+  build). The missing system's state rides in the save untouched, as for any system a build does not know.
+- **Test** (`x16_loadretry.mjs`, 29 checks, all pass on the first run and in the gate): a script is failed on
+  purpose through CDP's Fetch domain (new `cdpHooks` in lib.mjs: a scenario can hear CDP events), page loads
+  counted independently. A: a plain reload losing tlx-police.js once: 2 loads, the title menu with 33 of 33
+  systems and the state as saved, count cleared. B: the crossing losing it once: 2 loads, the proving ground in
+  play off the crossing, the note spent only on the whole load, the arrival line said, nothing about a missing
+  part. C: the way home losing it every time: 3 loads and no fourth, tries "2", the Nordkinn in play with the
+  arrival line, one system short (police), the line said, the police state still in the save after a save.
+  D: the next whole load has all 33 with the fine owed as it was, count cleared, nothing said. E: tracklayer.js
+  itself lost once: 2 loads and the game is whole. Not run against main (A fails there by construction: one load).
+- **x16_travel** (0442 #3): steps 5 and 7 name the missing system ids when the count is short.
+- **Gate**: smoke, x1_save, x16_loadretry, x16_travel, i9_slots, x16_proving, ui_responsive: every line exit 0,
+  fails 0, page errors none.
+- **Still** (`~/.hermes/cache/scratch/tlloop/shots/1201-211517-63488/01_part_missing_said.jpg`): the line sits
+  under the arrival line in two rows, whole, clear of the notification banner and the help card.
+- **Not done / not tried**: a real flaky network (only the forced failure); the itch embed and the desktop build
+  (the inline script was not run under either; the desktop shell has no content policy that would stop it, by
+  grep); a phone; the line stays the toast's usual 4.2 s, short for two rows and it is not repeated; a script
+  that loads but is cut short (a syntax error, not a load error) is not caught; three.js lost on a machine with
+  no network costs two quick reloads before the same dead page as before.
+- **Next**: 16.2b (machines have a land).
+
 ## 2026-12-01 21:25 — 16.2a landed: the crossing (the mod menu's Travel page takes you and your sled to the other land and back: six hours on the clock, a Monday on the way settled once, straight into the ride on arrival; v319) (G4) — e2a60b7
 
 Triage: reports 0437, 0438, 0439 read (439 now): no BLOCKER or BUG.
