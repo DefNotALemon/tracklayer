@@ -22,6 +22,61 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 12:55 — 16.2d1 landed: a crossing longer than a day settles every day on the way; v329, tlx-property v6 (G4) — 720111d
+
+Triage: report 0466 read. Last triaged report 465 -> 466.
+- 0466 (3.5a semis rerun): no BLOCKER, no BUG. #1 POLISH (a stale assert in the tester's `x3_semis_break2` step 2:
+  it wants v < 0.5 at the 25 s mark, by when the tanker has stopped, waited and pulled out) and #2 POLISH
+  (`x3_semis_shut_beta` ran past 470 s for the tester): both left listed, NOT looked at here. The 1.33 m pass of a
+  2.5 m tanker round a standing walker is worth a look by whoever next touches tlx-semis.
+- Slice: 16.2d was too wide for a pass (a code change, a 33-system audit, two design decisions). Split in three in
+  EXPANSION.md: 16.2d1 (this), 16.2d2 (the audit table), 16.2d3 (long absences: lamp cap, trails, road record).
+
+- **Before** (measured in the new scenario's step 3, the old jump done by hand: `GS.hour += 80; CAL.tick()` from
+  Sunday 21:00 with two caretakers, a depot cabin, Slettnes and a $100 fine): one day hook, for Thursday; 0 Mondays
+  settled; no wages statement; no cabin or property statement; the fine still $100 (at home: $110); the cabin's
+  nights 1 (at home: a statement with 1 and 3 since); the property's nights 3 (its own cap) for 4. No player could
+  meet it: the two lands lie 6 hours apart, and a six-hour crossing passes one midnight at most.
+- **Built**. tracklayer.js: `clockOn(hrs)` beside `crossHours` (a hoisted function, block comment): walks the
+  clock to each midnight on the way and calls `CAL.tick()` there, so every day's hooks run once, in order, with
+  their own date and `GS.hour` inside that day; `travel()` calls it in place of `GS.hour += hrs; CAL.tick()`.
+  tlx-property.js `init`: `nights()` hooked to the midnight at home as it already was abroad (it ran from the
+  frame's `step()` only, capped at 3 nights a jump; it keeps its own day count, so nothing is counted twice).
+  README: one sentence on the Travel row.
+- **After** (`x16_longway.mjs`, 37 checks, ALL PASSED, page errors none): `clockOn(80)`: four hooks (Mon, Tue,
+  Wed, Thu), each at 00:00 of its own day, the Monday once, 80.000000 hours; wages, the fine ($110), both
+  statements and the nights equal to the same 80 hours lived at home a day at a time. 120 hours more: nine days,
+  a second Monday (wages $130, seven-night statements). The real crossing with `REGIONS.proving.sail = 80`: row
+  and card say "80 hours on the clock", "You land Thu 5 Nov, 05:04", the save that crosses holds the settled
+  books; landed: Thursday, the arrival line, nothing settled again; back at 6 hours: no hook, the fingerprint.
+  Edges: 0, negative, NaN, text, no argument, Infinity move nothing; 3 hours landing on midnight settles it.
+- **A change in an old test, and why**: `x16_travel` step 2 (the control) jumped six hours at home in one go, so
+  its Monday was settled at 03:00 and the wages ran pro rata to 03:00 ($5); the crossing now settles at midnight
+  ($2), as a frame in play does, and the three hours go on the next statement (`paidTo`). The control now lives
+  the midnight first. No money is lost or made: the statement's cut-off moved to where play puts it.
+- **Gate**: one run on the code as landed: smoke, x1_save, x16_longway, x16_books, x16_monday each exit 0, fails 0;
+  x16_travel 3 FAIL in that run: two were the old control (above), the third ("the refusals are said": "Get out
+  first." missing) came twice on this tree and not in one run of origin/main. Its cause by reading `toastPump`
+  (NOT proven: it stopped failing before I could print the list): a toast that left the queue within the
+  recorder's 80 ms is on screen and in neither list, likelier on a loaded Mac; the assert now reads the toast box
+  too. After the test edits, each run alone: x16_travel 43/43 twice, x16_travel_sysids_beta 43/43 (the tester's
+  copy of the same control, given the same change), x16_leave 54/54, x16_machines 41/41, page errors none in each.
+  A second gate run was stopped by me: its smoke sat 7.5 minutes with the Mac at load average 31 (a game, Godot
+  and Parsec were running). x16_carry, x16_carry2, x16_carryblade, x16_carryboat were NOT run on this tree (each
+  makes the six-hour crossing that x16_machines and x16_leave make). Origin moved by a report only before the push.
+- **Stills** looked at: `01_the_card_80h` (the card reads whole, two lines, nothing clipped). `02_landed_thursday`
+  NOT opened.
+- **Harness trap found** (written into the scenario's `fresh()`): lib `reload(save)` stops the page's own `save`
+  but every tlx system holds the real one as `api.save`; a Monday's books written between the plant and the
+  reload put the old page's clock over the planted save (step 5 started on day 9). Setting `SLOT.lock = true`
+  before `reload(save)` stops it.
+- **Not verified**: a crossing through June-October (the summer skip at the first midnight); a crossing the save
+  refuses after days were walked (the clock and the settled days are not put back, as before); pad and touch (no
+  new control); the 640x360 embed; lights, trails and plow roads over a long absence (16.2d3: they do not settle
+  on a day hook); housing with a flat rented during an 80-hour crossing (its own `dayStep` walks days; `x16_books`
+  covers two Mondays abroad, not a multi-day jump); the rented-flat and plow books were not in this save.
+- **Next**: 16.2d2 (the audit table), then 16.2d3.
+
 ## 2026-12-02 12:05 — beta fix 0460 #1-#4: a damaged load's bond and name are read safely at a crossing, a delivery and a blackout; v328 (G4) — b124928
 
 Triage: reports 0462-0465 read. Last triaged report 461 -> 465.
