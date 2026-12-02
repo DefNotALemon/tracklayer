@@ -1324,6 +1324,28 @@
   <div class="tpanel" id="tPanel" role="dialog" hidden></div>
 </div>
 
+<script>
+/* A script that does not arrive (beta 0442 #2). On a dropped connection one of the files below can fail to load, and
+   the game used to start all the same with that part of it silently missing (after a crossing, which loads the page
+   with nobody at the title menu, you were put into play that way). Every script that fails is listed here; tracklayer.js
+   asks __tlRetry() before it does anything (and this page asks at `load` if tracklayer.js itself never ran): the page
+   is loaded again, twice at most (the count lives in sessionStorage and is cleared by a load with nothing missing;
+   no sessionStorage = no retry, never a loop). What is still missing after that is said to the player in play. */
+(function () {
+  var M = window.__tlMiss = [], K = "tracklayer.loadtry", going = false;
+  addEventListener("error", function (e) { var t = e.target; if (t && t.tagName === "SCRIPT" && t.src) M.push(t.src.replace(/[?#].*$/, "").replace(/^.*\//, "")); }, true);
+  window.__tlRetry = function () {
+    if (going) return true;
+    try {
+      if (!M.length) { sessionStorage.removeItem(K); return false; }
+      var n = +sessionStorage.getItem(K) || 0; if (n >= 2) return false;
+      sessionStorage.setItem(K, String(n + 1)); if (+sessionStorage.getItem(K) !== n + 1) return false;
+    } catch (x) { return false; }
+    going = true; location.reload(); return true;
+  };
+  addEventListener("load", function () { if (!window.__tlUp) window.__tlRetry(); });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="icefish.js?v=44"></script>
 <script src="tlx.js?v=5"></script>
@@ -1373,5 +1395,5 @@
 <script src="tlx-paths.js?v=2"></script>
 <script src="tlx-haptics.js?v=2"></script>
 <script src="tlx-gifts.js?v=1"></script>
-<script src="tracklayer.js?v=319"></script>
+<script src="tracklayer.js?v=320"></script>
 </body></html>

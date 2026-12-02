@@ -1,6 +1,14 @@
 // Tracklayer — game code. Loaded by index.html after three.js.
 (() => {
 "use strict";
+/* a script that did not arrive (beta 0442 #2; the listener and the count are index.html's first script): with one
+   missing and a try left, the page is being loaded again and this file does nothing at all: no world, no save read,
+   and a crossing's note (CROSS.KEY) is left for the page that comes up whole. LOADMISS is what is still missing
+   when the tries are spent: the game runs without it (its saved state rides in the save untouched, as for any
+   system this build does not know) and startRide says so. */
+if (window.__tlRetry && window.__tlRetry()) return;
+window.__tlUp = true;
+const LOADMISS = (window.__tlMiss || []).slice();
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
@@ -7350,6 +7358,11 @@ function crossArriveLine() {
   return `${q[0].toUpperCase() + q.slice(1)}: ${CAL.now().label}, ${fmtTime(GS.hour % 24)}. ${h} hour${h === 1 ? "" : "s"} on the crossing.`;
 }
 TLX.travel = (id, how) => travel(id, how); TLX.travelWhy = (id, how) => travelWhy(id, how);
+// what startRide says when a script is still missing after the page's own tries (LOADMISS, top of this file)
+function loadMissLine() {
+  const n = LOADMISS.length, f = LOADMISS.slice(0, 2).join(", ") + (n > 2 ? ` and ${n - 2} more` : "");
+  return `Part of the game did not load (${f}): the connection dropped. ${window.TLDesktop ? "Close the game and open it again" : "Load the page again"} to get it back. Your save is kept as it is.`;
+}
 /* A stored game made safe to load (beta 0366 #2). A save file brought in from outside, or a save somebody edited, can
    hold anything: cash "lots" loaded as a string and every sum after it glued text together. Numbers become numbers
    (or their default), and anything in `own` that is not the kind of thing a new game has there (a table, a list, a
@@ -15031,6 +15044,7 @@ function startRide() {
   if (TUT.stage < 99) tutStart(); else if (!CROSS.arr && rejoinRoll()) rejoinRide();
   if (CROSS.arr) setTimeout(() => toast(crossArriveLine(), "good"), 1300);   // off a crossing (16.2a): the arrival line, not the welcome
   else setTimeout(() => { const f = ferryInfo(); toast(`Welcome to ${RG.town}. ${f.st.s === "in" ? "The ferry's in." : f.c ? `Next ferry sails ${fmtTime(f.c.dep)}.` : ""}`); }, 1300);
+  if (LOADMISS.length) setTimeout(() => toast(loadMissLine(), "warn"), 4200);   // beta 0442 #2: said once the welcome or the arrival line has had its turn
   if (innerWidth <= 640 || TC.on) $("help").hidden = true;
   canvas.focus();
 }

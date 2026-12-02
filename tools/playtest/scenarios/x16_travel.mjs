@@ -53,8 +53,9 @@ const made = await J(`(() => { TUT.stage = 99; GS.cash = 60000; GS.delivered = 1
   const mk = (pid, wage) => { const a = TLX.staff.post({ id: pid, role: "caretaker" }); Object.assign(a, { xp: 8, xpReal: 8, wage }); a.tr = { honest: true, temper: 0, work: 1.2 }; return TLX.staff.hire(a.id); };
   const h1 = mk("re:fjellbu", 60), h2 = mk("pr:slettnes", 70);
   TLX.state("police").owed = 100; GS.cash = 20000; save();
-  return { h1, h2, crew: TLX.state("staff").crew.length, day: CAL.now().label, dow: CAL.now().dow, h: GS.hour, n: TLX.systems.length }; })()`);
-console.log("1", JSON.stringify(made));
+  return { h1, h2, crew: TLX.state("staff").crew.length, day: CAL.now().label, dow: CAL.now().dow, h: GS.hour, n: TLX.systems.length, ids: TLX.systems.map(s => s.id) }; })()`);
+const gone = async () => { const now = await J("TLX.systems.map(s => s.id)"); const m = made.ids.filter(i => !now.includes(i)); return m.length ? "; MISSING: " + m.join(", ") + " (a script did not load and the page's own two tries did not get it: see x16_loadretry)" : ""; };   // beta 0442 #3: name what is missing
+console.log("1", JSON.stringify({ ...made, ids: made.ids.length }));
 ok(made.h1 && made.h2 && made.crew === 2 && made.dow === 0 && made.h === 21, "1 the save: two caretakers on the payroll, a fine owed, " + made.day + " 21:00 (six hours on pass Monday's midnight)");
 const home = JSON.parse(await stored());
 ok(home.x.region === "nordkinn" && home.hour === 21, "1 it is a Nordkinn save");
@@ -134,7 +135,7 @@ const a5 = await J(`({ rg: RG.id, region: TLX.region(), mode: TT.mode, titleHidd
   d: Math.round(Math.hypot(P.x - depot.x, P.z - depot.z)), jobs: GS.jobs.length, load: GS.load.length, n: TLX.systems.length, on: TLX.systems.filter(d => d.on).length, said: window.__tsaw, r: ${RIDER},
   fin: [P.x, P.y, P.z, camera.position.x, camera.quaternion.x].every(v => typeof v === "number" && isFinite(v)), black: !$("black").hidden })`);
 console.log("5", JSON.stringify(a5));
-ok(a5.n === made.n, "5 every script loaded (" + a5.n + " systems of " + made.n + "; fewer is the harness's script-load flake: run again)");
+ok(a5.n === made.n, "5 every script loaded (" + a5.n + " systems of " + made.n + ")" + await gone());
 ok(a5.rg === "proving" && a5.region === "proving" && a5.titleHidden && !a5.lock && !a5.dead && !a5.busy && !a5.black && a5.fin, "5 it is the proving ground, in play, the title gone, the save unlocked");
 ok(a5.arr && a5.arr.from === "nordkinn" && a5.note === null, "5 the note was read and taken away");
 ok(a5.d < 30 && a5.load === 0, "5 the sled stands at the landing (" + a5.d + " m), no job rolled onto it");
@@ -179,7 +180,7 @@ if (!good) console.log("  got", JSON.stringify(fp));
 ok(good && fp.rg === "nordkinn" && fp.region === "nordkinn", "7 home: the Nordkinn's fingerprint (ground " + fp.hg + ", fresh " + fp.hf + ", bio " + fp.hbio + ", " + fp.sites + " sites, " + fp.yards + " yards)");
 const a7 = await J(`({ n: TLX.systems.length, on: TLX.systems.filter(d => d.on).length, arr: CROSS.arr, said: window.__tsaw, ferry: !!ferryInfo().c, r: ${RIDER}, d: Math.round(Math.hypot(P.x - SPAWN.x, P.z - SPAWN.z)) })`);
 console.log("7 home", JSON.stringify(a7));
-ok(a7.n === made.n && a7.on === a7.n && a7.ferry, "7 every system runs again (" + a7.on + " of " + a7.n + ") and the ferry is on her timetable");
+ok(a7.n === made.n && a7.on === a7.n && a7.ferry, "7 every system runs again (" + a7.on + " of " + a7.n + ", " + made.n + " at the start) and the ferry is on her timetable" + await gone());
 const line7 = a7.said.find(t => /on the crossing/.test(t)) || "";
 ok(/^Kjøllefjord quay: .*6 hours on the crossing\.$/.test(line7) && a7.d < 30, "7 the arrival line at home: " + (line7 || "(none; said: " + a7.said.join(" | ") + ")"));
 ok(a7.r.cash === 4444 && a7.r.delivered === 12 && a7.r.lic === ctl.r.lic && a7.r.gear === ctl.r.gear && a7.r.opt[0] === false && a7.r.crew === 2 && a7.r.wages.length === 1 && a7.r.fine === ctl.r.fine, "7 cash, deliveries, licences, gear, options, the crew and the books came home as they were");

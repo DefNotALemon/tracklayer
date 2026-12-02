@@ -22,6 +22,9 @@ export const errors = [];
 // none"). Script requests that fail are noted here, and launch() loads the page again (twice at most) before a
 // scenario sees a game with a system missing; what still fails after that is printed and counted as a page error.
 const netReq = new Map(), netFail = [];
+// A scenario that needs CDP events (Fetch.requestPaused to fail a script on purpose: x16_loadretry.mjs) pushes a
+// function here; it is called with every event message ({ method, params }).
+export const cdpHooks = [];
 export const send = (method, params = {}) => new Promise(res => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
 export async function ev(expr) {
   const r = await send("Runtime.evaluate", { expression: "window.__tl(" + JSON.stringify(expr) + ")", returnByValue: true, awaitPromise: true });
@@ -91,6 +94,7 @@ export async function boot({ width = 1280, height = 720, dsf = 1, launch: doLaun
   const r = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: "PUT" }); const p = await r.json();
   ws = new WebSocket(p.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   ws.onmessage = m => { const d = JSON.parse(m.data);
+    if (d.method) for (const h of cdpHooks) { try { h(d); } catch (e) { } }
     if (d.id && pend.has(d.id)) { pend.get(d.id)(d.result || {}); pend.delete(d.id); }
     else if (d.method === "Network.requestWillBeSent") { if (d.params.type === "Script") netReq.set(d.params.requestId, d.params.request.url); }
     else if (d.method === "Network.loadingFailed") { if (netReq.has(d.params.requestId) && !d.params.canceled) netFail.push(netReq.get(d.params.requestId) + " (" + d.params.errorText + ")"); }
