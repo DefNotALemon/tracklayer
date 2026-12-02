@@ -22,6 +22,54 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 15:15 — 16.2d3a landed: a plow driver's road pays by its record for four Mondays away, then waits; tlx-plow v43 (G4) — ec2c464
+
+Triage: report 0470 read. Last triaged report 469 -> 470.
+- 0470 (5.4c1 a driver stuck in your truck across a crossing): 15 checks ok, no BLOCKER, no BUG. #4 POLISH (home
+  again the record reads `stuck` with `gone: true`; check the row's wording says the driver walked home) and #5
+  POLISH (the stuck clock stands still abroad and catches up on the return): both left listed, NOT looked at here.
+- 0471 and 0472 arrived during the pass: NOT triaged (a grep shows no BLOCKER or BUG line in either).
+- Slice: 16.2d3 was a rule with a decision plus three clocks to measure. Split in two in EXPANSION.md: 16.2d3a
+  (this), 16.2d3b (the lamp's 14-day cap, the trails' 72 hours, the roads' long sleep).
+
+- **Before** (measured in the new scenario's step 2 with the limit lifted: a driver in their own truck, a two-week
+  record of $300 and $500, seven Mondays in the proving ground through `clockOn(168)`): the record paid every
+  Monday, $400, $400, $433, $411, $415, $420, $415 = $2,894, against $200 a week in wages. A week paid by the
+  record is a statement, and the record is the mean of the statements on file, so it never ran down.
+- **Built** (tlx-plow.js only). `PDR.awayWk` = 4; `s.awN` (saved, tidied) counts the Mondays in a row settled in
+  another land. `conAway`: Mondays 1-4 as before; from the fifth a worked road gets `aw -1` like a road with no
+  driver (nothing paid, no warning struck off or added, no diesel, no edge wear) and its line is marked `long`.
+  `conMonday`: the fourth Monday's note adds that it is the last, the fifth is a warn note saying why, later ones
+  are not told; a Monday settled at home puts the count back to 0 (the first frame at home does NOT: a minute at
+  the quay every fifth week would buy four more). `conAwayEst` leaves `long` lines out of the mean. The Plow app's
+  statement row reads "you were away more than 4 weeks: the road waited, nothing earned". README: three sentences
+  on the Travel row. `x16_books` step 4b: its four test Mondays each start from a count of 0 (they ran as the
+  3rd to 6th Monday away and two of them would have passed for the wrong reason).
+- **After** (`x16_awayrecord.mjs`, 27 checks, ALL PASSED, page errors none; three runs: alone, in the gate, alone
+  again): the same first four ($400, $400, $433, $411 = $1,644), nothing on Mondays 5, 6 and 7; the fifth told
+  once; wages $200 each week all the way; warnings 0 and 1 as they were; a driver in MY truck: the fourth Monday
+  $500, 9.5 L, the edge 100 -> 92, the fifth $0, 60 L still in the tank, the edge 100; a damaged count read as a
+  number; home with no Monday then abroad: still nothing (count 8); a Monday settled at home: count 0, and the
+  next trip pays $350, the week worked at home.
+- **Gate** on the code as landed, Lemon's Mac at load average 21-27 through most of it (a game, Godot and Parsec
+  running): smoke, x1_save, x16_awayrecord, x16_books, x16_sysaudit each exit 0, fails 0, page errors none once.
+  x16_monday and x4_plowapp did NOT finish in the gate: each sat over 20 minutes at a page reload (x16_monday
+  after its step 5, x4_plowapp at "K reload; junk", every check before it ok) and I killed each (exit 143). Run
+  alone afterwards: x16_monday 25/25, all passed, page errors none (at the same load: 17 minutes); x4_plowapp
+  exit 0, 44 ok, no FAIL, page errors none (load back at 4: under 8 minutes). The cause of the two stalls was NOT
+  found; what I know is that both were at a reload, both under that load, and neither came back when run alone.
+  The earlier pass today saw smoke sit the same way at load 31.
+- **Still** looked at: `01_statements_home` (the Plow app's Statements at home after seven weeks: three "more than
+  4 weeks: the road waited" rows and three "you were away: nothing earned" rows, whole, nothing clipped). Seen in
+  it and left: a waiting week's row carries the green PAID chip beside +$0, as every row without a warning does.
+- **Decision** (listed in EXPANSION.md, Lemon can overturn): four weeks.
+- **Not verified**: the notes as a player sees them on the tablet abroad (read as text, no still); pad and touch
+  (no new control); the 640x360 embed (the statement row is 18 characters longer than the old one); a real
+  crossing (the trips are planted reloads, the weeks are `clockOn(168)`); a truck of the driver's that crossed
+  with you (`noT`) across the fourth Monday; what the limit does to a player's income over a winter (no balance
+  run). The crossing card does not warn of the limit before you leave.
+- **Next**: 16.2d3b.
+
 ## 2026-12-02 13:20 — 16.2d2 landed: the audit table of all 33 systems against the lands, held by a test; no script change (G4) — cf5d733
 
 Triage: reports 0467-0469 read. Last triaged report 466 -> 469.
