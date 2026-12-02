@@ -22,6 +22,52 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 12:05 — beta fix 0460 #1-#4: a damaged load's bond and name are read safely at a crossing, a delivery and a blackout; v328 (G4) — b124928
+
+Triage: reports 0462-0465 read. Last triaged report 461 -> 465.
+- 0460 #1-#3 BUG, #4 POLISH (lane A's, 16.2c; promised by the last pass): taken, this entry.
+- 0462 (4.1b1 garage pill on touch): 0458 #4 confirmed fixed. #3 POLISH (after BLADE UP nothing says the next tap
+  opens the garage): left listed; the pill itself then reads GARAGE.
+- 0463 (4.2a statements): no game bug. #3 the tester's own `x4_con_weekpay_quit_beta` dies at step C (it re-signs a
+  road with a fake blade whose truck does not exist): a stale scenario by the tester's reading, NOT checked here.
+- 0464 (4.2b2 blade doors): nothing. 0465 (2.1 damaged truck records): 0459 #3/#4 confirmed fixed; #4 POLISH
+  (0459 #2, the garage does not redraw when cash changes under it) still listed; #5 the boat and at-the-wheel
+  cases the tester did not cover are in `x2_records_sound` steps 3 and 5.
+
+- **Before** (on main, the tester's `x16_leave_damaged_break_beta`, 4 FAIL lines): a load with bond `"40"` made
+  `crossLeave` add text to cash (`"1000040"`, a string from then on); an object bond gave "$NaN in bonds returned"
+  and cash `"10000[object Object]"`; bond -500 took $500 and said "$-500 in bonds returned"; 1e15 paid 1e15; a
+  load with no cargo name read "the undefined aboard". Found reading the other readers: `deliver` added the same
+  junk to the pay, and both `deliver` and `blackout` call `.cargo.toLowerCase()` on a single load, which throws on
+  a nameless one (NOT run on main to see it throw; by the code).
+- **Built** (tracklayer.js only, two hoisted functions above `crossLeave`, block comment there). `bondOf(j)`: a
+  number or a numeric string, above 0, rounded to whole dollars, at most a quarter of the load's own pay rounded
+  up to $5 (the game writes 15-25% of pay; $500 where the pay is unreadable too); anything else is 0. `cargoOf(j)`:
+  the name if it is non-empty text, else "load". Used by all three settlements: `crossLeave` (goods and crates),
+  `deliver` (bond back / bond lost, the toast's name), `blackout` (the name, the bonds kept line). The records
+  themselves are not rewritten. `acceptContract` is untouched (its contracts are generated, never loaded).
+- **Test**: new `x16_leave_bonds.mjs`, 63 checks: ALL PASSED, page errors none.
+  1. the readers: 40/45/75/0/250 read as written; "40" -> 40; "abc", " ", an object, a list, true, null, NaN, -500,
+     Infinity -> 0; 1e15 on a $300 load -> 75; 40.4 -> 40; no pay -> 40, and 1e15 with no pay -> 500.
+  2. the crossing, nine loads at cash 1000 (read, apply, undo): string 40 -> back 40, cash 1040 a number; NaN,
+     negative, object -> 0; huge -> 75; null cond and a priority run with "40" -> kept 40; no name -> "the load
+     aboard goes back to its shipper, unpaid, $40 in bonds returned"; a sound 45 -> 45; undo restores each.
+  3. a delivery: cash 1000 -> 1340 (string), 1300 (negative), 1375 (huge, nameless: "Delivered load to ..."), 1345
+     (sound); an object bond on a refused load: 1000, no bond line.
+  4. a blackout with a nameless load, bond "40": no throw, "The load didn't make it. The shippers keep your $40 in
+     bonds.", cash 940.
+  The tester's `x16_leave_damaged_break_beta`: 4 FAIL -> 0.
+- **Gate** (one run): smoke, x1_save, x16_leave_bonds, x16_leave, x16_leave_damaged_break_beta, g2_toast_stack:
+  each exit 0, fails 0. The tester's scenario prints "page errors: none" twice by itself (its own line and
+  `done()`'s), so gate.sh's own exit code was 1; the per-scenario lines are clean. Origin did not move before the
+  push.
+- **Not verified**: no still looked at (text and numbers only); the crossing itself was not made with a damaged
+  load (the settlement is called directly, as the tester's scenario does; `x16_leave` makes the real crossing with
+  sound loads); polar-night pay x1.5 on a delivery with a damaged bond (the run was at x1); a damaged `pay` or
+  `cond` on a delivery is still read as it is (a text pay still glues: only the bond and the name are covered); a
+  truck's parked load is read through the same functions only when it is in hand.
+- **Next**: 16.2d (the audit and long absences).
+
 ## 2026-12-02 11:25 — beta fix 0459 #3/#4: a damaged save's truck records load with a name each and a place on the land; tlx-vehicles v49 (G4) — 6a688ce
 
 Triage: reports 0460, 0461 read. Last triaged report 459 -> 461. (0462-0464 arrived while the gate ran: NOT triaged.)
