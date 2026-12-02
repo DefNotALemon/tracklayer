@@ -2150,10 +2150,95 @@ function dropGhost(uid) { uid = String(uid); const R = GH.get(uid); if (!R) retu
    seq is one counter for every land, so a uid is never used twice. Not here (16.2b2): the truck or boat you are in
    crossing with you; a rig left off the sled at home (state.rig is in the set, the part itself is GS.own.parts.hitch,
    so abroad it reads as on the sled again). */
+/* ---- the truck you drive aboard crosses with you (16.2b2a) ----
+   At the wheel of a wheeled truck the crossing is no longer refused. crossOut(to) leaves a note in the state,
+   carry: { uid, to }, and the save is made as it stands (you in the truck, the sled a parked record). The next page's
+   landIn() files the old land's set as always and keeps the note; carryIn(), once this land's own records are in
+   order, takes that one record OUT of the set it was filed in and puts it INTO this land's: set down on clear ground
+   beside the landing (landSpot: plowed ground first, never water, room for what it tows), its tank, condition and
+   parcels as they were, no bog and no "last safe spot" of the other land. What is on its ball comes by the same rigid
+   move: the sled trailer (with the sled strapped on it, if it is) and a rig on the truck's hitch. The sled is yours in
+   every land, so it stands at the landing where it would have stood (or on the deck), with the tank it had. You are
+   put back at the wheel by the same lines of init that put you back after any reload in a truck.
+   Still refused, each with its own line: a boat (16.2b2b); a truck wearing a plow blade (the blade's books are the
+   Nordkinn's: other systems say so through TLXV.addStay); a truck with something coupled that carries weight (a
+   semitrailer on the fifth wheel); the sled strapped on a trailer that is NOT behind the truck you are in.
+   crossBack() takes the note away again when the crossing's save did not fit. crossSay() is the card's line before
+   you go, crossLine() the arrival's. */
+const STAYS = [];                                                               // f(uid) -> why this truck stays ("" = it may cross)
+let CARRY = null, CAME = null;
+const kindOf = r => { const d = byId(r.id); return d ? d.kind : "truck"; };
+function carryWhy(r) {
+  if (!r) return "Get out first.";
+  if (KINDS[r.id]) return "Get out first: a boat does not make the crossing yet.";
+  for (const f of STAYS) { let w = ""; try { w = f(r.uid); } catch (e) { w = ""; } if (w) return w; }
+  if (xLoad(r.uid).kg > 0) return `What the ${kindOf(r)} is coupled to does not make the crossing yet: uncouple it first, or get out and the ${kindOf(r)} stays here.`;
+  return "";
+}
+function landSpot(d, tail) {
+  const w = api.world, P = api.P, s = S(), others = [[P.x, P.z]];
+  for (const r of s.owned) others.push([NUM(r.x), NUM(r.z)]);
+  if (isO(s.haul)) others.push([NUM(s.haul.x), NUM(s.haul.z)]);
+  const offs = tail ? [-2.4, 2.4, -5.4, -8.2] : [-2.4, 2.4];
+  for (const yard of [true, false]) for (let rr = 8; rr <= 34; rr += 3) for (let a = 0; a < 6.283; a += 0.35) {
+    const x = P.x + Math.cos(a) * rr, z = P.z + Math.sin(a) * rr;
+    if (yard ? w.yardAt(x, z) < 0.5 : w.isSea(x, z)) continue;
+    if (w.isWater(x, z) || w.obNear(x, z, d.len / 2 + 0.6) || others.some(o => Math.hypot(x - o[0], z - o[1]) < 7)) continue;
+    for (const yaw of [P.yaw, P.yaw + Math.PI / 2, P.yaw + Math.PI, P.yaw - Math.PI / 2]) {
+      let ok = true;
+      for (const off of offs) {
+        const px = x + Math.sin(yaw) * off, pz = z + Math.cos(yaw) * off;
+        if (w.isWater(px, pz) || (!yard && w.isSea(px, pz)) || w.obNear(px, pz, 1.2) || (off < -3 && others.some(o => Math.hypot(px - o[0], pz - o[1]) < 3.5))) { ok = false; break; }
+      }
+      const back = offs[offs.length - 1] < -3 ? offs[offs.length - 1] : -2.4;
+      if (!ok || Math.abs(w.groundAt(x + Math.sin(yaw) * 2.4, z + Math.cos(yaw) * 2.4) - w.groundAt(x + Math.sin(yaw) * back, z + Math.cos(yaw) * back)) > 0.9 * (back < -3 ? 2.5 : 1)) continue;
+      return { x, z, yaw: wrapA(yaw) };
+    }
+  }
+  return { x: P.x - Math.sin(P.yaw) * 10, z: P.z - Math.cos(P.yaw) * 10, yaw: P.yaw };   // hemmed in on every side: behind the sled, as a ship's ramp would leave it
+}
+function carryIn() {
+  const k = CARRY; CARRY = null; if (!k) return;
+  const s = S(), P = api.P, set = k.set;
+  const i = Array.isArray(set.owned) ? set.owned.findIndex(r => r && r.uid === k.uid) : -1; if (i < 0) return;
+  const raw = set.owned[i], d = raw && byId(raw.id); if (!d || KINDS[raw.id] || api.tutHidden()) return;
+  const tow = isO(set.haul) && set.haul.on === raw.uid, rig = isO(set.rig) && set.rig.on === raw.uid && !tow;
+  const o = { x: NUM(raw.x), z: NUM(raw.z), yaw: NUM(raw.yaw) }, n = landSpot(d, tow || rig);
+  const move = q => {                                                           // the same place beside the truck, wherever the truck now stands
+    const dx = NUM(q.x) - o.x, dz = NUM(q.z) - o.z, f = dx * Math.sin(o.yaw) + dz * Math.cos(o.yaw), g = dx * Math.cos(o.yaw) - dz * Math.sin(o.yaw);
+    q.x = n.x + f * Math.sin(n.yaw) + g * Math.cos(n.yaw); q.z = n.z + f * Math.cos(n.yaw) - g * Math.sin(n.yaw); q.yaw = wrapA(NUM(q.yaw) + n.yaw - o.yaw);
+  };
+  set.owned.splice(i, 1);
+  const r = Object.assign({ fuel: d.fuel, cond: 100 }, raw, { x: n.x, z: n.z, yaw: n.yaw, load: Array.isArray(raw.load) ? raw.load : [] });
+  r.fuel = fuelNum(r.fuel, d.fuel); delete r.bog; delete r.safe; delete r.out; delete r.outBy;
+  s.owned.push(r);
+  if (tow && !isO(s.haul)) { move(set.haul); s.haul = set.haul; set.haul = null; }
+  if (rig) { move(set.rig); s.rig = set.rig; set.rig = null; }
+  const sl = isO(k.sled) ? k.sled : {};
+  s.sled = { x: P.x, z: P.z, yaw: P.yaw, y: 0, fuel: fuelNum(sl.fuel, 0), bog: null, safe: null, load: Array.isArray(sl.load) ? sl.load : [] };
+  s.cur = r.uid;
+  CAME = { kind: d.kind, haul: tow && s.haul && s.haul.on === r.uid, strap: !!(tow && s.haul && s.haul.strap), rig: rig ? RIG_NOUN[s.rig.kind] || "rig" : "" };
+}
+function carryWords(c) {                                                        // "the pickup and the sled trailer behind it, your sled strapped on,"
+  return `the ${c.kind}` + (c.haul ? ` and the sled trailer behind it${c.strap ? ", your sled strapped on," : ""}` : c.rig ? ` and the ${c.rig} on its hitch` : "");
+}
+function crossSay() {
+  const s = S(), r = s.carry ? rec(s.carry.uid) : null; if (!r) return "";
+  const h = haulS(), tow = !!(h && h.on === r.uid), rg = !tow && rigOn() === r.uid ? RIG_NOUN[rigS().kind] || "rig" : "";
+  const w = carryWords({ kind: kindOf(r), haul: tow, strap: tow && !!h.strap, rig: rg });
+  return `${w[0].toUpperCase() + w.slice(1)} ${tow || rg ? "cross" : "crosses"} with you.`;
+}
+function crossLine() {
+  if (!CAME) return "";
+  const w = carryWords(CAME);
+  return `${w[0].toUpperCase() + w.slice(1)} came across with you${CAME.strap ? "" : ": your sled stands beside it"}.`;
+}
 const isO = o => !!o && typeof o === "object" && !Array.isArray(o);
 let LAND = null;
 function landIn() {
   const s = S(), here = TLX.region(), was = typeof s.land === "string" && s.land ? s.land : TLX.HOME;
+  const note = isO(s.carry) && typeof s.carry.uid === "string" && s.carry.to === here && was !== here ? { uid: s.carry.uid, sled: s.sled } : null;
+  delete s.carry;
   if (!isO(s.lands)) s.lands = {};
   const mine = isO(s.lands[here]) ? s.lands[here] : null; delete s.lands[here];
   if (was !== here) {
@@ -2161,6 +2246,7 @@ function landIn() {
     s.owned = mine && Array.isArray(mine.owned) ? mine.owned : []; s.haul = mine && isO(mine.haul) ? mine.haul : null;
     if (mine && isO(mine.rig)) s.rig = mine.rig; else delete s.rig;
     s.cur = null; s.sled = null;
+    if (note) CARRY = { uid: note.uid, sled: note.sled, set: s.lands[was] };  /* 16.2b2a: the truck you drove aboard (carryIn, later in init) */
   } else if (mine && Array.isArray(mine.owned)) {                               /* a damaged save: a set filed under the land the live one is of. Nothing is thrown away */
     if (!Array.isArray(s.owned)) s.owned = [];
     for (const r of mine.owned) if (r && !s.owned.some(q => q && q.uid === r.uid)) s.owned.push(r);
@@ -2181,11 +2267,21 @@ function far() {                                                                
 const farHaul = () => far().find(f => f.haul) || null;
 function crossWhy() {
   const s = S(), h = haulS();
-  if (s.cur != null && !api.FOOT.on) return "Get out first: for now only you and your sled make the crossing.";
+  if ((s.cur != null || api.veh.cur) && !api.FOOT.on) {                          /* 16.2b2a: at the wheel, the truck crosses with you (a machine this file has no record of: "Get out first.") */
+    const r = curRec(), w = carryWhy(r); if (w) return w;
+    if (h && h.strap && h.on !== r.uid) return "Your sled is strapped down on the trailer, and the trailer is not behind this truck: take the straps off first, or hitch the trailer on.";
+    return "";
+  }
   if (h && h.strap) return "Your sled is strapped down on the trailer, and it makes the crossing with you: take the straps off first.";
   return "";
 }
-function crossOut() { if (S().cur != null) swapTo(null); }
+function crossOut(to) {
+  const s = S(); delete s.carry;
+  if (s.cur == null) return;
+  if (api.FOOT.on || carryWhy(curRec())) { swapTo(null); return; }
+  s.carry = { uid: s.cur, to: String(to || "") };
+}
+function crossBack() { delete S().carry; }
 
 TLX.register({
   id: "vehicles", v: 1,
@@ -2194,7 +2290,7 @@ TLX.register({
   init(a) {
     api = a; T = a.THREE; CELL = a.world.cell; HALF = a.world.half;
     landIn();
-    Object.assign(api.veh, { crossWhy, crossOut });
+    Object.assign(api.veh, { crossWhy, crossOut, crossBack, crossSay, crossLine });
     for (const k in KINDS) if (KINDS[k].init) KINDS[k].init(a);                 // other kinds (14.1 boats) set up first: a reload may put you in one below
     _q1 = new T.Quaternion(); _q2 = new T.Quaternion(); _q3 = new T.Quaternion(); _Y = new T.Vector3(0, 1, 0); _X = new T.Vector3(1, 0, 0); _p = new T.Vector3(); _s = new T.Vector3(); _mm = new T.Matrix4();
     const s = S();
@@ -2202,6 +2298,7 @@ TLX.register({
     for (const r of s.owned) r.fuel = fuelNum(r.fuel, byId(r.id).fuel);          /* beta 0301 #1 / 0308 #2: a damaged save's tank ("abc", NaN, -5, 9999) is a number in 0..the tank's size before anything reads it */
     if (s.sled && typeof s.sled === "object") s.sled.fuel = fuelNum(s.sled.fuel, 0);
     if (s.sled && !Array.isArray(s.sled.load)) s.sled.load = [];
+    carryIn();                                                                   /* 16.2b2a: the truck you drove aboard is this land's now, and you are in it */
     api.veh.block = blockWalker;
     if (a.ridex) a.ridex.unshift(stillLine);                                     /* why a held truck stands still, in the driving hint (0320 #1) */
     api.veh.mkt = MKTV;                                                          // Bytteboden's Vehicles category (2.7)
@@ -2241,5 +2338,5 @@ TLX.register({
   },
   tick, save
 });
-window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
+window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, addStay: f => { if (typeof f === "function") STAYS.push(f); }, came: () => CAME, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
 })();

@@ -3013,6 +3013,7 @@ TLX.register({
     tidy();
     a.veh.tabs.push({ id: "plow", name: "Plow", render: garageRows });
     TLXV.addLoad(load);
+    if (TLXV.addStay) TLXV.addStay(uid => (S().blades[uid] ? "A truck with a plow blade on does not make the crossing yet: the blade is for these roads. Get out and the truck stays here." : ""));   /* 16.2b2a */
     TLXV.addUse({ use: toggle, label, wants });
     if (TLXV.addHull) TLXV.addHull(hull);
     if (TLXV.addGrip && !GQ.on) { GQ.on = true; TLXV.addGrip(grip); }

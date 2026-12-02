@@ -7322,8 +7322,7 @@ function travelWhy(id, how) {
   if (SLOT.lock || CROSS.busy) return "Changing games: one moment.";
   if (!started || GS.dead) return "Not now.";
   if (SCHOOL.on) return "Finish the course first.";
-  if (VEH.cur && !FOOT.on) return "Get out first: for now only you and your sled make the crossing.";
-  { const w = VEH.crossWhy && VEH.crossWhy(); if (w) return w; }         /* 16.2b1: the sled strapped on its trailer */
+  { const w = VEH.crossWhy ? VEH.crossWhy() : VEH.cur && !FOOT.on ? "Get out first." : ""; if (w) return w; }   /* 16.2b1: the sled strapped on its trailer; 16.2b2a: the truck you are in crosses with you, a boat or a bladed truck does not */
   const H = CROSS_HOW[how] || CROSS_HOW.mod;
   if (H.fare > GS.cash) return `The fare is ${fmtCash(H.fare)}.`;
   return modBusy();
@@ -7334,18 +7333,19 @@ function travel(id, how) {
   CROSS.busy = true;
   if (godOpen) toggleGod(false);
   TABLET.close(true);
-  if (VEH.crossOut) VEH.crossOut();                                     /* 16.2b1: on foot beside a truck: it stays, the sled is yours again */
+  if (VEH.crossOut) VEH.crossOut(id);                                   /* 16.2b1: on foot beside a truck: it stays, the sled is yours again. 16.2b2a: at its wheel: it is noted to cross with you */
+  const withYou = VEH.crossSay ? VEH.crossSay() : "";
   GS.cash -= fare;
   GS.hour += hrs; CAL.tick();                                           // a midnight on the way settles here, before the save
   TLX.setRegion(id); save();
   let kept = false;
   try { const d = JSON.parse(localStorage.getItem("tracklayer.save.v2") || "null"); kept = !!(d && d.x && d.x.region === id); } catch (e) { }
-  if (!kept) { TLX.setRegion(from); GS.cash += fare; CROSS.busy = false; save(); toast("No room to save the game: the crossing is off.", "warn"); return false; }
+  if (!kept) { TLX.setRegion(from); GS.cash += fare; CROSS.busy = false; if (VEH.crossBack) VEH.crossBack(); save(); toast("No room to save the game: the crossing is off.", "warn"); return false; }
   SLOT.lock = true;
   try { localStorage.setItem(CROSS.KEY, JSON.stringify({ from, to: id, how: CROSS_HOW[how] ? how : "mod", hrs, fare })); } catch (e) { }
   GS.dead = true;                                                       // hands off: the game on screen is no longer the saved one
   const n = CAL.now();
-  $("blackMsg").innerHTML = `<b>THE CROSSING</b>To ${to.town}. ${H.say}: ${fare ? fmtCash(fare) + " fare" : "no fare"}, ${hrs} hour${hrs === 1 ? "" : "s"} on the clock. You land ${n.label}, ${fmtTime(GS.hour % 24)}.`;
+  $("blackMsg").innerHTML = `<b>THE CROSSING</b>To ${to.town}. ${H.say}: ${fare ? fmtCash(fare) + " fare" : "no fare"}, ${hrs} hour${hrs === 1 ? "" : "s"} on the clock. You land ${n.label}, ${fmtTime(GS.hour % 24)}.${withYou ? " " + withYou : ""}`;
   $("black").hidden = false;
   setTimeout(() => SLOT.reload(), CROSS.cardMs);
   return true;
@@ -7358,8 +7358,8 @@ function crossPeek() {
   return CROSS.arr;
 }
 function crossArriveLine() {
-  const a = CROSS.arr, q = RG.quayName, h = a.hrs | 0;
-  return `${q[0].toUpperCase() + q.slice(1)}: ${CAL.now().label}, ${fmtTime(GS.hour % 24)}. ${h} hour${h === 1 ? "" : "s"} on the crossing.`;
+  const a = CROSS.arr, q = RG.quayName, h = a.hrs | 0, w = VEH.crossLine ? VEH.crossLine() : "";
+  return `${q[0].toUpperCase() + q.slice(1)}: ${CAL.now().label}, ${fmtTime(GS.hour % 24)}. ${h} hour${h === 1 ? "" : "s"} on the crossing.${w ? " " + w : ""}`;
 }
 TLX.travel = (id, how) => travel(id, how); TLX.travelWhy = (id, how) => travelWhy(id, how);
 // what startRide says when a script is still missing after the page's own tries (LOADMISS, top of this file)
