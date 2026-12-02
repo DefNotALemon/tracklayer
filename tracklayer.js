@@ -1066,6 +1066,14 @@ let FISH = null, FISHSITES = {};                                       // ice fi
    (VEH.cur.useWants, tlx-vehicles.js) and then the press, the touch pill's word and the hint are all the vehicle's. */
 function vehUse() { return !FOOT.on && !!(VEH.cur && VEH.cur.useWants && VEH.cur.useWants()); }
 function fishUse() { return !!FISH && !vehUse() && FISH.ctx(); }
+/* beta 0458 #4: on touch the one context pill is also the GARAGE button, and at the garage it always read GARAGE: a
+   plow truck stopped on the forecourt with its blade down had a hint saying "tap BLADE UP" and no button to do it.
+   While the vehicle's control is in the middle of something (useHolds: a blade down, a press being decided, the
+   gritter running) the pill is the vehicle's, at the garage too; lift the blade and it reads GARAGE again. What the
+   blade only OFFERS (drop it, start the gritter) it does not offer on touch there (api.pillGarage), so the hint
+   never names a button the screen does not show. */
+function vehHolds() { return !FOOT.on && !!(VEH.cur && VEH.cur.useHolds && VEH.cur.useHolds()); }
+function pillGarage() { return TC.on && !TABLET.open && GS.near === garageSite && !vehHolds(); }
 const obGrid = new Map(); const OBC = 16, OBW = WORLD / OBC + 2;
 function addOb(o) { const k = Math.floor((o.z + HALF) / OBC) * OBW + Math.floor((o.x + HALF) / OBC); let a = obGrid.get(k); if (!a) obGrid.set(k, a = []); a.push(o); }
 // take one back out (a parked car that drove off, 3.4b2b); true if it was there
@@ -2728,7 +2736,7 @@ function updTouch() {
     $("tcStickCap").textContent = foot ? "WALK · RIM TO JOG" : "STEER";
   }
   // the GARAGE / fishing pill hides while the tablet is open: on a phone it sat on the tablet card's text (report 0104 #3)
-  const lbl = TABLET.open ? null : GS.near === garageSite ? "GARAGE" : (FISH && !FISH.blocking() && !vehUse() && FISH.ctxLabel()) || (!foot && VEH.cur && VEH.cur.useLabel && VEH.cur.useLabel()) || (!foot && (rideUseX() || {}).label) || null;
+  const lbl = TABLET.open ? null : GS.near === garageSite && !vehHolds() ? "GARAGE" : (FISH && !FISH.blocking() && !vehUse() && FISH.ctxLabel()) || (!foot && VEH.cur && VEH.cur.useLabel && VEH.cur.useLabel()) || (!foot && (rideUseX() || {}).label) || null;
   const e = show("tcE", !!lbl); if (lbl) text(e, lbl);
   TC.use = c.use; TC.x = c.x;
   const near = VEH.cur ? VEH.cur.nearMount() : Math.hypot(FOOT.x - P.x, FOOT.z - P.z) < (FOOT.ski ? 6 : 3.0);   // the vehicle you left (sled or pickup) decides how close is close
@@ -18599,7 +18607,7 @@ function initExpansion() {
     walkAs,
     garageRefresh: () => { if (GS.garageOpen) renderGarage(); },
     // the plow blade's throw (4.1b1): is the use control still held (E, a pad's L3, the touch pill)? A system that gives a hold a second meaning asks this after use()
-    useHeld: () => keys.has("KeyE") || padHorn || $("tcE").classList.contains("on"),
+    useHeld: () => keys.has("KeyE") || padHorn || $("tcE").classList.contains("on"), pillGarage,
     // tablet app kit for systems with their own app (5.1 staff), and the depot cabins you own (staff workplaces)
     ui: { tabHead, tabCard, chip, sec, esc: tabEsc, ping: tabPing, fmtMi },
     re: { owned: () => GS.re ? reOwned().map(c => ({ id: c.id, name: shortName(c), x: c.x, z: c.z })) : [] },

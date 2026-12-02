@@ -1110,6 +1110,7 @@ function makeDriver(R) {
     use: () => { for (const u of USES) if (u.use && u.use(R)) return true; return false; },          // 4.1a: false = the horn, as before
     useLabel: () => { for (const u of USES) { const l = u.label && u.label(R); if (l) return l; } return null; },
     useHint: () => { for (const u of USES) { const h = u.hint && u.hint(R); if (h) return h; } return ""; },
+    useHolds: () => { for (const u of USES) if (u.holds && u.holds(R)) return true; return false; },   // beta 0458 #4: the control is in the middle of something (a blade down): the touch pill stays the truck's at the garage too
     useWants: () => { for (const u of USES) if (u.wants && u.wants(R)) return true; return false; }   // beta 0305 #1: the use control has work on this truck right now (a blade to drop or lift), so it is not ice fishing's
   };
 }

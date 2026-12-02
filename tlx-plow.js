@@ -596,7 +596,7 @@ function gritHint(uid, d, B) {                                                  
     const where = B.gNote === "still" ? "it spreads once the truck rolls" : B.gNote === "off" ? "off the road: it is going on the snow" : B.gNote === "deep" ? "the snow here is too deep for grit to bite: plow it first" : B.gRoad ? `${B.gRoad.name}: ${Math.round(B.gRoad.k * 100)}% of this stretch gritted` : "";
     return `GRITTING · ${tons(hop)} in the hopper${where ? " · " + where : ""}${hold(false)}`;
   }
-  if (B.down || !(hop >= 1) || Math.hypot(P.vx, P.vz) >= 3) return "";
+  if (B.down || !(hop >= 1) || Math.hypot(P.vx, P.vz) >= 3 || pillTaken()) return "";
   const q = gritSpot(P.x, P.z); if (!q || q.sn > GRT.deep) return "";
   const k = gritCover(q);
   return `${hold(true).slice(3)} · ${tons(hop)} of grit${k > 0.02 ? ` · ${q.name}: ${Math.round(k * 100)}% of this stretch gritted` : ""}`;
@@ -791,6 +791,11 @@ function wants(R) {
   const uid = R.rec.uid, d = bladeOf(uid); if (!d || api.FOOT.on || curUid() !== uid) return false;
   const B = rt(uid); return !!(B.down || B.hold || B.grit || bladeLine(uid, d) || gritHint(uid, d, B));
 }
+/* beta 0458 #4: on touch the context pill is also the GARAGE button. With the blade down, a press being decided or the
+   gritter running the pill stays the blade's on the garage forecourt too (holds); with the blade up it is the
+   garage's there, so the blade does not offer the drop or the gritter on touch (pillTaken) and takes no press. */
+function holds(R) { const uid = R.rec.uid; if (!bladeOf(uid) || api.FOOT.on || curUid() !== uid) return false; const B = rt(uid); return !!(B.down || B.hold || B.grit); }
+function pillTaken() { return INPdev() === "touch" && !!(api.pillGarage && api.pillGarage()); }
 function rideLine() {
   const uid = curUid(); if (uid == null || api.FOOT.on) return "";
   { const t = pdtLine(); if (t) return t; }                                      // 5.4c2b2a: your rope is on a bogged truck
@@ -800,7 +805,7 @@ function rideLine() {
 }
 function bladeLine(uid, d) {
   const B = rt(uid), P = api.P, v = Math.hypot(P.vx, P.vz), touch = INPdev() === "touch", th = THROWS[throwOf(uid)];
-  if (!B.down) return v < 3 && B.cut >= BL.hintMin && !onIce() ? (touch ? "tap BLADE DOWN" : api.btn("use") + ": drop the blade") + ` · ${Math.round(B.depth * 100)} cm of snow ahead` : "";
+  if (!B.down) return v < 3 && B.cut >= BL.hintMin && !onIce() && !pillTaken() ? (touch ? "tap BLADE DOWN" : api.btn("use") + ": drop the blade") + ` · ${Math.round(B.depth * 100)} cm of snow ahead` : "";
   const lift = (touch ? "tap BLADE UP" : api.btn("use") + ": lift it") + ` · hold it: ${THROWS[th.next].to}`;
   if (B.trip > 0) return `BLADE DOWN · tripped on ${B.tripWhat || "something solid"}: back off it and the blade springs back · ${touch ? "tap BLADE UP" : api.btn("use") + ": lift it"}`;
   // dropped where the truck stands in deep snow: the wheels are in snow the blade never reached, and that is what holds it
@@ -3058,7 +3063,7 @@ TLX.register({
     a.veh.tabs.push({ id: "plow", name: "Plow", render: garageRows });
     TLXV.addLoad(load);
     if (TLXV.addSay) TLXV.addSay(crossSays);                                      /* 16.2b2b2a: a bladed truck crosses with you (it was refused, 16.2b2a), and the card says how the blade rides */
-    TLXV.addUse({ use: toggle, label, wants });
+    TLXV.addUse({ use: toggle, label, wants, holds });
     if (TLXV.addHull) TLXV.addHull(hull);
     if (TLXV.addGrip && !GQ.on) { GQ.on = true; TLXV.addGrip(grip); }
     if (TLXV.addMkt && !MKB.on) { MKB.on = true; TLXV.addMkt(MKB); }               // used blades on Bytteboden (4.1b3a)

@@ -74,7 +74,8 @@ of the time you start at the depot as usual. New games never do this.
   - **TABLET** and **MORE** sit by the map (MORE: map, camera, reset, wings, full screen, settings). **GARAGE**,
     **FISH** / **SHOP** / **SELL**, **WIPE VISOR** and **CALL HELP** turn up when they apply (GARAGE and the rest step
     aside while the tablet is open; on 320-wide phones the stick is a little smaller so HORN and WHEELIE stay clear of
-    it, and GET OFF keeps its place above the stick). The prompts on screen name
+    it, and GET OFF keeps its place above the stick; in a plow truck on the garage forecourt the same button reads
+    BLADE UP while the blade is down, and GARAGE again once it is lifted). The prompts on screen name
     these buttons instead of keys.
   - **The hint line** (what to press where you stand, a bogged sled's way out) keeps off the controls on a phone:
     upright it sits above the whole cluster, left of the GARAGE / TALK pill; on its side it sits between the stick and
