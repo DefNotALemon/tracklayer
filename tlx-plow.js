@@ -922,7 +922,8 @@ function conStrike(c, r, slept, lead) {                                         
 }
 function conStep() {
   const s = S(), TR = window.TLXR; if (!s || !s.con || !TR || !TR.ready || !api.started()) return;
-  const H = api.GS.hour, dh = s.conH < 0 || H < s.conH ? 0 : H - s.conH; s.conH = H;
+  const H = api.GS.hour, hPrev = s.conH, dh = s.conH < 0 || H < s.conH ? 0 : H - s.conH; s.conH = H;
+  const jump = !!(TR.long && Number.isFinite(TR.long.h) && Number.isFinite(hPrev) && hPrev >= 0 && TR.long.h > hPrev + 1e-9 && TR.long.h <= H + 1e-9);   /* 16.2d3b3: the roads jumped since this clock's last step */
   const ids = Object.keys(s.con), recs = obj0(s.conRec) ? Object.keys(s.conRec) : []; if (!ids.length && !recs.length) return;
   const rs = conR(), WX = api.WX, RD = TR.ROADS, slept = dh > RD.skip;
   for (const id of recs) {                                                       /* the file on a road handed back: its clocks run until the stretch is cleared */
@@ -937,6 +938,13 @@ function conStep() {
     let nd = 0, late = false, half = false, stale = false, gone = false, fresh = false;
     r.seg.forEach((g, i) => {
       if (!g.legs.length) return; const sn = r.st.s[i]; let d = c.due[i];
+      /* 16.2d3b3: a jump of the clock no longer leaves every road bare: the snow of its last hours lies on the road
+         (tlx-roads snowLong). What was due BEFORE the jump was taken by the council's plow as you left (a shut stretch
+         of it is the warning, as ever) and its clock goes with it: the snow lying now is new, with a new clock.
+         `jump` is the ROADS' word for it (TLXR.long.h, the hour of their last jump, since this clock's last step):
+         this clock steps twice a second, so two short steps of the game clock can look like one long one here while
+         the roads saw no jump and cleared nothing. */
+      if (jump && d) { if (d[1]) gone = true; delete c.due[i]; d = undefined; }
       if (sn >= PLC.due) {
         if (!d) { d = c.due[i] = [0, 0]; fresh = true; }
         if (!slept && WX.at(g.mx, g.mz) < RD.plowWx) d[0] += Math.max(0, dh - (PDLOST[id] || 0));   /* 5.4b1: less the hours your driver lost to being watched */
@@ -946,7 +954,7 @@ function conStep() {
         if (d[0] >= PLC.staleH) stale = true;
       } else if (d) { if (d[1] && sn < 0.02) gone = true; delete c.due[i]; }   /* cleared, and not by your blade (opened() takes its own off the list) */
     });
-    if ((late || gone) && !c.cover) { c.cover = true; if (conStrike(c, r, gone && !late)) continue; }
+    if ((late || gone) && !c.cover) { if (!jump) c.cover = true; /* (after a jump the kommune's truck has been and gone: the snow lying now is yours) */ if (conStrike(c, r, gone && !late)) continue; }
     else if (stale && !c.cover) { c.cover = true; api.toast(`The ${r.name} has waited a day: the kommune's own truck is taking it this once.`); }
     if (!nd) { if (r.st.p < 0) c.cover = false; c.told = c.warned = false; }
     else if (!c.cover) {

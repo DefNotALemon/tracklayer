@@ -63,7 +63,8 @@ const ROADS = {
   // from the route's first end once the route has plowAt of snow and the weather there has eased under plowWx for
   // plowWait game hours (it works through light snow, only a real storm keeps it in), and works along at plowV m per
   // game hour, clearing each stretch as it reaches it. A jump of
-  // more than skip game hours (a night's sleep, the summer skip) finds every road plowed.
+  // more than skip game hours (a night's sleep, the summer skip, a trip) has the plow go round as you leave and
+  // then walks the weather of its last hours (16.2d3b3, snowLong).
   seg: 400, fill: 0.16, fillA: 0.5, fillB: 0.95, shut: 0.35, plowAt: 0.12, plowWx: 0.6, plowWait: 0.75, plowV: 5000, skip: 2,
   mapSnow: "#6f9fd0"
 };
@@ -633,16 +634,16 @@ function snowInit() {
   if (typeof st.h !== "number" || !isFinite(st.h)) st.h = -1;
   snowApply(true);
 }
-function snowStep(dh) {
+function snowStep(dh, HW) {                                                      /* HW (16.2d3b3): the hour being walked in a catch-up; the weather is that hour's, not today's */
   const WX = api.WX;
   for (const rt of R.routes) {
     const o = rt.st; if (!o) continue;
     let max = 0;
-    rt.seg.forEach((g, i) => { if (!g.legs.length) return; const w = WX.at(g.mx, g.mz); o.s[i] = Math.min(1, o.s[i] + dh * ROADS.fill * api.sstep(ROADS.fillA, ROADS.fillB, w)); if (o.s[i] > max) max = o.s[i]; });
+    rt.seg.forEach((g, i) => { if (!g.legs.length) return; const w = WX.at(g.mx, g.mz, HW); o.s[i] = Math.min(1, o.s[i] + dh * ROADS.fill * api.sstep(ROADS.fillA, ROADS.fillB, w)); if (o.s[i] > max) max = o.s[i]; });
     if (o.p < 0) {
       /* 4.2a: a road the player holds the plow contract for (tlx-plow.js sets R.hold) is left to the player */
       if (R.hold && R.hold(rt.id)) o.w = 0;
-      else if (max >= ROADS.plowAt && WX.at(rt.pts[0][0], rt.pts[0][1]) < ROADS.plowWx) { o.w += dh; if (o.w >= ROADS.plowWait) { o.p = 0; o.w = 0; rt.outH = RS().h; } }   // outH: the hour it last set out (3.5c2a, not saved)
+      else if (max >= ROADS.plowAt && WX.at(rt.pts[0][0], rt.pts[0][1], HW) < ROADS.plowWx) { o.w += dh; if (o.w >= ROADS.plowWait) { o.p = 0; o.w = 0; rt.outH = RS().h; } }   // outH: the hour it last set out (3.5c2a, not saved)
       else o.w = 0;
     }
     if (o.p >= 0) {
@@ -677,13 +678,31 @@ function snowApply(all) {
 function snowTick() {
   const st = RS(); if (!R.ready || !st || !st.r) return;
   const H = api.GS.hour;
-  if (st.h < 0 || H < st.h) { st.h = H; return; }
+  if (!Number.isFinite(st.h) || st.h < 0 || H < st.h) { st.h = H; return; }      /* (a damaged clock stepped the snow by NaN) */
   const dh = H - st.h; if (dh < 0.02) return;
   st.h = H;
-  if (dh > ROADS.skip) { for (const rt of R.routes) if (rt.st) { rt.st.s.forEach((v, i) => { if (v > 0.02) rt.st.t[i] = H - 1; }); rt.st.s.fill(0); rt.st.p = -1; rt.st.w = 0; } }   // the plow went round while you slept: what it cut is fresh
+  if (dh > ROADS.skip) snowLong(dh, H);
   else snowStep(dh);
   snowApply(false);
 }
+/* ---- 16.2d3b3: a jump of the clock (a night's sleep, the summer skip, a trip to another land).
+   It was: every road open, every stretch that had snow "plowed an hour ago". So a return in the middle of a storm found
+   bare roads (and scraped ones, on any cold day, after a month away), and a contract road never had snow waiting.
+   Now: the council's plow went round as you left (every stretch clear, cut at the START of what is walked), and the
+   last ROADS.walk hours of the jump (all of a shorter one) are walked ROADS.walkStep at a time by each hour's own
+   weather: a storm in them fills the roads, the plow sets out when it eases and works along, and a road you hold the
+   plow contract for is left to you, as at home. Road snow has a short memory (the plow clears a road within hours of
+   a storm easing), so three days are enough: a longer walk ends in the same roads. R.long = the last jump, for tests. */
+ROADS.walk = 72; ROADS.walkStep = 0.25;
+function snowLong(dh, H) {
+  const st = RS(), W = Math.max(0, Math.min(dh, +ROADS.walk || 0)), H0 = H - W, t0 = performance.now();
+  for (const rt of R.routes) if (rt.st) { rt.st.s.forEach((v, i) => { if (v > 0.02) rt.st.t[i] = H0; }); rt.st.s.fill(0); rt.st.p = -1; rt.st.w = 0; }
+  let n = 0;
+  try { for (let h = H0; h < H - 1e-6 && n < 2000;) { const d = Math.min(Math.max(0.05, +ROADS.walkStep || 0.25), H - h); h += d; st.h = h; snowStep(d, h); n++; } }
+  finally { st.h = H; }
+  R.long = { dh, w: W, n, h: H, ms: Math.round((performance.now() - t0) * 10) / 10 };
+}
+R.snowTick = () => snowTick();
 R.status = id => { const rt = R.routes.find(r => r.id === id); return !rt ? null : rt.closed ? "closed" : rt.seg.some(g => g.shut) ? "snowed in" : "open"; };
 R.setSnow = (id, v, i) => { for (const rt of R.routes) if (rt.st && (id === null || rt.id === id)) rt.st.s.forEach((_, j) => { if (i === undefined || i === j) rt.st.s[j] = Math.max(0, Math.min(1, v)); }); snowApply(false); };
 // 3.5c2a: a plow truck's blade reaches the stretch at s m along the route: cut down at once. Returns the snow it found.

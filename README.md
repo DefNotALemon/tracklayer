@@ -792,8 +792,11 @@ through. Light snow and a grey drizzle hardly build on them at all. A stretch th
 when the first road goes. Once the storm eases (the plow works on through light snow) the council plow sets out from the start of each road
 and works its way along (about an hour behind the storm on the near end, a couple on the far one),
 cutting each stretch back to hard pack as it reaches it; you hear when the roads are all open again.
-Village streets, house yards and the quay are kept plowed through it all, and a night's sleep finds
-the roads plowed. Where the snow on each road stands is saved with the game.
+Village streets, house yards and the quay are kept plowed through it all. While you sleep, skip a
+season or are away in another land the plow goes round as you leave, and the weather of the last
+three days of it is then lived through as at home: come back in the middle of a storm and its snow
+lies on the roads, come back in quiet weather and they are open (a road you hold the plow contract
+for is left to you: its snow waits, on a new clock). Where the snow on each road stands is saved with the game.
 
 The Map app has a small road legend in the corner (open, snowed in with how many roads are, closed).
 The Map app's chart draws each settlement as a warm, lit little town: a lot round every house, the plowed lanes and short back lanes between doors so they close into blocks, lit windows and chimney smoke, and sled country on the outskirts (trailhead flags where each road leaves a village, groomer shed and sled park at the garage, warming huts at lookouts and cabins, the radio relay mast, orange trail stakes along the open road legs).
