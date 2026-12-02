@@ -879,7 +879,8 @@ it works at the council's old pace, so a road you are nowhere near is open about
 the storm. Nobody in the line passes the plow truck; it
 is solid, and it stops for you if you stand in its lane. Come up to a lowered boom and a message says why
 it is down and when the next convoy leaves. The boom doesn't stop you: a sled goes round it as it
-always could, and a pickup still meets the drift. Switch the option off and there are no barriers.
+always could, and a pickup still meets the drift. A lowered boom lifts for anyone driving out from between
+the barriers, and only for them: rolling back from it on the outside leaves it down. Switch the option off and there are no barriers.
 
 You can ride or drive in the convoy yourself, in anything. Wait on the road at a lowered boom, facing
 in, and you count as someone waiting there: alone at the far end of a snowed-in road, the truck comes

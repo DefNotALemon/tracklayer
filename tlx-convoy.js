@@ -443,7 +443,13 @@ function drawGates(G, dt, cars) {
   for (const g of G.gates) {
     // the boom: up when drivers may come in, and lifted for one leaving from the inside
     const out = g.side ? 1 : -1, Y = G.you, u = Y && Y.live ? (Y.s - g.s) * out : -1e9;       // you, driving out from the inside (3.5c2b)
-    const leaving = (u > -40 && u < 14 && Y.d < 8 && (Y.v * out > 1 || (Y.in && G.dir === out))) || cars.some(c => c.st === "drive" && (g.side ? c.dir > 0 && c.s > g.s - 40 && c.s < g.s + 14 : c.dir < 0 && c.s < g.s + 40 && c.s > g.s - 14));
+    // Only one who came up to the boom from the INSIDE is leaving (beta 0435 #3): the 14 m past the line is there so
+    // the boom stays up until you are clear of it, and a rider who was never inside, rolling back down the grade
+    // away from a lowered boom, was read as leaving too and had it lifted for them. g.yl: you were last seen
+    // moving out on the inside of this gate, and have not gone from it since.
+    const nr = u > -40 && u < 14 && Y.d < 8, mv = nr && (Y.v * out > 1 || (Y.in && G.dir === out));
+    if (!nr) g.yl = false; else if (u <= 0) g.yl = !!mv;
+    const leaving = (mv && (u <= 0 || g.yl)) || cars.some(c => c.st === "drive" && (g.side ? c.dir > 0 && c.s > g.s - 40 && c.s < g.s + 14 : c.dir < 0 && c.s < g.s + 40 && c.s > g.s - 14));
     const want = admits(G, g.side) || leaving ? 1 : 0;
     g.up += Math.max(-CV.boomRate * dt / CV.boomUp, Math.min(CV.boomRate * dt / CV.boomUp, want - g.up));
     g.lampOn = want ? -1 : Math.floor(now * 1.6) % 2;

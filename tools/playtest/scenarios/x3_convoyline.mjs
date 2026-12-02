@@ -150,6 +150,7 @@ await pup({ of: 3, gap: 30, dir: -1 });
 await waitGame(8, async () => (await info()).you.in);
 q = await info();
 ok(q.you.in && q.you.who === "the car" && q.you.s < GB, "E: you fall in behind the return convoy's car, inside the Lebesby gate");
+await waitGame(3, async () => /^CONVOY to Kjøllefjord · /.test((await hint()).t));   /* the hint line is redrawn a moment after you fall in: poll it (it read "" one run in two under load) */
 h = await hint(); ok(/^CONVOY to Kjøllefjord · /.test(h.t), "E: the hint: \"" + h.t + "\"");
 await pupSet({ lat: 12 });
 await waitGame(8, async () => !(await info()).you.in);
@@ -165,7 +166,7 @@ await pupSet({ lat: 0 });
 await waitGame(6, async () => (await info()).you.in);
 q = await info();
 ok(q.you.in && !q.you.flag && !/you left the convoy/.test(await J(`TLXR.legend()`)), "E: back on the road 30 m behind the car: in the line, the flag is off");
-if (flag1) ok((await J(`TABLET.layerPts("marks").length`)) === 0, "E: and off the Map");
+if (flag1) ok((await J(`TABLET.layerPts("marks").filter(p => p.name === "left the convoy").length`)) === 0, "E: and off the Map");   // other systems pin marks too (the count of all marks was stale)
 // past everyone: 25 m ahead of the truck
 await clearToasts();
 await pup({ of: PI, gap: -25, dir: -1 });
