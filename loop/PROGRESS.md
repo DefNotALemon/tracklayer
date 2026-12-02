@@ -22,6 +22,35 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 07:55 — beta fix 0452 #4: a damaged save's grit table is made numbers on load; tlx-plow v41 (G4) — d34c1db
+
+Triage: report 0452 read. Last triaged report 451 -> 452.
+- 0452 #4 BUG (low), lane A's gritter: fixed here. 0452 #1-#3 are passes. 0452 #5 (no test of a gritted bare
+  road against the v309 track sparks and prints) is a test gap, not a finding: left listed.
+
+Fix (one thing this pass; 16.2b2b2b waits for the next).
+- **Before** (`x4_gritter_realkey_beta` on main, the tester's two runs): FAILS 2. A save whose grit table held
+  hours as strings ("string hours") or objects and "x" ("mixed junk") kept them: `tidy()` only asked whether a
+  cell compared as live, `spread()` wrote the one cell under the spinner, and the other 39 went back into the
+  save as they came. Nothing the player saw was wrong (gritAt, grip and gritKg stayed finite through coercion).
+- **Built** (tlx-plow.js `tidy()`, before the "worn off" pass; `GRT.cells` 64): every cell is made a number: a
+  number stays, a string that reads as an hour is that hour, anything else (object, null, "x", Infinity, a
+  negative) is 0 = never gritted; a table with more than 64 lengths (a 400 m stretch has 40) is dropped. Runs on
+  load and before every save, at home only (abroad the plow's books ride untouched, 16.2b2b2a's rule).
+- **Test**: `x4_gritter_realkey_beta.mjs` extended (51 -> 75 checks): per case the table is numbers right after
+  the load and in the save written back after spreading; "string hours" reads cell 12 with gritAt 1 and the hint
+  "100% of this stretch gritted"; "mixed junk" keeps its one sound cell (3% gritted) and the rest are 0; the
+  200,000-cell table is gone at load (keys 0); "valid fresh" is untouched (cell 12, gritAt 1, one key).
+- **After**: ALL PASSED, 75 ok, page errors none.
+- **Gate** (one run): smoke, x1_save, x4_gritter_realkey_beta, x4_gritter, x4_gritter_break,
+  x4_gritter_hostile_table_beta, x4_gritter_reload_beta, x4_plowused_grit_break, x16_carryblade: each exit 0,
+  fails 0, page errors none. Not run: x4_gritter_speed_beta, the other x4 / x5 scenarios. No stills: nothing
+  seen changes.
+- **Not verified**: a damaged table carried abroad and back (tidy does not run abroad; it is cleaned on the first
+  load at home); `s0` as a numeric string (still dropped as before: only a finite number is a snow level).
+- **Next**: report 0453 (16.2b2b2a blade carry) came in during the pass and is NOT triaged here (the count stays
+  at 452): read it first. Then 16.2b2b2b (the rig left off the sled) with 0451 #1's one line (`H.fare > 0 &&`), then 16.2c.
+
 ## 2026-12-02 00:35 — 16.2b2b2a landed: a truck with a plow blade on crosses with you, and a plow driver whose truck is abroad waits and says so; v324 (G4) — 0e871e1
 
 Triage: reports 0450, 0451 read. No BLOCKER or BUG. Last triaged report 449 -> 451.
