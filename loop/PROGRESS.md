@@ -22,6 +22,58 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 15:50 — 16.2d3b1 landed: the lamp's clock walks a whole trip on the return (120 days at most, it walked 14), by each day's own sun, told in one note; tlx-lights v8 (G4) — 553665d
+
+Triage: reports 0471-0473 read. Last triaged report 470 -> 473.
+- 0471 (4.1b blade wear/trip rerun): nothing found.
+- 0472 (5.4c2a SEND helper across a crossing): no BLOCKER, no BUG. #3 POLISH (abroad nothing shows that a driver
+  is stuck and help is coming) and #4 POLISH (a stuck driver costs no mood across a crossing when help was sent,
+  walks home when it was not): both left listed, NOT looked at here.
+- 0473 (16.2d2 audit, damaged positions): no BLOCKER, no BUG. #4 POLISH (one more assert that a hand-damaged
+  position in a filed land set is repaired at load): left listed.
+- 0474 arrived during the pass: NOT triaged.
+- Slice: 16.2d3b was three clocks, each to be measured and then decided. Split in three in EXPANSION.md: 16.2d3b1
+  the lamp (this), 16.2d3b2 the ski trails, 16.2d3b3 the roads' snow.
+
+- **Before** (measured by the new scenario: Slettnes with a full tank from 1 Nov, a keeper and an oil driver on
+  the standing order, weather stilled). 30 days lived at home (the lamp's clock stepped six hours at a time, NOT
+  frames of play and no Mondays in between): 619 of 619 dark hours burned, 26 drums ordered, 51 notes. The same
+  30 days in one jump with the 14-day cap put back: 315 of 315 hours, 13 drums ($3,780 of stipend against $7,428).
+  With nobody hired the cap moved no money (the tank's 72 hours burn either way).
+- **Found beside it**: `dark()` used `api.sunEl`, which reads today's date, so every day of a catch-up burned by
+  the sun of the day of the return. NOT measured on the old code: derived from the noon sun the scenario prints
+  (+4.0 degrees on 1 Nov, -2.9 on 1 Dec, the valve opens under -2).
+- **Built** (tlx-lights.js only; no tracklayer.js change, no `?v=` bump of it). `LIGHTS.skipH` 14 -> 120 days.
+  `sunAt(h)` from `api.CAL.dec(h)` and `world.lat`. `hush` / `tell()`: a catch-up over `LIGHTS.quietH` (36 h)
+  tells nothing along the way and ends in one note, "Kystverket · the last N days" (`tellLong`). `monday`: `s.mT`
+  (saved) marks the last statement; one more than 10 days later carries `days`, shown on its row and in its
+  note's title. README: three sentences in the lamp's paragraph. EXPANSION.md: the split, the slice's notes, the
+  audit table's lights row, the decision.
+- **After** (`x16_awaylamp.mjs`, 24 checks, all passed, page errors none; run alone and once in the gate): the
+  jump burns 619 of 619, 26 drums, the same litres in hand as the control; one note ("Slettnes fyr burned 619 of
+  619 dark hours. Lars ordered 26 drums on your account ($1,170) and hauled 25 drums out. Stipend waiting for
+  Monday: $7,428."); the Monday pays $7,428 and its row reads "· 30 days"; nobody hired: 72 of 619, "ran dry
+  once and is dark now"; 400 days count as 120 and walk in 39 ms (17 ms for the 30 days); a damaged clock or
+  Monday mark never throws; a real trip (planted in the proving ground, `clockOn(720)`, five Mondays there, the
+  lamp's state byte-equal; home: 619.7 of 619.7, 26 drums, one note, $1,170 off the account).
+- **Gate** (one run, load average 4-9): smoke, x1_save, x16_awaylamp, x16_books, x16_sysaudit, x6_lamp, x6_keeper,
+  x6_oildriver, x6_smalllights, x6_oildriver_break: each exit 0, fails 0, page errors none once. The script tag's
+  `tlx-lights.js?v=8` was written while the gate ran (smoke and x1_save loaded the same file as `?v=7`). Origin
+  moved by one playtest report (no code) before the push: no re-run.
+- **Still** looked at: `01_statement_30_days` (the Lights app at home: the note and the statement row "Stipend
+  +$7,428 · 619 of 619 dark hours lit · 30 days", whole, nothing clipped, at 1280x720).
+- **Decision** (listed in EXPANSION.md, Lemon can overturn): a kept lamp earns for the whole trip, as it does
+  when you stay home and do nothing (about $5,600 a month net for a kept Slettnes with a driver, either way).
+- **Changed beyond the trip**: the summer skip and any other jump over 14 days at home now burns and pays up to
+  120 days back; any jump over 36 hours is told in the one note. No scenario of the season skip looks at a lamp:
+  NOT tried.
+- **Not verified**: the 640x360 embed with the longer statement row and the 12-second note; pad and touch (no
+  new control); a real sailing (the trips are planted reloads); weather during a walked stretch (the control and
+  the jump ran with the weather stilled; the real-trip run's catch-up may have run before the test stilled it
+  and gave the same numbers); three lamps at once (Slettnes only); a return with too little cash for the oil;
+  the keeper's and driver's work rate is today's for the whole stretch (EXPANSION.md "Seen and left").
+- **Next**: 16.2d3b2 (the ski trails' 72 hours).
+
 ## 2026-12-02 15:15 — 16.2d3a landed: a plow driver's road pays by its record for four Mondays away, then waits; tlx-plow v43 (G4) — ec2c464
 
 Triage: report 0470 read. Last triaged report 469 -> 470.
