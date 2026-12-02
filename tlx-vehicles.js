@@ -1178,6 +1178,48 @@ function syncRecords() {
 const NUM = v => (typeof v === "number" && isFinite(v) ? v : 0);
 /* a tank reading made safe: a finite number in 0..cap (cap 0 = no upper limit); a string, NaN, null or junk is an empty tank */
 function fuelNum(v, cap) { const f = typeof v === "number" || (typeof v === "string" && v.trim() !== "") ? +v : NaN; return Number.isFinite(f) ? Math.max(0, cap > 0 ? Math.min(cap, f) : f) : 0; }
+/* SOUND RECORDS (beta 0459 #3 / #4). Run once in init, on what a save handed over, before anything is placed from it.
+   A NAME: every record of this land has its own uid, a non-empty string. The first holder of a name keeps it (and so
+   whatever was said about that name: the truck you were in, the trailer's ball, a blade); a later one, or one with no name,
+   is given the next number. The counter is never under a number a record already has, here or in another land.
+   A PLACE: a truck whose x or z is not a number, or off the land (the world is world.size across, centred on 0), stands on
+   the garage's forecourt as a bought one does; with no garage in this land, by the depot. A boat goes to the water her kind
+   picks (cross.spot). A sled trailer standing free the same as a truck. A sound record is left exactly as it was. */
+function soundRecords() {
+  const s = S(), w = api.world, lim = (w.size > 0 ? w.size : 8192) / 2, seen = new Set();
+  const offMap = v => typeof v !== "number" || !isFinite(v) || Math.abs(v) > lim;
+  let top = typeof s.seq === "number" && isFinite(s.seq) && s.seq > 0 ? Math.floor(s.seq) : 0;
+  for (const r of s.owned.concat(far().map(f => f.r).filter(Boolean))) { const m = typeof r.uid === "string" ? /^v(\d{1,9})$/.exec(r.uid) : null; if (m) top = Math.max(top, +m[1]); }
+  for (const r of s.owned) {
+    if (typeof r.uid !== "string" || !r.uid || seen.has(r.uid)) r.uid = "v" + (++top);
+    seen.add(r.uid);
+  }
+  s.seq = top;
+  const stand = d => {
+    const g = w.garage && w.garage(), dep = w.depot;
+    let p = null;
+    try { if (g && dep) p = forecourtSpot(d); } catch (e) { p = null; }
+    try { if (!p && dep) p = spotNear(dep.x, dep.z, d, false, () => 0); } catch (e) { p = null; }
+    const c = g || dep || { x: 0, z: 0 };
+    return p || { x: c.x + 12, z: c.z, yaw: 0 };
+  };
+  const bad = s.owned.filter(r => offMap(r.x) || offMap(r.z));
+  for (const r of bad) { r.x = r.z = 1e9; }                                       /* out of the way of each other's 7 m while the spots are dealt */
+  for (const r of bad) {
+    let p = null;
+    if (KINDS[r.id]) { const K = KINDS[r.id].cross; try { p = K && K.spot ? K.spot() : null; } catch (e) { p = null; } if (p && ![p.x, p.z].every(Number.isFinite)) p = null; }
+    else p = stand(byId(r.id));
+    if (!p) { r.x = r.z = 0; continue; }
+    r.x = p.x; r.z = p.z; r.yaw = Number.isFinite(p.yaw) ? wrapA(p.yaw) : 0; delete r.bog; delete r.safe;
+  }
+  for (const r of s.owned) if (typeof r.yaw !== "number" || !isFinite(r.yaw)) r.yaw = 0;
+  if (Array.isArray(s.haul)) s.haul = null;                                       /* a list is no trailer (it loaded as one at 0,0 that no save could hold) */
+  const h = s.haul;
+  if (h && typeof h === "object" && (offMap(h.x) || offMap(h.z))) {
+    if (h.on != null && rec(h.on)) { const t = rec(h.on); h.x = t.x - Math.sin(t.yaw) * 6; h.z = t.z - Math.cos(t.yaw) * 6; h.yaw = t.yaw; }
+    else { h.on = null; h.x = h.z = 1e9; const p = stand({ len: HAUL.L }); h.x = p.x; h.z = p.z; h.yaw = p.yaw; }
+  }
+}
 function save() {
   const s = S(); syncRecords();
   s.owned = s.owned.filter(r => byId(r.id));
@@ -2392,6 +2434,7 @@ TLX.register({
     if (s.sled && typeof s.sled === "object") s.sled.fuel = fuelNum(s.sled.fuel, 0);
     if (s.sled && !Array.isArray(s.sled.load)) s.sled.load = [];
     carryIn();                                                                   /* 16.2b2a: the truck you drove aboard is this land's now, and you are in it */
+    soundRecords();                                                              /* beta 0459 #3 / #4: one name each, and a place on the land */
     api.veh.block = blockWalker;
     if (a.ridex) a.ridex.unshift(stillLine);                                     /* why a held truck stands still, in the driving hint (0320 #1) */
     api.veh.mkt = MKTV;                                                          // Bytteboden's Vehicles category (2.7)
