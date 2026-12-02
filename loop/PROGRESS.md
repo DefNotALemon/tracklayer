@@ -22,6 +22,82 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 18:50 — 16.2d3b3 landed: a jump of the clock (a night's sleep, the summer skip, a trip) walks its last 72 hours of weather over the roads instead of leaving every road bare; a contract road's snow waits for you on a new clock; tlx-roads v17, tlx-plow v44 (G4) — ba5b2aa
+
+Triage: reports 0476-0479 read. Last triaged report 475 -> 479.
+- 0476 (16.2d3b1 lamp rerun): no BLOCKER, no BUG. #1 is my test's $1 rounding (already allowed $2 in the last pass's
+  edit); #6 POLISH (a trip over 120 days pays 120 with no word): left listed.
+- 0477 (16.2c odd hands): no BLOCKER, no BUG. #3 POLISH (unreachable: claims are never saved): left listed.
+- 0478 (4.2b1 driveways): #3 "BUG-or-test": looked at. The test's truck puppet sets `P.y = surf()` on uncut snow, so
+  the truck reads airborne on some frames (measured: 15 of 82 frames `P.gnd === false` in section E) and a drive's
+  marks need the truck on the ground (`drvMark(..., P.gnd !== false)`). The same section PASSED in my run of the
+  tester's scenario unchanged (the gaps fall by frame timing). A test puppet artefact (the skill's own pitfall), not a
+  game bug; the scenario was NOT edited. #2 is the tester's own exact-equality on a moving value.
+- 0479 (16.2d3b2 trails): no BLOCKER, no BUG. #5/#6 POLISH (home from a month to −$127 on lamp power with $0 in
+  hand; the note does not say the lamps could have been switched off): left listed, a design question for Lemon.
+- 0480-0483 arrived during the pass: NOT triaged.
+- Slice: the next unticked one, 16.2d3b3 (measure, then decide).
+
+- **Before** (measured by the new scenario with a fixed weather seed; the Skjånes road on contract with nobody
+  driving it, the other four roads the council's). A trip of 669 h that ends in a storm, lived at home a quarter hour
+  at a time: 51 of 51 stretches shut at the end, the council's plow set out 78 times, a road lay shut somewhere for
+  53.5 h. The bare contract road at home: warnings at 30.5 h and 149.8 h, taken back at 171.8 h. The same trip in one
+  jump with the old rule: 0 of 51 shut in the middle of that storm, nothing waiting on the contract road.
+- **Found**: road snow has a short memory (the plow clears a road within hours of a storm easing), so walking the
+  last 72 hours from bare roads gives the control's roads exactly: largest difference in snow 0 in both trips, the
+  hour each stretch was last plowed equal on 36 stretches. In the storm trip every stretch was full (1.0), so that
+  compare is of saturated roads; the trip that ends in quiet weather (51 stretches with a little snow, none shut) is
+  the one that tests the walk.
+- **Built**. tlx-roads.js: `snowLong(dh, H)` replaces the wipe on a jump over `ROADS.skip`: the plow goes round as
+  you leave, then the last `ROADS.walk` = 72 h (all of a shorter jump) are stepped 0.25 h at a time through
+  `snowStep(dh, HW)`, which passes the walked hour to `WX.at`; `R.long` (with `h`, the hour of the jump),
+  `R.snowTick`; a NaN clock no longer steps the snow by NaN. tlx-plow.js `conStep`: `jump` (the roads jumped since
+  this clock's last step, read from `TLXR.long.h`) drops what was due before it (a shut stretch of it is the "lay
+  shut while you were away" warning, as ever) and leaves `cover` off, so the snow lying after the walk is yours on a
+  clock from 0. No tracklayer.js change, no `?v=` bump of it. README: the road-snow paragraph. EXPANSION.md: the
+  slice, two audit rows, the decision, the Status row.
+- **A mistake of mine caught by the gate**: the first build keyed that branch on `conStep`'s own `slept` (its step
+  over 2 h). `conStep` runs twice a second, so two 1.5 h steps of a test's clock looked like one 3 h jump to it
+  while the roads saw none and cleared nothing: a shut stretch then gave a warning on each such step, and
+  `x16_books` lost its bare road (warning 2 at 209.65 h, taken back at 220.16 h; toasts recorded). Now the roads say
+  whether they jumped. With no roads jump the old path runs unchanged.
+- **After** (`x16_awayroads.mjs`, 30 checks, all passed, page errors none; run alone with stills and in both gates):
+  the build's council roads are the control's stretch by stretch (51 of 51 shut in the storm trip), 288 steps in 5 to
+  6 ms; the contract road waits (15 stretches, clock 0, no warning, not covered) and the toast says it is yours; a
+  stretch shut at the leaving: one warning, the new snow still yours; the quiet return: open in both, the plow's
+  hours equal; a night's sleep through a storm: all shut in the morning; a still night: open, cut 8 h ago; 400 days
+  walk 72 h; a damaged clock never throws; a real trip through the proving ground: the roads as in the jump to 0.002.
+- **Changed in another test**: `x16_books.mjs` step 5's last line expected $0 on the driver's road in the week after
+  the return ("a week with no snow"). The first frames at home run before the test stills the weather, so the
+  snow of the trip's last three days (this game's own weather) now lies on the roads and the driver is paid for
+  what they open ($372 for 7 stretches in one run). The line now asserts: not the record, and pay only with
+  stretches opened. One message reworded.
+- **Gate**. Run 1 (the first build): 19 runs, 17 exit 0 / fails 0 / page errors none once each; x3_scraped 1 FAIL,
+  x16_books 1 FAIL (the mistake above). Run 2 (the landed tree, all 19 again): 16 clean; x3_scraped 1 FAIL,
+  x3_roaddrizzle 2 FAIL, x9_seasons 1 FAIL. See the line below.
+  - x3_scraped ("hardly between the ruts (0.42)"): fails the same on origin/main (0.43, `git archive` + `TL_SRC`).
+    NOT from this slice, NOT fixed.
+  - x3_roaddrizzle (B and E: a convoy road not open 4 game hours on): the stretch between a convoy road's lowered
+    barriers is left for the convoy's plow truck, which drives in real seconds while the test counts game hours.
+    On origin/main: 1 pass, 1 fail (E). On this tree: passed in run 1, failed in run 2 and once alone (a main run
+    was going beside it), then passed twice alone. I did not find a way this slice touches it, but B failed twice
+    here and not in main's two runs: NOT proven equal.
+  - x9_seasons ("compiles no shader program 126 -> 127"): passed in run 1 and alone after run 2 (130 -> 130).
+  - NOT re-run as one whole clean gate. Load average 4.7 to 6 throughout. Origin moved by playtest reports only.
+- **Stills** looked at (1280x720): `02_plow_app_road_waiting` (the Skjånes road card: YOURS, SHUT, "15 stretches to
+  open, 5.8 km: shut · 8 h on the clock before a warning", whole, no NaN); `01_map_home_in_a_storm` (the legend
+  reads "snowed in 5"; four toasts lie over the top of the tablet and the road lines are too fine at that zoom to
+  tell blue from orange). `03_map_after_the_real_trip` was NOT opened.
+- **Decision** (listed in EXPANSION.md, Lemon can overturn): a contract road with nobody on it costs at most one
+  warning for a whole trip, where the same month ignored at home loses the road in a week.
+- **Changed beyond the trip**: every jump at home too. A night's sleep through a storm wakes to snowed-in roads
+  (they were bare, then refilled); after a still night the cut is as old as the sleep (it was always "an hour
+  ago"), so a long sleep no longer leaves a freshly scraped road.
+- **Not verified**: a hired driver's sleep work with the walk's snow (`pdrSleep`; `x5_plowdriver*` pass, no case
+  of it was written); drives, lots, the windrow and the street heap over a jump (their own rules, not read); the
+  summer skip's return played (x9_seasons passes); 640x360; pad and touch (no new control).
+- **Next**: 16.3a (the grid learns an origin). 16.2 is done.
+
 ## 2026-12-02 16:50 — 16.2d3b2 landed: the ski trails' clock walks a whole trip on the return (120 days at most, it stepped the last 72 hours), each hour by its own date, the Mondays in it settled, told in one note; tlx-trails v7 (G4) — 4855e17
 
 Triage: reports 0474, 0475 read. Last triaged report 473 -> 475.
