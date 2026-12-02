@@ -22,6 +22,47 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 10:45 — beta fix 0458 #4: on touch the blade keeps its button on the garage forecourt; v327, tlx-plow v42, tlx-vehicles v48 (G4) — 3a55ee7
+
+Triage: reports 0456-0459 read. Last triaged report 455 -> 459.
+- 0456 (16.2b2b2b break test): four passes, nothing to do. 0457 (3.5c sweep): its one POLISH is 0440 #4, known.
+- 0458 #4 BUG (lane A's, 4.1b1): taken, this entry. 0458 #5 POLISH (a long hint at 640x360): left listed.
+- 0459 #3/#4 BUG, damaged saves only (two truck records with one uid both load; a parked truck saved 1e12 m out
+  loads there, a null position becomes 0,0): lane A's (milestone 2), NOT fixed here: next pass, ahead of 16.2d.
+  0459 #2 POLISH (the garage does not redraw when cash changes under it) left listed.
+
+- **Before** (on main, the tester's log and my first run): in a plow truck on the garage forecourt on touch, blade
+  down, the pill read GARAGE and the hint read "tap BLADE UP · hold it: throw left". A tap opened the garage. The
+  blade could not be lifted or slewed by touch anywhere inside the garage's 22 m ring, which is where a new truck
+  stands.
+- **Cause**: `updTouch` gave the one context pill to the garage before asking anything else
+  (`GS.near === garageSite ? "GARAGE" : ...`). Keyboard and pads have two controls (use, garage), touch has one.
+- **Built**: the blade says when its control is in the middle of something (`holds`: blade down, a press being
+  decided, the gritter running; `VEH.cur.useHolds`, tracklayer.js `vehHolds`), and then the pill is the truck's at
+  the garage too. Lifted, it is GARAGE again. What the blade only offers with the blade up (the drop, the gritter's
+  hold) it does not offer on touch while the pill is the garage's (`api.pillGarage`, tlx-plow `pillTaken`), so the
+  hint names no button the screen lacks. To drop the blade by touch at the garage: not possible inside the ring
+  (the forecourt is plowed, nothing to cut); 22 m on it is offered as before.
+- **Test**: new `x4_garagepill.mjs`, 21 checks: ALL PASSED, page errors none. Blade up: GARAGE, a tap opens the
+  garage. Blade down: BLADE UP on the pill and in the hint, a 0.9 s hold slews (r -> l) with the garage shut, a tap
+  lifts with the garage shut, then GARAGE and the next tap opens it. Tablet up: no pill. In 65 cm of snow with the
+  garage's site stood 10 m off for the step: pill GARAGE and no blade offer on touch, "E: drop the blade" on the
+  keyboard at the same spot; away from the garage "tap BLADE DOWN" with the pill BLADE DOWN.
+  On the way: the first run failed on my own spot (the forecourt's south side is inside a rental flat's hint ring
+  and only the first riding line shows): the scenario now picks a forecourt spot where the blade's line is on screen
+  and reads the blade's own line (`TLXPL.hint()`) beside the screen's.
+- **Gate** (one run): smoke, x1_save, x4_garagepill, x4_slew_pad_touch_beta, x4_bladectl, x4_bladework,
+  x4_bladelake, x4_gritter, x4_blademenu, x2_shopuse, ui_responsive: each exit 0, fails 0, page errors none.
+  Origin moved by one playtest report (0460, NOT triaged here) before the push: no code, no re-run.
+- **Still** (`~/.hermes/cache/scratch/tlloop/a1202d/out/01_forecourt_blade_down_pill.jpg`): the pickup by the
+  garage sign, the pill BLADE UP in the accent colour above the right-hand cluster, the hint in one line under the
+  truck, nothing overlapping.
+- **Not verified**: a real phone; the plow truck (own blade) and the gritter running at the garage (same code path,
+  not driven here); the pill's word changing under a finger that is still down.
+- **Seen and left**: beside a rental flat's door the flat's riding line replaces the blade's whole hint while the
+  pill still reads BLADE UP / BLADE DOWN (known, the first-line rule of `rideXHint`).
+- **Next**: 0459 #3/#4 (damaged truck records), then 16.2d.
+
 ## 2026-12-02 09:56 — 16.2c landed: what you leave behind when you cross, and a new game from another land; v326 (G4) — 7cdf85d
 
 Triage: reports 0454, 0455 read. Last triaged report 453 -> 455.
