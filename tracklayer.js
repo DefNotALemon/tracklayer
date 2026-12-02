@@ -7059,6 +7059,7 @@ const HITCH_NAME = { groomer: "a groomer drag", tiller: "a wing tiller", trailer
 function rigNeed(id) {
   const o = partDef("hitch", id), own = GS.own;
   if (own.parts.hitch === id) return "";
+  { const fw = VEH.rigFarWhy ? VEH.rigFarWhy(id) : ""; if (fw) return fw; }   /* 16.2b2b2b: yours stands in another land */
   const out = [];
   if (!own.partsOwned[ownKey("hitch", id)]) {
     if (sledTier() < o.tier) out.push(`The ${o.name.toLowerCase()} ($${o.cost}) ${genWhy(o.tier).replace(/^Fits/, "fits")}.`);
@@ -10939,6 +10940,7 @@ function fitPart(cat, id) {
   const bw = cat === "boost" ? boostWhy(sledDef(), id) : "";
   if (bw) { toast(bw, "warn"); return; }
   if (cat === "hitch" && id !== "none" && VEH.strapped && VEH.strapped()) { toast(`The sled is strapped to the trailer. Unstrap it before you put a ${o.name.toLowerCase()} on it.`, "warn"); return; }
+  if (cat === "hitch" && id !== "none" && VEH.rigFarWhy) { const fw = VEH.rigFarWhy(id); if (fw) { toast(fw, "warn"); return; } }   /* 16.2b2b2b: that rig stands in another land */
   if (cat === "hitch" && id !== "none" && !recvOk(id)) { toast(`The ${o.name.toLowerCase()} needs ${recvNeed(id)} first (Hitch receiver, above).`, "warn"); return; }
   if (cat === "recv" && !recvOk(GS.own.parts.hitch, { parts: Object.assign({}, GS.own.parts, { recv: id }) })) { toast(`The ${partDef("hitch", GS.own.parts.hitch).name.toLowerCase()} needs ${recvNeed(GS.own.parts.hitch)}. Unhitch it first.`, "warn"); return; }
   if (GS.own.partsOwned[ownKey(cat, id)] || o.cost === 0) { GS.own.parts[cat] = id; restat(); renderGarage(); save(); return; }
@@ -11538,7 +11540,7 @@ function heldWhy(h) {
   if (h.cat === "veh") return mktV() ? mktV().blocked(h) : "Not available.";
   if (h.cat === "engine" || h.cat === "rare") { const r = GS.own.parts.hitch; if (r !== "trailer" && r !== "flatbed") return "Needs a trailer or flatbed on the hitch."; if (ST.bays - baysUsed() < 1) return "Your trailer's full."; return ""; }
   if (h.cat === "recv") return smallLoads().length >= ST.slots ? `Needs a free spot ${rackW("on")}.` : "";
-  if (h.cat === "trailer" || h.cat === "groomer") { if (!recvOk(h.item)) return `Needs ${recvNeed(h.item)} on the sled first (garage, Parts).`; if (GS.own.parts.hitch !== "none") return `Your hitch is taken by the ${partDef("hitch", GS.own.parts.hitch).name.toLowerCase()}. Leave it at the garage first.`; return ""; }
+  if (h.cat === "trailer" || h.cat === "groomer") { { const fw = VEH.rigFarWhy ? VEH.rigFarWhy(h.item) : ""; if (fw) return fw; } if (!recvOk(h.item)) return `Needs ${recvNeed(h.item)} on the sled first (garage, Parts).`; if (GS.own.parts.hitch !== "none") return `Your hitch is taken by the ${partDef("hitch", GS.own.parts.hitch).name.toLowerCase()}. Leave it at the garage first.`; return ""; }
   return "";
 }
 function mktReveal(h) {

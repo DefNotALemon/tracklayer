@@ -1387,12 +1387,67 @@ function rigTick() {                                                            
   const rg = rigS(), kind = api.GS.own.parts.hitch;
   if (rg.kind !== kind) {                                                       // the garage (or a seller) put a different rig on: it goes on the sled
     const first = rg.kind === undefined; rg.kind = kind;
+    if (api.HITCH[kind] && !api.busy()) rigFarDrop(true);                       /* 16.2b2b2b: and the one left standing in another land is in the shed again (not for a school's rig) */
     if (rg.on !== "sled") { rg.on = "sled"; if (!first) api.tow.kind = null; api.restat(); }
     const h = haulS();                                                          // a sled with a rig can't ride strapped (strap() refuses it): the straps come off
     if (h && h.strap && api.HITCH[kind]) { h.strap = null; api.toast(`The ${RIG_NOUN[kind] || "rig"} went on the sled, so its straps on the trailer came off. Unhitch the ${RIG_NOUN[kind] || "rig"} to strap it down again.`, "warn"); api.save(); }
     return;
   }
   if (rg.on != null && rg.on !== "sled" && !rec(rg.on)) { rg.on = null; api.restat(); }   // the truck is gone: the rig stays where it stood
+}
+/* ---- the rig is one thing in every land (16.2b2b2b) ----
+   state.rig is one record per land (landIn files it with the land's machines), the part is GS.own.parts.hitch, which
+   is the same in every land: so a rig left standing on its jack at home (or on the hitch of a truck that stayed) read
+   as on the sled again abroad, and could be stood down there too. The rule: a rig that STANDS in a land (on: null or a
+   truck's uid) is in that land only. rigLands() runs once in init, after the carried truck is in:
+   - you land where it does not stand: the part comes off the sled (hitch "none") and the record that stands is
+     marked left: 1. Nothing is behind the sled, the jobs that want it say where it is (rigFarWhy, through rigNeed);
+   - you land where it stands (left: 1) with nothing on the hitch: the part is yours again, rigRestore puts it where
+     it stood;
+   - the rule at a garage or a seller's, as at home where fitting a rig takes the standing one back: the SAME rig as
+     the one left is refused (fitPart, heldWhy: you own one, it is a crossing away); ANOTHER rig goes on and the one
+     left is in the garage's shed again (its record is dropped: rigTick, rigFarDrop);
+   - a damaged save with two standing records: the one in the land you are in is kept. A standing record of a rig
+     that is not the part you have, or with no part taken off for it, is dropped (it would have gone to the sled). */
+let RIGSAY = "";
+const rigStands = r => isO(r) && r.on !== "sled" && r.on !== undefined && typeof r.kind === "string" && !!api.HITCH[r.kind];
+function rigFars() {
+  const s = S(), out = [];
+  if (isO(s.lands)) for (const id in s.lands) { const m = s.lands[id]; if (id !== LAND && isO(m) && rigStands(m.rig)) out.push({ id, m, r: m.rig }); }
+  return out;
+}
+function rigFar() { return rigFars().find(f => f.r.left) || null; }
+function rigFarWhy(id) {
+  const f = rigFar(); if (!f || (id && f.r.kind !== id)) return "";
+  return `Your ${RIG_NOUN[f.r.kind] || "rig"} stands ${landOn(f.id)}, a crossing away, and it is the one you own: fetch it, or put another rig on and that one goes back to the garage.`;
+}
+function rigFarDrop(say) {
+  for (const f of rigFars()) {
+    if (say && f.r.left) api.toast(`The ${RIG_NOUN[f.r.kind] || "rig"} you left ${landOn(f.id)} is in the garage's shed again: one rig on the hitch at a time.`);
+    f.m.rig = null;
+  }
+}
+function rigLands() {
+  const s = S(), GS = api.GS, H = api.HITCH; RIGSAY = "";
+  const here = rigStands(s.rig) ? s.rig : null;
+  if (here && here.left) {                                                      // back in the land it was left in
+    if (!H[GS.own.parts.hitch]) { GS.own.parts.hitch = here.kind; RIGSAY = `Your ${RIG_NOUN[here.kind] || "rig"} is where you left it.`; }
+    delete here.left;
+  } else if (isO(s.rig)) delete s.rig.left;
+  let kind = GS.own.parts.hitch, kept = false;
+  const hereOk = !!here && here.kind === kind;
+  for (const f of rigFars()) {
+    if (H[kind] && f.r.kind === kind && !hereOk) {                              // it stands over there: not behind the sled here
+      GS.own.parts.hitch = kind = "none"; f.r.left = 1; kept = true; api.tow.kind = null;
+      RIGSAY = `Your ${RIG_NOUN[f.r.kind] || "rig"} stayed ${landOn(f.id)}, ${f.r.on == null ? "on its jack" : "on the hitch you left it on"}: it is not behind the sled here.`;
+    } else if (!H[kind] && f.r.left && !kept) kept = true;
+    else f.m.rig = null;
+  }
+}
+function rigStays(uid) {                                                        // the crossing card's sentence: a rig that is not coming
+  const kind = api.GS.own.parts.hitch, rg = rigS(), on = rg.on;
+  if (!api.HITCH[kind] || on === "sled" || rg.kind !== kind || (on != null && on === uid)) return "";
+  return `Your ${RIG_NOUN[kind] || "rig"} stays here, ${on == null ? "on its jack" : `on the ${hostName(on)}'s hitch`}: it will not be behind the sled over there.`;
 }
 function rigRestore() {                                                         // after a load: put a rig that isn't on the sled back where it was
   const rg = rigS(), kind = api.GS.own.parts.hitch, TOW = api.tow, H = api.HITCH[kind];
@@ -2148,8 +2203,8 @@ function dropGhost(uid) { uid = String(uid); const R = GH.get(uid); if (!R) retu
    truck that truck is "the machine you are nearest" (cur), so the sled is made yours again and the truck's record is
    closed where it stands. far() lists the machines in other lands for the lists ("on the Nordkinn, a crossing away").
    seq is one counter for every land, so a uid is never used twice. Not here (16.2b2): the truck or boat you are in
-   crossing with you; a rig left off the sled at home (state.rig is in the set, the part itself is GS.own.parts.hitch,
-   so abroad it reads as on the sled again). */
+   crossing with you (16.2b2a, below); a rig left off the sled at home (16.2b2b2b: "the rig is one thing in every land",
+   above rigRestore). */
 /* ---- the truck you drive aboard crosses with you (16.2b2a) ----
    At the wheel of a wheeled truck the crossing is no longer refused. crossOut(to) leaves a note in the state,
    carry: { uid, to }, and the save is made as it stands (you in the truck, the sled a parked record). The next page's
@@ -2246,12 +2301,14 @@ function carryWords(c) {                                                        
   return `the ${c.kind}` + (c.haul ? ` and the sled trailer behind it${c.strap ? ", your sled strapped on," : ""}` : c.rig ? ` and the ${c.rig} on its hitch` : "");
 }
 function crossSay() {
-  const s = S(), r = s.carry ? rec(s.carry.uid) : null; if (!r) return "";
+  const s = S(), r = s.carry ? rec(s.carry.uid) : null; if (!r) return rigStays(null);
   const h = haulS(), tow = !!(h && h.on === r.uid), rg = !tow && rigOn() === r.uid ? RIG_NOUN[rigS().kind] || "rig" : "";
   const w = carryWords({ kind: kindOf(r), haul: tow, strap: tow && !!h.strap, rig: rg });
-  return `${w[0].toUpperCase() + w.slice(1)} ${tow || rg ? "cross" : "crosses"} with you.` + saysOf(r.uid, s.carry.to);
+  const st = rigStays(r.uid);
+  return `${w[0].toUpperCase() + w.slice(1)} ${tow || rg ? "cross" : "crosses"} with you.` + saysOf(r.uid, s.carry.to) + (st ? " " + st : "");
 }
-function crossLine() {
+function crossLine() { const a = cameLine(); return a && RIGSAY ? a + " " + RIGSAY : a || RIGSAY; }   /* 16.2b2b2b: and where the rig is */
+function cameLine() {
   if (!CAME) return "";
   if (CAME.stay) return `There is no water here to float the ${CAME.kind}: she stayed ${CAME.stay}, where you left her.`;
   if (CAME.boat) return CAME.line || `The ${CAME.kind} came across with you.`;
@@ -2359,10 +2416,12 @@ TLX.register({
       if (R.impl) R.impl.reset(R);
       bogRestore(to.bog, to.x, to.z);
     }
+    { const k0 = a.GS.own.parts.hitch; rigLands(); if (a.GS.own.parts.hitch !== k0) a.restat(); }   /* 16.2b2b2b: the rig is in one land */
+    api.veh.rigFarWhy = rigFarWhy;
     rigRestore();
     { const h = haulS(); if (h && h.strap && sledRig()) h.strap = null; }        // a damaged save with a rig on the strapped sled: the strap goes (report 0102)
   },
   tick, save
 });
-window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, addStay: f => { if (typeof f === "function") STAYS.push(f); }, addSay: f => { if (typeof f === "function") SAYS.push(f); }, came: () => CAME, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
+window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, addStay: f => { if (typeof f === "function") STAYS.push(f); }, addSay: f => { if (typeof f === "function") SAYS.push(f); }, came: () => CAME, rigFar, rigFarWhy, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
 })();
