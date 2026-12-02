@@ -22,6 +22,56 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 09:56 — 16.2c landed: what you leave behind when you cross, and a new game from another land; v326 (G4) — 7cdf85d
+
+Triage: reports 0454, 0455 read. Last triaged report 453 -> 455.
+- 0454 (grit-table fix verified): passes, nothing to do.
+- 0455 #1 "BUG (or puppet, unresolved)", the road stretch never opens: the PUPPET, not the game (the third time:
+  0220 #1, 0436 #2). Run here with a counter: on the first pass 274 of 391 frames with the blade down had the
+  truck in the air (`P.gnd` false: a truck set on uncut snow each frame sits 12 cm+ above its wheels' contact), and
+  a blade in the air neither cuts nor marks: 14 of 40 lengths. With the puppet started on a cut footprint
+  (`__foot`, as `x4_bladeroad`'s puppet does): 0 of 1173 frames in the air, 40 of 40, the stretch opens. The
+  "$200 paid without opening" is the scenario setting `GS.cash = 5000` itself. `x4_con_halfreload_beta.mjs` now
+  has `__foot` and asserts the air count, so the next run cannot fail this way silently.
+- 0455 #2 (the keyed probe never moves): by design, known since 0226 #2: from rest with the blade down the pickup
+  cannot push 0.35 of road snow (`why: "drift"`), it needs a run at it. The probe's default was 0.35; it is 0.15
+  now (the level 0226 passed at): 40 of 40 lengths in one keyed drive here. No game change.
+- 0455 #3 is a note on the scenario's own printing. 0436 #1 (the half credit is memory only) stays POLISH.
+So the pass took the next unticked slice, 16.2c.
+
+- **Before** (on main): a crossing lost whatever was in hand with no word, as any reload does: parcels on the
+  sled, claims, tourists, a grooming job, a rescue case (with no reputation cost), and a bond paid on a load was
+  simply gone. Crossing at the wheel of a truck, the truck's parcels and the parked sled's rode along in the save
+  and were read against the other land's sites on arrival: dropped silently. A new game from another land's title
+  menu wrote a Nordkinn game onto a page showing the other land.
+- **Built** (tracklayer.js `crossLeave`, block comment "what you leave behind"; tlx-vehicles.js v47
+  `VEH.crossLoads`; `titleWipe`; one CSS rule `.row.wrap`). What crosses with you is settled by its own rule before
+  the save: loads back to their shippers unpaid, a bond returned unless under 30% condition or a priority run; a
+  Bytteboden crate back to its seller's shed; a claim and a booking let go; tourists a lift back; a grooming job
+  and a recovery call given up; a rescue case to the next crew, reputation -4. Said under the Travel row before
+  any press, on the card, and again on landing. A save that does not fit undoes all of it. A truck left parked
+  keeps its parcels. A new game abroad takes the save away under the slot lock and reloads to the Nordkinn. Also
+  0451 #1's one line (a free door with cash below zero said "The fare is $0."). Where the first wording of the
+  slice was wrong (loads ARE saved by tlx-vehicles, mail IS saved, the boards are not): see EXPANSION.md.
+- **Test**: new `x16_leave.mjs`, 54 checks over five crossings and a new game: ALL PASSED, page errors none.
+  On the way: the first still showed the row's line cut with an ellipsis ("You leave be…"): the row wraps now
+  and the scenario asserts no overflow; the first truck run showed the sled's parcel dropped on arrival, which
+  became part of the rule.
+- **Gate** (one run): smoke, x1_save, x16_leave, x16_travel, x16_carry, x16_carry2, x16_machines, x16_carryboat,
+  x16_audit, mod_menu, ui_responsive: each exit 0, fails 0, page errors none. x4_con_halfreload_beta in that run:
+  every check ok but exit 1 on the harness's script-load flake (`tlx-guns.js` ERR_CONNECTION_RESET; a stills run
+  of mine was going beside it); re-run alone: exit 0, fails 0, page errors none. Not run: x16_books, x16_monday,
+  x16_carryblade, x16_boats, the school and SAR scenarios. Origin moved by three playtest reports (0456-0458,
+  NOT triaged here) before the push: no code, no re-run.
+- **Stills** (`~/.hermes/cache/scratch/tlloop/a1202c/out/`): `01_travel_row_hands_full` the armed row with the
+  whole line wrapped under it (nine lines, readable); `02_card_left_behind` the card with the line in the warm
+  colour under the crossing's own; `03_arrival_line` the landing at night with both toasts; `04_new_game_home`.
+- **Not verified**: pad and touch on the Travel row (no new control); the wrapped row at 640x360; a boat with
+  parcels aboard; expansion jobs from `jobX` (not in the line, 16.2d); how the nine-line row reads with a second
+  land in the list.
+- **Next**: reports 0456-0458 first (0456 is a break test of 16.2b2b2b, lane A's). Then 16.2d (the audit, and
+  long absences).
+
 ## 2026-12-02 09:05 — 16.2b2b2b landed: a rig left off the sled is in one land only; v325 (G4) — 2b03209
 
 Triage: report 0453 read (16.2b2b2a blade carry, tester 1): four passes, no BLOCKER or BUG. Its "not covered" (a
