@@ -22,6 +22,51 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 23:20 — 16.2b2a landed: the truck you drive aboard crosses with you (its tank, the sled trailer on its ball, the rig on its hitch); v322 (G4) — 5e25f81
+
+Triage: reports 0446, 0447 read (446 at the start of the pass; 0447 arrived during it). No BLOCKER or BUG.
+- 0446 #1 POLISH, test only (`x5_plowdriver_hail` section C: a 120 ms pad press not seen by a frame under load):
+  left listed; the fix is to poll `INP.dev === "pad"` after the press.
+- 0447 #3 POLISH (a hand-edited pre-v321 save that already names the proving ground files its machines under the
+  Nordkinn): as intended, no save before v321 could have bought a machine abroad. Dropped.
+- 0447's own `x16_machines_break_beta.mjs` asserts that `travel()` at a pickup's wheel is refused. From this slice
+  it is allowed by design: that check is now out of date and the tester's file needs its expectation turned round
+  (not edited here: a tester's scenario).
+
+Slice: 16.2b2 was two passes (the truck; then boats, the blade, the driver, the rig left off the sled), so it is
+split. This is 16.2b2a.
+- **Before**: at any wheel the crossing said "Get out first: for now only you and your sled make the crossing."
+- **Built** (tlx-vehicles.js, block comment "the truck you drive aboard crosses with you"): `crossOut(to)` leaves
+  `state.carry = { uid, to }`; the save is the old land's set as it stands. Next page: `landIn()` files the set
+  and keeps the note, `carryIn()` moves that one record from the filed set into this land's at `landSpot()` (8 m+
+  from the landing, plowed ground first, never water or an obstacle, room for the tow, four headings), with the
+  sled trailer on its ball and a rig on its hitch by the same rigid move, the sled's record at the landing, and
+  `s.cur` set so the existing "reloaded in a truck" lines seat you. The note goes on every boot. `crossBack()` for
+  a save that did not fit. `TLXV.addStay(f)`: another system says why a truck stays (tlx-plow: a blade on it).
+  tracklayer.js: `travelWhy` asks `VEH.crossWhy` only, `travel` passes the land to `crossOut`, the card ends with
+  `VEH.crossSay()`, the arrival line with `VEH.crossLine()`.
+- **Test** (`x16_carry.mjs`, 40 checks, new; cannot run on main: `TLXV.came` / `addStay` are new): refusals (the
+  skiff's tiller, a blade on the pickup, the sled strapped on an uncoupled trailer) change nothing; out with the
+  trailer coupled and the sled strapped; the proving ground: at the wheel 8.0 m from the landing, tank 51.5 L kept
+  (51.49 at the save), 88%, coupler 0.00 m from the ball, the sled 0.00 m from its strap spot, the other pickup
+  and the skiff listed at home; off the straps, the sled taken, back in the pickup; a plain reload; home with a
+  cargo trailer on the hitch (2.75 m behind the ball) and the sled trailer left abroad: the fingerprint, the
+  pickup 8 m from the quay's landing and not at its old spot, the others where they stood; four bad notes.
+- **First run**: 2 FAILs, both the test's (the tank read 51.4907 after the crossing against 51.4955 at the save:
+  an idling engine; the asserts now take half a litre). No game change came of it.
+- **Stills looked at** (`~/.hermes/cache/scratch/tlloop/a_carry/o1/`): `02_proving_arrived` the pickup, the trailer
+  coupled straight behind, the sled strapped on the deck, all on the snow, nothing sunk or afloat; `03_home_arrived`
+  the pickup at the quay with the cargo trailer behind it, its nose on the bank of a hut's yard (left: it drives
+  off).
+- **Gate** (three runs): smoke, x1_save, x16_carry, x16_machines (its section 1 now refuses at the skiff's tiller),
+  x16_travel, x16_boats, x4_bladework: each exit 0, fails 0, page errors none.
+- **Not verified**: pad and touch (no new control); the lorry, the plow truck without its blade (it never is),
+  the four-wheelers; a bogged truck at the crossing; driving off through the proving ground's snow; the "no room
+  to save" branch (`crossBack`) was read, not triggered.
+- **Left for 16.2b2b**: boats; a bladed truck (refused for now, so the plow truck cannot cross at all); a truck
+  assigned to a plow driver and driven abroad reads to the plow as gone and the assignment is lost without a word;
+  the rig that crossed on a truck and is left abroad is on the sled again at home.
+
 ## 2026-12-01 22:40 — 16.2b1 landed: each land has its own machines (a truck, a boat and the sled trailer stay in the land you left them in); v321 (G4) — bcf03d3
 
 Triage: reports 0443, 0444, 0445 read (445 now). No BLOCKER or BUG.
