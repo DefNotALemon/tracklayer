@@ -22,6 +22,55 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 22:40 — 16.2b1 landed: each land has its own machines (a truck, a boat and the sled trailer stay in the land you left them in); v321 (G4) — bcf03d3
+
+Triage: reports 0443, 0444, 0445 read (445 now). No BLOCKER or BUG.
+- 0443 #4 POLISH (4.2c2b: a street heap's complaint is settled against you on the first step at home after hours
+  abroad, with no word): left listed; it belongs with 16.2d (long absences), where every clock that ran while you
+  were away is decided together.
+- 0444 #1 POLISH (`tlx.js` itself lost on every try: no title menu and nothing said), #2 POLISH (the try count
+  outlives a load that gave up, so the next lost script in that tab is not retried): left listed for a pass on the
+  load retry.
+- 0445 (milestone 4 money and gritter on v320): nothing found.
+
+Slice: 16.2b was two passes (what stays where; what crosses with you), so it is split. This is 16.2b1.
+- **Before**: every vehicle record held coordinates and no land. A boat afloat at the quay jetty was a hull on dry
+  fell 1.7 km from the proving ground's jetty (16.1b2b3b (a)); a truck was drawn, pinned and a wall wherever its
+  numbers fell; standing beside your truck the crossing said "Get out first".
+- **Built** (tlx-vehicles.js, block comment "machines have a land"): one SET of records per land instead of a
+  field per record. `state.land` names the land the live `owned` / `haul` / `rig` are of (missing = the Nordkinn),
+  `state.lands[id]` holds each other land's set as it came. `landIn()` at the top of `init` swaps sets when the
+  page booted another land. Every reader in every file then sees this land's machines with no rule of its own
+  (checked: Map pins, the walker's walls, runtimes, the trailer's model, tlx-boats). `LAND` is read once at init
+  because a crossing renames the region before its save. tracklayer.js: `travelWhy` asks `VEH.crossWhy` (at the
+  wheel; sled strapped on the trailer), `travel` calls `VEH.crossOut` before the save (on foot beside a truck: the
+  sled is yours again, the truck's record is closed where it stands), `api.world.landOn(id)`. Lists: the Trucks
+  tab, the trailer's row (one trailer in all: `buyHaul` and Bytteboden's pool), the Boats tab, the Boats app's
+  "In other lands" (the app opens with only far boats), the Paths app's counts.
+- **Test** (`x16_machines.mjs`, 41 checks; not run against main: it reads `TLXV.land` / `far`, which main does
+  not have): the refusals; the crossing from on foot beside the pickup and what the save files; the proving
+  ground with nothing of home built, drawn, pinned or in the way, the set byte for byte, the three lists, no
+  second trailer; a pickup and a skiff got there through a save and a reload; home by the game's own reload with
+  the fingerprint, each machine at its spot with its fuel, drawn, the pickup got into; junk `land` / `lands` and
+  a land this build does not have. `x16_boats` section 5 rewritten for the rule (two boats left at home are
+  listed, not carried).
+- **A test flake found and fixed at its cause**: the first gate failed one line (the sled's tank read 11.7 where
+  11 was set). The sled starts beside the quay's pump and the forecourt has one, and a pump fills the machine in
+  hand; the quiet runs read 11.0-11.6. The asserts now take a tank as "at least what was set, under the next
+  size up" and compare the pickup's later readings to the saved one exactly.
+- **Found**: the base game saves no sled fuel (every load fills the sled), so nothing of the sled's tank crosses.
+- **Stills** (`~/.hermes/cache/scratch/tlloop/shots/1201-214702-66824/`): the Boats app in the proving ground
+  with "In other lands: Fjordsnekka 460, Afloat on the Nordkinn, a crossing away."; a pickup got in the proving
+  ground beside the hut; the home pickup on the forecourt where it was left, after the round trip. The first
+  two stills of an earlier run were the chase camera (lib's sideCam is gone after a crossing's load): the
+  scenario has its own render hook now.
+- **Gate**: smoke, x1_save, x16_machines, x16_boats, x16_travel, x16_proving, x16_audit, x2_haul, x14_boatsapp: every line exit 0, fails 0, page errors none (the second gate). The first gate had two failing lines, both tests reading too soon: x16_machines (the tank, above) and x16_travel step 3 ("the refusals are said": four toasts show at once and a fifth waits up to 3.4 s; passed twice alone; it now reads the waiting ones too).
+- **Not done / not tried**: pad and touch (no new control); a boat as the machine you stand beside; a truck out
+  with a plow driver at the crossing; a rig left off the sled at home reads as on the sled abroad (16.2b2); the
+  Trucks tab's own row text names Kjøllefjord (no garage abroad shows it); tlx-seasons' storage bill and skip
+  wear count the land you are in only (16.2d).
+- **Next**: 16.2b2, the machine you are in crosses with you.
+
 ## 2026-12-01 21:40 — beta fix 0442 #2 landed: a script that does not load has the page load itself again (twice at most, a crossing's own load included), and what is still missing is named in play; v320 (G4) — f39b564
 
 Triage: reports 0440, 0441, 0442 read (442 now).
