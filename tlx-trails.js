@@ -29,7 +29,8 @@
 // THE PAY. Every Monday: skier-km x TR.rate (x1.5 at the weekend), nothing for a day it lay snowed under (the midday word),
 // plus TR.bonus for a week with no day under good. A statement line per trail, the last three weeks.
 //
-// SAVED: x.sys.trails = { h (last game hour stepped), rs (the dice), dd (the day), tr: { id: { taken, seg: [[set, ice, sn, hd, tSet, wide]...],
+// SAVED: x.sys.trails = { h (last game hour stepped), rs (the dice), dd (the day), mD (the day of the last Monday settled), mW (1: it was
+// settled in a walked stretch, 16.2d3b2), tr: { id: { taken, seg: [[set, ice, sn, hd, tSet, wide]...],
 // thaw, day, noon, wk, tot, last: [statements], out, lw, lp, gp } } }.
 (() => {
 "use strict";
@@ -50,7 +51,9 @@ const TR = {
   use: 0.004,          // set lost by one outing
   rate: 2.8,             // $ per skier-km
   weekend: 1.5, bonus: 0.2,
-  hours: 72            // the longest catch-up stepped hour by hour
+  hours: 72,           // the end of a catch-up that is told as it happened (posts, toasts, calls); all of a catch-up was this until 16.2d3b2
+  away: 24 * 120,      // the longest catch-up walked at all: the hours before the last TR.hours are walked without a word and told in one note
+  meltD: 25            // a walked April day from this date on is closed (the melt passes 0.3 about then: MELT_START 8 + 0.3 x MELT_LEN 53 days after 1 April)
 };
 const COL = { fresh: "#5be6a6", good: "#36a672", worn: "#e0b94a", under: "#c9d6e4", icy: "#5ab8e8", none: "#3b4652" };
 const WORDS = ["freshly set", "good", "worn", "snowed under", "icy", "not prepared"];
@@ -509,9 +512,20 @@ const touch = t => { t.ver++; t.dirty = true; };
 // the trails are open while there is snow to ski on
 function isOpen() {
   if (!TLX.on("skitrails")) return false;
+  if (openOv !== null) return openOv;
   const c = api.CAL.season(); return c.id !== "summer" && !(api.MELT && api.MELT.k > 0.3);
 }
 X.isOpen = isOpen;
+/* 16.2d3b2: a long catch-up (the return from another land, any jump over TR.hours). The hours before the last TR.hours
+   are walked with `hush` set: no post, no toast, no rescue call, no note per Monday, and `openOv` answers isOpen() for
+   the hour being walked (by its own date, not today's). The Mondays that fall in the walk are settled in it. One note
+   at the end tells the stretch (tellLong). */
+let hush = null, openOv = null, lastLong = null;
+function openAt(H) { const c = api.CAL.now(H); return api.CAL.season(H).id !== "summer" && !(c.m === 4 && c.d >= TR.meltD); }
+X.openAt = H => TLX.on("skitrails") && openAt(H);
+const post = f => { if (hush) { hush.n++; return; } TLXN.post(f()); };
+const toast = (m, k) => { if (hush) return; api.toast(m, k); };
+const payAt = H => (H === undefined ? api.payMul() : api.CAL.isPolarNight(H) ? 1.5 : 1);
 const airAt = (H, w) => api.WX.temp(api.CAL.now(H).m) + 3 * w;
 // each segment's openness to the wind, once: few trees round it and up on the fell
 function exposure(t) {
@@ -568,8 +582,8 @@ function groomPosts(H) {
   for (const t of X.list) {
     const gp = t.st.gp; if (gp.n <= 0 || H - gp.t < 0.5) continue;
     const km = Math.round(gp.n * TR.seg / 100) / 10;
-    TLXN.post({ kind: "groom", who: "you", x: t.mid[0].x, z: t.mid[0].z, place: t.name, text: TLXN.say(null, "groom", { trail: t.name, km, when: "just now" }), data: { trail: t.id, km, segs: gp.n } });
-    api.toast(`${t.name}: ${km} km set. ${stat(t).word}.`, "good"); gp.n = 0;
+    post(() => ({ kind: "groom", who: "you", x: t.mid[0].x, z: t.mid[0].z, place: t.name, text: TLXN.say(null, "groom", { trail: t.name, km, when: "just now" }), data: { trail: t.id, km, segs: gp.n } }));
+    toast(`${t.name}: ${km} km set. ${stat(t).word}.`, "good"); gp.n = 0;
   }
 }
 
@@ -654,7 +668,7 @@ function goOut(t, p, tr, H, we, air, opt) {
   const t1 = H + planOf(t, st.out[first]).T / HOURS(); for (let i = first; i < st.out.length; i++) st.out[i].t1 = t1;
   const frac = Math.min(1, k * 1000 / t.len); for (let i = 0; i < t.nseg; i++) if ((i + 0.5) * TR.seg <= frac * t.len + TR.seg) st.seg[i][0] = Math.max(0, st.seg[i][0] - TR.use * (st.seg[i][0] > 0 ? 1 : 0));
   const m = t.mid[Math.floor(rnd() * t.nseg)];
-  if (!(opt && opt.quiet)) TLXN.post({ kind: "ski", who: p, x: m.x, z: m.z, place: t.name, text: TLXN.say(p, "ski", { km: k.toFixed(1), trail: t.name, word: s.word, cold: air < -10 ? "properly cold" : air < -4 ? "cold" : "mild", n: S().seq }) + (party.length > 1 ? ` With ${party.slice(1).map(q => q.first).join(" and ")}.` : ""), data: { trail: t.id, km: k, word: s.word, with: party.slice(1).map(q => q.id) } });
+  if (!(opt && opt.quiet)) post(() => ({ kind: "ski", who: p, x: m.x, z: m.z, place: t.name, text: TLXN.say(p, "ski", { km: k.toFixed(1), trail: t.name, word: s.word, cold: air < -10 ? "properly cold" : air < -4 ? "cold" : "mild", n: S().seq }) + (party.length > 1 ? ` With ${party.slice(1).map(q => q.first).join(" and ")}.` : ""), data: { trail: t.id, km: k, word: s.word, with: party.slice(1).map(q => q.id) } }));
   touch(t);
 }
 X.goOut = goOut; X.outingsHour = outingsHour; X.sunAt = sunAt; X.lightHours = lightHours;
@@ -675,7 +689,7 @@ function trailPosts(t, H) {
     const was = st.lw; st.lw = w;
     if (was && !goodish(w) && H - st.lp > 6) {
       st.lp = H; const s = stat(t, H);
-      TLXN.post({ kind: "trail", who: null, x: t.mid[0].x, z: t.mid[0].z, place: t.name, text: TLXN.say(null, "trail", { trail: t.name, word: w }), data: { trail: t.id, word: w, badKm: Math.round(s.badM / 100) / 10 } });
+      post(() => ({ kind: "trail", who: null, x: t.mid[0].x, z: t.mid[0].z, place: t.name, text: TLXN.say(null, "trail", { trail: t.name, word: w }), data: { trail: t.id, word: w, badKm: Math.round(s.badM / 100) / 10 } }));
     }
   }
 }
@@ -691,17 +705,50 @@ function hourStep(H) {
     if (open && t.lit && t.st.lamps && lampWin(H - 0.5)) t.st.lampH++;                       // an hour the lamps burned: the power is on your bill
     if (open) skdHour(t, H);
   }
-  if (open) { outingsHour(H); rescueHour(H); }
+  if (open) { outingsHour(H); if (!hush) rescueHour(H); }                                // a call in a walked stretch was nobody's to answer: none is raised
   groomPosts(H);
 }
-// the hours since the last tick, one at a time (a long sleep: only the last stretch of it)
+const isMon0 = H => { const c = api.CAL.now(H); return c.dow === 1 && Math.floor(c.h) === 0; };
+/* The hours since the last tick, one at a time. A stretch longer than TR.hours (16.2d3b2; until then only its last
+   TR.hours were stepped and the rest never happened): the hours before the last TR.hours are walked without a word,
+   each by its own date, TR.away at most, and told in one note; the last TR.hours are stepped as ever. A Monday whose
+   first hour is walked is settled there (its week's pay and the lamps' power, as at home) when the day's own hook
+   cannot have done it: a day already past, or a long stretch (a return from another land fires no hook). s.mD is the
+   day of the last settlement, so no Monday is ever settled twice. */
 function catchUp() {
   const s = S(), H = Math.floor(api.GS.hour);
   if (s.h < 0 || !Number.isFinite(s.h)) { s.h = H; return; }
-  if (H - s.h > TR.hours) s.h = H - TR.hours;
-  while (s.h < H) { s.h++; hourStep(s.h); }
-  if (s.h > H) s.h = H;                                                                // the clock went back (a test)
+  if (s.h >= H) { s.h = H; return; }                                                    // (above it: the clock went back, a test)
+  const kept = X.list.filter(t => t.st.taken), cash0 = api.GS.cash;
+  if (H - s.h > TR.away) s.h = H - TR.away;
+  const gap = H - s.h, long = gap > TR.hours, D = api.CAL.dayIndex(H), tail = H - TR.hours;
+  if (!(s.mD <= D)) s.mD = -1;
+  const week = () => { const d = api.CAL.dayIndex(s.h); if (isMon0(s.h) && d > s.mD && (d < D || long)) settleTell(api.CAL.now(s.h).label, s.h); };
+  let was = null, q = null;
+  if (long && !kept.length) s.h = tail;                                                  // nothing kept: nothing to walk
+  else if (long) {
+    const t0 = performance.now(); was = kept.map(t => [t.st.tot.v, t.st.tot.km, t.st.tot.pay]); hush = { n: 0, weeks: 0, pay: 0, power: 0, ms: 0 };
+    try { while (s.h < tail) { s.h++; openOv = TLX.on("skitrails") && openAt(s.h); hourStep(s.h); week(); } }
+    finally { q = hush; hush = null; openOv = null; q.ms = Math.round(performance.now() - t0); }
+  }
+  while (s.h < H) { s.h++; hourStep(s.h); week(); }
+  if (was) try { tellLong(gap, kept, was, q, Math.round(api.GS.cash - cash0)); } catch (e) { console.error("TLX trails long", e); }
 }
+// the one note after a long catch-up: what the kept trails saw, what the Mondays in it paid, how the tracks stand now
+function tellLong(gap, kept, was, q, cash) {
+  const days = Math.max(1, Math.round(gap / 24)), H = api.GS.hour; let v = 0, km = 0; const by = {};
+  kept.forEach((t, i) => { v += t.st.tot.v - was[i][0]; km += t.st.tot.km - was[i][1]; const w = !t.st.taken ? "handed back" : isOpen() ? stat(t, H).word : "closed"; (by[w] = by[w] || []).push(t.name); });
+  const due = Math.round(kept.reduce((a, t) => a + (t.st.taken ? weekPay(t, false).base : 0), 0));
+  const now = Object.keys(by).map(w => `${by[w].join(", ")}: ${w}`).join("; ");
+  const body = `${v} visit${v === 1 ? "" : "s"}, ${km.toFixed(0)} skier-km on ${kept.length === 1 ? kept[0].name : "your " + kept.length + " trails"}. `
+    + (q.weeks ? `Paid on ${q.weeks === 1 ? "the Monday" : "the " + q.weeks + " Mondays"} in it: ${api.fmtCash(q.pay)}${q.power ? `, power for the lamps −${api.fmtCash(q.power)}` : ""}. ` : "")
+    + (due ? `This week so far: ${api.fmtCash(due)}. ` : "") + `Now ${now}.`;
+  const badNow = Object.keys(by).some(w => !goodish(w));
+  lastLong = { gap, days, v, km: Math.round(km * 10) / 10, weeks: q.weeks, pay: q.pay, power: q.power, cash, due, quiet: q.n, ms: q.ms, body };
+  api.TABLET.refresh("loyper");
+  api.TABLET.notify({ app: "loyper", kind: badNow ? "warn" : "info", ttl: 12, title: `Løypelaget · the last ${days} days`, body });
+}
+X.long = () => lastLong;
 X.catchUp = catchUp;
 X.step = n => { for (let i = 0; i < n; i++) { const s = S(); s.h = Math.floor(s.h) + 1; hourStep(s.h); } };   // for scenarios: n more hours stepped, whatever the clock says
 
@@ -734,9 +781,9 @@ function take(id) {
   repaint(); boards(); api.save(); api.TABLET.refresh("loyper"); return true;
 }
 // what a taken trail has earned so far this week (whole days counted, and the day in hand)
-function weekPay(t, withBonus) {
-  const st = t.st, dead = st.noon === "snowed under", kw = st.wk.kw + (dead ? 0 : st.day.kw), base = kw * TR.rate * api.payMul();
-  const days = st.wk.days + 1, calm = !(TLX.on("skicomplaints") && st.cm && st.cm.wk >= 3), bonus = withBonus && calm && st.wk.days >= 6 && !st.wk.low && st.wk.under === 0 && goodish(st.noon || stat(t).word) ? base * TR.bonus : 0;
+function weekPay(t, withBonus, H) {
+  const st = t.st, dead = st.noon === "snowed under", kw = st.wk.kw + (dead ? 0 : st.day.kw), base = kw * TR.rate * payAt(H);
+  const days = st.wk.days + 1, calm = !(TLX.on("skicomplaints") && st.cm && st.cm.wk >= 3), bonus = withBonus && calm && st.wk.days >= 6 && !st.wk.low && st.wk.under === 0 && goodish(st.noon || stat(t, H).word) ? base * TR.bonus : 0;
   return { base, bonus, kw, days, calm };
 }
 function giveBack(id) {
@@ -748,22 +795,37 @@ function giveBack(id) {
   touch(t); api.toast(`${t.name} is handed back to the løypelag${pay ? `: the week so far, ${api.fmtCash(pay)}, is paid` : ""}${lc ? `; the lamps' power, ${api.fmtCash(lc)}, is taken off it` : ""}.`, "good");
   repaint(); boards(); api.save(); api.TABLET.refresh("loyper"); return true;
 }
-function monday(week) {
-  if (!X.ready || !S()) return;
-  catchUp(); const d = String(week && week.label || ""); let total = 0, km = 0, n = 0, power = 0;
+// one Monday's books: every kept trail's week paid, the lamps' power taken, a statement line each. H: the hour of a
+// Monday settled in a walked stretch (the pay rate and the track's word are that hour's); nothing: now.
+function settle(d, H) {
+  const s = S(); s.mD = api.CAL.dayIndex(H === undefined ? api.GS.hour : H); s.mW = H === undefined ? 0 : 1;
+  let total = 0, km = 0, n = 0, power = 0;
   for (const t of X.list) {
     const st = t.st; if (!st.taken) continue;
     const lc = t.lit ? lampCost(t) : 0, lh = Math.round(st.lampH || 0), sdb = st.sdb || 0;
     if (st.wk.days === 0 && st.wk.kw === 0 && st.day.kw === 0 && !lc && !sdb) { st.lampH = 0; continue; }
-    const p = weekPay(t, true), pay = Math.round(p.base + p.bonus);
+    const p = weekPay(t, true, H), pay = Math.round(p.base + p.bonus);
     api.GS.cash += pay; st.tot.pay += pay; total += pay; km += st.wk.km; n++;
     if (lc) { api.GS.cash -= lc; power += lc; }                                           // the lamps' power: its own line on the statement
     st.last.unshift({ d, pay, km: Math.round(st.wk.km * 10) / 10, v: st.wk.v, bonus: p.bonus > 0, cm: st.cm ? st.cm.wk : 0, nob: !p.calm, under: st.wk.under, days: st.wk.days, back: false, lh, lc, sdb }); st.last = st.last.slice(0, 3);
     st.wk = { v: 0, km: 0, kw: 0, days: 0, low: 0, under: 0 }; if (st.cm) st.cm.wk = 0; st.lampH = 0; st.sdb = 0;
   }
-  if (n) { api.save(); api.TABLET.refresh("loyper"); setTimeout(() => { try { api.TABLET.notify({ app: "loyper", kind: "good", title: `Løypelaget · week to ${d}`, body: `Ski trails: ${api.fmtCash(total)} for ${km.toFixed(0)} skier-km${power ? `, power for the lamps −${api.fmtCash(power)}` : ""}`, ttl: 8 }); } catch (e) { } }, 1500); }
-  return total - power;
+  return { total, km, n, power };
 }
+function settleTell(d, H) {
+  const r = settle(d, H); if (!r.n) return r;
+  if (hush) { hush.weeks++; hush.pay += r.total; hush.power += r.power; tidy(); return r; }   // (tidy: what the save at a Monday at home does to the track's numbers)
+  api.save(); api.TABLET.refresh("loyper"); setTimeout(() => { try { api.TABLET.notify({ app: "loyper", kind: "good", title: `Løypelaget · week to ${d}`, body: `Ski trails: ${api.fmtCash(r.total)} for ${r.km.toFixed(0)} skier-km${r.power ? `, power for the lamps −${api.fmtCash(r.power)}` : ""}`, ttl: 8 }); } catch (e) { } }, 1500);
+  return r;
+}
+function monday(week) {
+  if (!X.ready || !S()) return;
+  catchUp(); const s = S(), D = api.CAL.dayIndex();
+  if (s.mW && s.mD >= 0 && D - s.mD >= 0 && D - s.mD < 7) return 0;                        // this Monday was settled in the walk home
+  const r = settleTell(String(week && week.label || ""));
+  return r.total - r.power;
+}
+X.monday = monday;
 X.take = take; X.giveBack = giveBack; X.weekPay = weekPay; X.hitchOk = hitchOk;
 
 /* ---------------- Jobs: a row for a trail you keep that needs work ---------------- */
@@ -2062,24 +2124,24 @@ function skdHour(t, H) {
   if (!sk.ann && cn.day >= sk.D - H1C.skd.ann && cn.day < sk.D && cn.h >= 7) {
     sk.ann = 1; const org = TLXN.peopleIn(t.villages[0]).filter(p => p.age > 25 && p.age < 70)[Math.floor(hash(t.id + sk.D) * 5) % Math.max(1, TLXN.peopleIn(t.villages[0]).filter(p => p.age > 25 && p.age < 70).length)] || null;
     const when = skdLabel(sk.D);
-    TLXN.post({ kind: "skidag", who: org, x: t.pts[0][0], z: t.pts[0][1], place: t.name, text: TLXN.say(org, "skidag", { trail: t.name, when: "on " + when, from: H1C.skd.from + ":00", to: H1C.skd.to + ":00", n: sk.D }), data: { trail: t.id, what: "announce", D: sk.D, label: when } });
-    api.toast(`${t.name}: skidag on ${when}, ${H1C.skd.from}:00 to ${H1C.skd.to}:00. Waffles at the trailhead. Have the whole track freshly set by 09:00 and the løypelag pays a bonus.`, "info");
+    post(() => ({ kind: "skidag", who: org, x: t.pts[0][0], z: t.pts[0][1], place: t.name, text: TLXN.say(org, "skidag", { trail: t.name, when: "on " + when, from: H1C.skd.from + ":00", to: H1C.skd.to + ":00", n: sk.D }), data: { trail: t.id, what: "announce", D: sk.D, label: when } }));
+    toast(`${t.name}: skidag on ${when}, ${H1C.skd.from}:00 to ${H1C.skd.to}:00. Waffles at the trailhead. Have the whole track freshly set by 09:00 and the løypelag pays a bonus.`, "info");
     boards(); api.TABLET.refresh("loyper"); api.TABLET.refresh("calendar");
   }
   if (cn.day !== sk.D) return;
   if (cn.h === 9 && sk.fresh < 0) {                                                        // was the whole trail freshly set at nine?
     const s = stat(t, H); sk.fresh = s.n["freshly set"] >= t.len - 1 ? 1 : 0;
-    api.toast(sk.fresh ? `Skidag today on ${t.name}: the whole track is freshly set. The løypelag will pay a bonus.` : `Skidag today on ${t.name}, but the track is ${s.word}${s.bad ? `: ${(s.badM / 1000).toFixed(1)} km are not good` : ""}: it was not freshly set at nine, so no bonus.`, sk.fresh ? "good" : "warn");
+    toast(sk.fresh ? `Skidag today on ${t.name}: the whole track is freshly set. The løypelag will pay a bonus.` : `Skidag today on ${t.name}, but the track is ${s.word}${s.bad ? `: ${(s.badM / 1000).toFixed(1)} km are not good` : ""}: it was not freshly set at nine, so no bonus.`, sk.fresh ? "good" : "warn");
   }
   if (cn.h >= H1C.skd.from && cn.h < H1C.skd.to && isOpen()) skdCrowd(t, H);
   if (cn.h === H1C.skd.to + 1 && !sk.done) {
     sk.done = 1; const s = stat(t, H), km = t.len / 1000;
     let bonus = 0; if (sk.fresh === 1) { bonus = Math.round((H1C.skd.base + H1C.skd.perKm * km) / 5) * 5; api.GS.cash += Math.round(bonus * api.payMul()); st.sdb = (st.sdb || 0) + Math.round(bonus * api.payMul()); st.tot.pay += Math.round(bonus * api.payMul()); sk.bonus = Math.round(bonus * api.payMul()); }
     const org = sk.who && sk.who[0] ? TLXN.person(sk.who[0]) : null;
-    TLXN.post({ kind: "skidag", who: org, x: t.pts[0][0], z: t.pts[0][1], place: t.name, text: TLXN.say(org, "skidagdone", { trail: t.name, n: sk.n, word: sk.fresh === 1 ? "freshly set" : s.word }) + (bonus ? " The løypelag paid a bonus." : " The track was not freshly set at nine."), data: { trail: t.id, what: "done", n: sk.n, fresh: sk.fresh, bonus: sk.bonus, word: s.word, came: (sk.who || []).slice(0, 12) } });
-    if (sk.bonus) api.toast(`Skidag on ${t.name}: ${sk.n} skiers came and the track was freshly set. The løypelag pays a bonus of ${api.fmtCash(sk.bonus)}.`, "good");
-    else api.toast(`Skidag on ${t.name}: ${sk.n} skiers came. The track was not freshly set at nine, so there is no bonus.`, "info");
-    api.save(); api.TABLET.refresh("loyper"); api.TABLET.refresh("calendar");
+    post(() => ({ kind: "skidag", who: org, x: t.pts[0][0], z: t.pts[0][1], place: t.name, text: TLXN.say(org, "skidagdone", { trail: t.name, n: sk.n, word: sk.fresh === 1 ? "freshly set" : s.word }) + (bonus ? " The løypelag paid a bonus." : " The track was not freshly set at nine."), data: { trail: t.id, what: "done", n: sk.n, fresh: sk.fresh, bonus: sk.bonus, word: s.word, came: (sk.who || []).slice(0, 12) } }));
+    if (sk.bonus) toast(`Skidag on ${t.name}: ${sk.n} skiers came and the track was freshly set. The løypelag pays a bonus of ${api.fmtCash(sk.bonus)}.`, "good");
+    else toast(`Skidag on ${t.name}: ${sk.n} skiers came. The track was not freshly set at nine, so there is no bonus.`, "info");
+    if (hush) tidy(); else api.save(); api.TABLET.refresh("loyper"); api.TABLET.refresh("calendar");
   }
 }
 // the crowd: H1C.skd.n parties set out from the trailhead this hour, villagers of any age
@@ -2153,7 +2215,7 @@ X.SKP = SKP; X.skdBuild = skdBuild; X.skdProps = skdProps;
 let hooked = false;
 TLX.register({
   id: "trails", v: 1,
-  state0: () => ({ h: -1, rs: 4242, dd: -1, tr: {}, rescue: null, rcH: -99 }),
+  state0: () => ({ h: -1, rs: 4242, dd: -1, mD: -1, mW: 0, tr: {}, rescue: null, rcH: -99 }),
   migrate: st => st,
   init(a) {
     api = a; W = a.world; T = a.THREE; X.ready = false; X.err = "";
@@ -2193,10 +2255,12 @@ TLX.register({
     if (FU.boards.length && (Math.floor(api.GS.hour) !== FU.h || Math.abs((api.MELT ? api.MELT.k : 0) - FU.melt) > 0.04)) { furnY(); boards(); if (X.list.some(t => t.dirty)) repaint(); for (const t of X.list) t.dirty = false; }
   },
   monday,
-  save() {
+  save() { tidy(); }
+});
+// the track's numbers as a save keeps them (the save rounds the live state, so a walked stretch rounds where a save would have)
+function tidy() {
     const s = S(); if (!s || !s.tr) return;
     const r = (v, d) => Math.round(v * d) / d;
     for (const t of X.list) { const st = t.st; if (!st) continue; for (const g of st.seg) { g[0] = r(g[0], 1000); g[1] = r(g[1], 1000); g[2] = r(g[2], 100); g[3] = r(g[3], 100); g[4] = g[4] < -1e5 ? -1e6 : r(g[4], 100); } }
-  }
-});
+}
 })();

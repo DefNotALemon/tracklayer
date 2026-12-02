@@ -137,10 +137,11 @@ await ev(`(() => { GS.hour += 0.05; return true; })()`); await sleep(2500);
 const B0 = await J(BOOKS);
 console.log("5 back", JSON.stringify(B0));
 ok(errors.length === 0 && !B0.herr, "5 the first seconds at home with no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 400) : ""));
-ok(B0.flat && B0.flat.paidWk === A2.flat.paidWk && B0.flat.arrears === 0 && Math.abs(B0.cash - A2.cash) <= 1, "5 nothing settles twice on the return: the rent paid for Monday " + B0.flat.paidWk + " once, the cash as the trip left it ($" + B0.cash + ")");
+const trailBack = B0.trail && A2.trail ? B0.trail.net - A2.trail.net : 0;
+ok(B0.flat && B0.flat.paidWk === A2.flat.paidWk && B0.flat.arrears === 0 && Math.abs(B0.cash - A2.cash - trailBack) <= 1, "5 nothing settles twice on the return: the rent paid for Monday " + B0.flat.paidWk + " once, the cash as the trip left it but for the ski trail's Mondays of the trip, settled in the walk home (16.2d3b2: $" + trailBack + "; cash $" + B0.cash + ")");
 ok(B0.con.length === 2 && B0.con.find(c => c.id === made.roads[1]).strikes === 1 && linesOf(B0, R0).length === 2, "5 both roads still held, the bare road's warning still one (no snow fell: the long sleep finds nothing shut)");
 ok(B0.lit > A2.lit + 10 && Math.abs(B0.lhT - B0.h) < 0.2, "5 the lamp's own clock caught up the trip: " + B0.lit + " lamp hours waiting for Monday (" + A2.lit + " when you left), " + B0.oil + " L left");
-ok(B0.trail && B0.trail.taken === 1 && Math.abs(B0.trh - Math.floor(B0.h)) <= 1, "5 the ski trail is still yours and its clock is at the hour (the last three days stepped)");
+ok(B0.trail && B0.trail.taken === 1 && Math.abs(B0.trh - Math.floor(B0.h)) <= 1 && B0.trail.last > A2.trail.last, "5 the ski trail is still yours, its clock is at the hour and the trip's Mondays are on its statements (the whole trip walked, 16.2d3b2: " + B0.trail.last + " lines, " + A2.trail.last + " when you left)");
 const B3 = await mondays(1);
 console.log("5 home after the third", JSON.stringify(B3));
 {

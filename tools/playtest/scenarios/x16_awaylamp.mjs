@@ -79,11 +79,11 @@ if (await fresh(kept, "nordkinn")) {
   ok(Math.abs(B.hT - B.h) < 0.01, "4 the lamp's clock is at the hour");
   const n = B.notes[0] || "";
   ok(B.notes.length === 1 && /Kystverket · the last 30 days ::/.test(n) && /Slettnes[^.]* burned \d+ of \d+ dark hours/.test(n) && /ordered \d+ drums on your account \(\$[\d,]+\) and hauled \d+ drums out/.test(n) && /Stipend waiting for Monday: \$[\d,]+\./.test(n) && !bad(n), "4 it is told in one note: " + (n || "(none)") + (B.notes.length !== 1 ? " [" + B.notes.length + " notes]" : ""));
-  ok(B.long && B.long.days === DAYS && B.long.notes >= 5 && H && H.notes.length >= 5 && B.long.due === Math.round(B.lit * STIP) && B.long.ord === (30000 - B.cash) / DRUM, "4 the " + (B.long && B.long.notes) + " notes of the month are not told one by one (at home they came over the month: " + (H && H.notes.length) + "); the note's sums are the books' ($" + (B.long && B.long.due) + " waiting, " + (B.long && B.long.ord) + " drums)");
+  ok(B.long && B.long.days === DAYS && B.long.notes >= 5 && H && H.notes.length >= 5 && Math.abs(B.long.due - B.lit * STIP) <= 2 /* lit is read to a tenth of an hour */ && B.long.ord === (30000 - B.cash) / DRUM, "4 the " + (B.long && B.long.notes) + " notes of the month are not told one by one (at home they came over the month: " + (H && H.notes.length) + "); the note's sums are the books' ($" + (B.long && B.long.due) + " waiting, " + (B.long && B.long.ord) + " drums)");
   // the Monday that pays the trip
   const M = await J(`(() => { const li = TLX.state("lights"), c0 = GS.cash; TLX.lights.monday({ label: "Mon home" }); const a = Object.assign({}, li.last[0]), pay = Math.round(GS.cash - c0); TLX.lights.monday({ label: "Mon again" }); return { pay, a, b: Object.assign({}, li.last[0]), lit: TLX.lights.rec("slettnes").lit }; })()`);
   console.log("4 monday", JSON.stringify(M));
-  ok(M.pay === Math.round(B.lit * STIP) && M.a.days === DAYS && M.a.pay === M.pay && M.lit === 0, "4 the first Monday home pays the whole trip, $" + M.pay + ", and its statement is for " + M.a.days + " days");
+  ok(Math.abs(M.pay - B.lit * STIP) <= 2 && M.a.days === DAYS && M.a.pay === M.pay && M.lit === 0, "4 the first Monday home pays the whole trip, $" + M.pay + ", and its statement is for " + M.a.days + " days");
   ok(M.b.pay === 0 && M.b.days === undefined, "4 a statement for a week or less carries no day count");
   await ev(`(() => { FOOT.on = true; TABLET.toggle(true, "lights"); return true; })()`); await sleep(700);
   const txt = await ev(`$("tabS").textContent.replace(/\\s+/g, " ")`);
