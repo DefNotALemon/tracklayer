@@ -119,7 +119,7 @@ await ev("save(); true");
 const back = JSON.parse(await stored()); back.x.region = "nordkinn";
 // 4b (on a copy of the books: none of this goes home): the same road with a driver in a truck of YOURS
 {
-  const m3 = await J(`(() => { const s = TLX.state("plow"), id = ${JSON.stringify(made.roads[0])}, m = TLX.staff.at("plow:" + id), q = s.pdr[id], T = TLXV.state().owned.find(r => r.id === "plowtruck");
+  const m3 = await J(`(() => { const s = TLX.state("plow"), id = ${JSON.stringify(made.roads[0])}, m = TLX.staff.at("plow:" + id), q = s.pdr[id], T = ((TLXV.state().lands || {}).nordkinn || { owned: [] }).owned.find(r => r.id === "plowtruck") /* since 16.2b1 the truck stands in the Nordkinn's set while you are abroad; since 16.2b2b2a the driver's truck is read from there */;
     if (!m || !q || !T) return { err: "no driver, record or truck: " + !!m + !!q + !!T };
     m.kit = "mine"; q.truck = T.uid; if (!s.blades[T.uid]) s.blades[T.uid] = { id: "b35", cond: 100, throw: "r" };
     const sys = TLX.systems.find(d => d.id === "plow"), run = (fuel, cond, lab) => { T.fuel = fuel; s.blades[T.uid].cond = cond; const c0 = GS.cash; sys.monday({ label: lab }); const l = s.conLast.find(v => v.road === ${JSON.stringify(R0)}); return { pay: Math.round(GS.cash - c0), line: l.pay, away: l.away || 0, fuel: +T.fuel.toFixed(2), cond: +s.blades[T.uid].cond.toFixed(2) }; };

@@ -2164,19 +2164,23 @@ function dropGhost(uid) { uid = String(uid); const R = GH.get(uid); if (!R) retu
    why(r) refuses, spot() is where she floats in the land you reach: a free berth at its first jetty, else lying off
    the jetty's end; line(spot) is the arrival's words). No spot (a land with no jetty) and she is left in the set she
    was filed in, where you left her, and the arrival line says so (CAME.stay).
-   Still refused, each with its own line: a boat whose kind does not say how; a truck wearing a plow blade (the blade's books are the
-   Nordkinn's: other systems say so through TLXV.addStay); a truck with something coupled that carries weight (a
+   A truck wearing a plow blade crosses too (16.2b2b2a): the blade is bolted to it and rides lashed up; tlx-plow.js
+   keeps its record and says so in a sentence of its own (TLXV.addSay(f(uid, to)): added to the card and the arrival line).
+   Still refused, each with its own line: a boat whose kind does not say how; a truck another system holds back
+   (TLXV.addStay: none does today); a truck with something coupled that carries weight (a
    semitrailer on the fifth wheel); the sled strapped on a trailer that is NOT behind the truck you are in.
    crossBack() takes the note away again when the crossing's save did not fit. crossSay() is the card's line before
    you go, crossLine() the arrival's. */
 const STAYS = [];                                                               // f(uid) -> why this truck stays ("" = it may cross)
+const SAYS = [];                                                                /* 16.2b2b2a: f(uid, to) -> a sentence more about the machine that crosses (its plow blade), on the card and in the arrival line */
+const saysOf = (uid, to) => { let o = ""; for (const f of SAYS) { let w = ""; try { w = f(uid, to) || ""; } catch (e) { w = ""; } if (w) o += " " + w; } return o; };
 let CARRY = null, CAME = null;
 const kindOf = r => { const d = byId(r.id); return d ? d.kind : "truck"; };
 function carryWhy(r) {
   if (!r) return "Get out first.";
   if (KINDS[r.id]) { const K = KINDS[r.id].cross; if (!K) return "Get out first: a boat does not make the crossing yet."; let w = ""; try { w = K.why ? K.why(r) || "" : ""; } catch (e) { w = ""; } return w; }   /* 16.2b2b1: the boat you steer crosses */
   for (const f of STAYS) { let w = ""; try { w = f(r.uid); } catch (e) { w = ""; } if (w) return w; }
-  if (xLoad(r.uid).kg > 0) return `What the ${kindOf(r)} is coupled to does not make the crossing yet: uncouple it first, or get out and the ${kindOf(r)} stays here.`;
+  { const xl = xLoad(r.uid); if (xl.kg > 0 && !xl.own) return `What the ${kindOf(r)} is coupled to does not make the crossing yet: uncouple it first, or get out and the ${kindOf(r)} stays here.`; }   /* own: bolted to the truck (a plow blade), it crosses with it */
   return "";
 }
 function landSpot(d, tail) {
@@ -2236,7 +2240,7 @@ function carryIn() {
   const sl = isO(k.sled) ? k.sled : {};
   s.sled = { x: P.x, z: P.z, yaw: P.yaw, y: 0, fuel: fuelNum(sl.fuel, 0), bog: null, safe: null, load: Array.isArray(sl.load) ? sl.load : [] };
   s.cur = r.uid;
-  CAME = { kind: d.kind, haul: tow && s.haul && s.haul.on === r.uid, strap: !!(tow && s.haul && s.haul.strap), rig: rig ? RIG_NOUN[s.rig.kind] || "rig" : "" };
+  CAME = { kind: d.kind, uid: r.uid, haul: tow && s.haul && s.haul.on === r.uid, strap: !!(tow && s.haul && s.haul.strap), rig: rig ? RIG_NOUN[s.rig.kind] || "rig" : "" };
 }
 function carryWords(c) {                                                        // "the pickup and the sled trailer behind it, your sled strapped on,"
   return `the ${c.kind}` + (c.haul ? ` and the sled trailer behind it${c.strap ? ", your sled strapped on," : ""}` : c.rig ? ` and the ${c.rig} on its hitch` : "");
@@ -2245,14 +2249,14 @@ function crossSay() {
   const s = S(), r = s.carry ? rec(s.carry.uid) : null; if (!r) return "";
   const h = haulS(), tow = !!(h && h.on === r.uid), rg = !tow && rigOn() === r.uid ? RIG_NOUN[rigS().kind] || "rig" : "";
   const w = carryWords({ kind: kindOf(r), haul: tow, strap: tow && !!h.strap, rig: rg });
-  return `${w[0].toUpperCase() + w.slice(1)} ${tow || rg ? "cross" : "crosses"} with you.`;
+  return `${w[0].toUpperCase() + w.slice(1)} ${tow || rg ? "cross" : "crosses"} with you.` + saysOf(r.uid, s.carry.to);
 }
 function crossLine() {
   if (!CAME) return "";
   if (CAME.stay) return `There is no water here to float the ${CAME.kind}: she stayed ${CAME.stay}, where you left her.`;
   if (CAME.boat) return CAME.line || `The ${CAME.kind} came across with you.`;
   const w = carryWords(CAME);
-  return `${w[0].toUpperCase() + w.slice(1)} came across with you${CAME.strap ? "" : ": your sled stands beside it"}.`;
+  return `${w[0].toUpperCase() + w.slice(1)} came across with you${CAME.strap ? "" : ": your sled stands beside it"}.` + saysOf(CAME.uid, LAND);
 }
 const isO = o => !!o && typeof o === "object" && !Array.isArray(o);
 let LAND = null;
@@ -2360,5 +2364,5 @@ TLX.register({
   },
   tick, save
 });
-window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, addStay: f => { if (typeof f === "function") STAYS.push(f); }, came: () => CAME, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
+window.TLXV = { VEHICLES, addKind, addLoad: f => { LOADS.push(f); }, addUse, addHull: f => { HULLS.push(f); }, addGrip: f => { GRIPS.push(f); }, addRoll: f => { ROLLS.push(f); }, addMkt: x => { if (x && typeof x.owns === "function") MKTX.push(x); }, hullOf: R => xHull(R), onModel, runtimeOf: uid => { const r = rec(uid); return r && !KINDS[r.id] ? runtime(r) : null; }, nearGarage, pose: truckPose, kinds: KINDS, mkt: MKTV, buy, buyHaul, repair, repairCost, haulWear, swapTo: uid => swapTo(uid), remove: removeVeh, setOut, outPose, ghost, dropGhost, ghosts: GH, state: S, far, land: () => LAND, addStay: f => { if (typeof f === "function") STAYS.push(f); }, addSay: f => { if (typeof f === "function") SAYS.push(f); }, came: () => CAME, rigOn, rigFoot, ballOf, tongueTip, HAUL, haul: () => haulS(), haulCoupler, haulTail, haulR: () => HR, deckAt, sledOnDeck, strapFoot, haulLocal, haulWorld, rt: () => { const c = curRec(); return c ? runtime(c) : null; } };   // for the playtests
 })();

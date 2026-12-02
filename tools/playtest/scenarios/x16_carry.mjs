@@ -83,14 +83,14 @@ const T = made.t, T2 = made.t2, B = made.b, H = made.haul;
   const why = await J(`(() => { const o = {}, s = TLXV.state(), pl = TLX.state("plow");
     FOOT.on = false; TLXV.swapTo("${B.uid}"); o.boat = travelWhy("proving"); TLXV.swapTo(null);
     TLXV.swapTo("${T.uid}"); o.free = travelWhy("proving");
-    pl.blades["${T.uid}"] = { id: "b23", cond: 100, throw: "r" }; o.blade = travelWhy("proving"); o.t1 = travel("proving"); delete pl.blades["${T.uid}"];
+    pl.blades["${T.uid}"] = { id: "b23", cond: 100, throw: "r" }; o.blade = travelWhy("proving"); delete pl.blades["${T.uid}"];
     s.haul.strap = { x: 0, z: 0.3, yaw: 0 }; o.strap = travelWhy("proving"); o.t2 = travel("proving"); s.haul.strap = null;
     o.after = travelWhy("proving"); TLXV.swapTo(null);
     o.region = TLX.regionSaved(); o.lock = SLOT.lock; o.busy = CROSS.busy; o.cur = s.cur; o.carry = s.carry === undefined ? null : s.carry; return o; })()`);
   console.log("1 why", JSON.stringify(why));
   ok(why.boat === "", "1 at the skiff's tiller the crossing is allowed too (16.2b2b1: x16_carryboat)");
   ok(why.free === "" && why.after === "", "1 at the pickup's wheel it is allowed (it used to say \"Get out first\")");
-  ok(/plow blade/.test(why.blade) && /stays here/.test(why.blade) && why.t1 === false, "1 with a plow blade on the pickup it is refused: " + why.blade);
+  ok(why.blade === "", "1 with a plow blade on the pickup it is allowed too (16.2b2b2a: x16_carryblade; it was refused)");
   ok(/strapped/.test(why.strap) && /not behind this truck/.test(why.strap) && why.t2 === false, "1 with the sled strapped on a trailer that is not on this pickup's ball it is refused: " + why.strap);
   ok(why.region === "nordkinn" && !why.lock && !why.busy && why.cur === null && why.carry === null, "1 and nothing changed: the land, no lock, no note left in the state");
 }

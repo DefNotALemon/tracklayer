@@ -177,9 +177,44 @@ const curUid = () => (window.TLXV ? TLXV.state().cur : null);
 const hopOf = uid => { const s = S(), b = s && s.blades[uid]; return b && Number.isFinite(b.hop) ? Math.max(0, b.hop) : 0; };
 const tons = kg => (kg >= 995 ? (kg / 1000).toFixed(1) + " t" : Math.round(kg) + " kg");
 
+/* ---- 16.2b2b2a: a bladed truck that is not on the Nordkinn ----
+   The plow is the Nordkinn's (its roads, contracts and drivers), but a blade is bolted to a truck and a truck may
+   cross with you (tlx-vehicles.js, "the truck you drive aboard"). So:
+   - blades[uid] is keyed by the truck's uid, which is one counter over every land: the record (edge, throw, grit in
+     the hopper) simply stays while the truck is away. tidy() leaves the blade of a truck that stands in another land
+     alone (it used to read "the truck is gone" and put the blade in the shed) and tick() steps over it.
+   - In another land this system is off: no contracts, no cut, no control. away() only hangs the blade's model, its
+     weight and its hull circle on the truck (lifted, as a reload finds it), so the truck you drove aboard is the same
+     truck. The crossing's card and the arrival line say it rides lashed up (TLXV.addSay).
+   - A hired driver's truck (pdr[id].truck) that is not on the Nordkinn keeps its assignment. At home the driver waits
+     and says where the truck is (pdrKitWhy); while you are abroad too, the Monday pays nothing for that road, wears
+     nothing, and its week waits (conAway: aw -1, the statement line marked noT). A driver whose truck stands at home
+     while YOU are abroad works by the road's record as before: pdrRec reads the Nordkinn's own trucks from there. */
+const plowOn = () => !TLX.here || TLX.here("plow");
+function farTruck(uid) {                                                         // { land, on, r } of a truck of yours standing in a land that is not loaded
+  if (uid == null || !window.TLXV || !TLXV.far) return null;
+  return TLXV.far().find(f => f.r && String(f.r.uid) === String(uid) && !TLXV.kinds[f.r.id]) || null;
+}
+function truckAway(uid) {                                                        // "" on the Nordkinn (or not yours); else where it is: "in the proving ground"
+  if (uid == null || !window.TLXV) return "";
+  if (plowOn()) { const f = farTruck(uid); return f ? f.on : ""; }
+  if (trucks().some(r => String(r.uid) === String(uid))) return api.world.landOn ? api.world.landOn(TLXV.land()) : "in another land";
+  const f = farTruck(uid); return f && f.land !== TLX.HOME ? f.on : "";
+}
+const homeTrucks = () => (plowOn() ? trucks() : window.TLXV && TLXV.far ? TLXV.far().filter(f => f.r && f.land === TLX.HOME && !TLXV.kinds[f.r.id]).map(f => f.r) : []);
+const FARB = new Set();                                                          // uids with a blade whose truck stands in another land (filled by tidy)
+function crossSays(uid, to) {                                                    // the crossing's sentence about the blade (TLXV.addSay)
+  const s = S(), b = s && s.blades && s.blades[uid], d = b && byId(b.id); if (!d) return "";
+  if (to === TLX.HOME) return "";
+  let w = `Its ${d.name} rides lashed up: there is no road of yours to plow ${plowOn() ? "over there" : "here"}.`;
+  if (plowOn() && obj0(s.pdr)) for (const id of Object.keys(s.pdr)) { const q = s.pdr[id], m = obj0(q) && String(q.truck) === String(uid) ? pdrOf(id) : null; if (m && pdrMine(m) && s.con && s.con[id]) { w += ` ${pdrFirst(m)} has no truck for the ${s.con[id].name} until it is back.`; break; } }
+  return w;
+}
+
 /* ---------------- the save's housekeeping ---------------- */
 function tidy() {
   const s = S(); if (!s) return;
+  if (!plowOn()) return;                                                         /* 16.2b2b2a: in another land the books ride untouched (this land's trucks are not the Nordkinn's) */
   if (!s.blades || typeof s.blades !== "object" || Array.isArray(s.blades)) s.blades = {};
   if (!Array.isArray(s.shed)) s.shed = [];
   if (!Number.isFinite(s.m)) s.m = 0;
@@ -195,9 +230,11 @@ function tidy() {
   for (const k of Object.keys(s.grit)) { const g = s.grit[k]; if (!g || !Array.isArray(g.h) || !Number.isFinite(g.s0) || !g.h.some(h => h > 0 && api.GS.hour - h < GRT.hours)) delete s.grit[k]; }   // worn off: forgotten
   { const ids = [], cs = []; s.shed.forEach((id, i) => { const d0 = byId(id); if (!d0 || d0.factory) return; const c = s.shedC[i]; ids.push(id); cs.push(Number.isFinite(c) ? Math.max(0, Math.min(100, c)) : 100); }); s.shed = ids; s.shedC = cs; }
   const own = trucks();
+  FARB.clear();
   for (const uid of Object.keys(s.blades)) {
     const b = s.blades[uid], d = b && byId(b.id), r = own.find(q => String(q.uid) === uid);
     if (!d) { delete s.blades[uid]; continue; }
+    if (!r) { const f = farTruck(uid); if (f && d.fits.includes(f.r.id)) { FARB.add(uid); if (!Number.isFinite(b.cond)) b.cond = 100; b.cond = Math.max(0, Math.min(100, b.cond)); if (!THROWS[b.throw]) b.throw = "r"; drop(uid); continue; } }   /* 16.2b2b2a: the truck is in another land, and the blade is on it */
     if (!r || !d.fits.includes(r.id)) { delete s.blades[uid]; if (!d.factory) { s.shed.push(d.id); s.shedC.push(Number.isFinite(b.cond) ? b.cond : 100); } drop(uid); continue; }   // the truck is gone: the blade is in the shed (a factory blade went with its truck)
     if (!Number.isFinite(b.cond)) b.cond = 100;
     b.cond = Math.max(0, Math.min(100, b.cond));
@@ -301,6 +338,7 @@ function garageRows(body, row) {
       else row(`Fit the ${d.name} to the ${tn}`, `${spec}\n<span style="color:#9fd8a8">${how}</span>${inShed ? "\nYours already: it is in the shed" + (s.shedC && s.shedC[s.shed.indexOf(d.id)] < 99.5 ? ", its cutting edge at " + Math.round(s.shedC[s.shed.indexOf(d.id)]) + "%." : ".") : ""}${away}`, inShed ? "Yours · free" : "$" + d.cost, !here || (!inShed && GS.cash < d.cost) ? "locked" : "", () => fit(r.uid, d.id), "plow");
     });
   }
+  for (const uid of FARB) { const f = farTruck(uid), b = s.blades[uid], d0 = b && byId(b.id); if (f && d0) foot(`The ${d0.name} on your ${pdrTName(f.r)} is ${f.on} with the truck, its cutting edge at ${pct(condOf(uid))}%. It is yours to drop again when the truck is back.`); }   /* 16.2b2b2a */
   foot((s.m >= 50 ? `Snow cut with a blade so far: ${s.m >= 1000 ? (s.m / 1000).toFixed(1) + " km" : Math.round(s.m) + " m"}. ` : "A blade clears snow where you drive it. ") + "A cut off the road snows in again. A snowed-in road is open once you have plowed both sides of it: out on one side, back on the other." + (s.opened > 0 ? ` Road stretches you have opened: ${s.opened}.` : "") + (s.gritKg >= 50 ? ` Grit you have spread: ${tons(s.gritKg)}.` : "") + (own.some(r => BLADES.some(d => d.fits.includes(r.id))) ? " Used blades turn up on Bytteboden, under Vehicles." : ""));
 }
 
@@ -628,7 +666,7 @@ function tick(dt) {
   if (trucks().length !== NT) tidy();                                            // a truck bought or gone since: its factory blade (4.1c1)
   const cur = curUid(), night = 1 - api.dayFactor(); let heard = false;
   for (const uid of Object.keys(s.blades)) {
-    const r = trucks().find(q => String(q.uid) === uid); if (!r) { tidy(); return; }
+    const r = trucks().find(q => String(q.uid) === uid); if (!r) { if (FARB.has(uid)) continue; tidy(); if (FARB.has(uid)) continue; return; }   /* 16.2b2b2a: a blade on a truck in another land has nothing to do here */
     const d = byId(s.blades[uid].id), B = rt(r.uid), R = TLXV.runtimeOf(r.uid);
     if (R && (!B.grp || B.grp.parent !== R.grp)) { B.grp = null; model(R); }
     const mine = cur === r.uid, seated = mine && !api.FOOT.on, ta = angOf(d, throwOf(uid));
@@ -973,6 +1011,7 @@ function conAway(week) {
     if (!q) q = s.pdr[id] = { st: "home", p: 0, w: 0, n: 0, cash: 0, wkN: 0, wkCash: 0, who: m.id, truck: null, f0: 0, told: "", why: "", rc: false, hold: false };   /* as pdrRun makes it: the week's count and sum live here */
     if (pdrMine(m)) {
       const T = pdrRec(q.truck), b = T ? s.blades[T.uid] : null;
+      if (!T && truckAway(q.truck)) { c.aw = -1; c.awT = 1; continue; }            /* 16.2b2b2a: their truck is not on the Nordkinn (it crossed with you): nothing plowed, nothing paid, and the week waits as on a road nobody works */
       if (!T || !bladeOf(T.uid) || condOf(T.uid) < BL.ragged) continue;
       const burn = pdrDef(T).burn || 1, pas = pdrPasses(T.uid), L = e.m / 1000 * burn * (PDR.lkm[1] * pas + PDR.lkm[0]);
       f = L > 0 ? Math.max(0, Math.min(1, (T.fuel - PDR.spare) / L)) : 0;
@@ -999,7 +1038,8 @@ function conMonday(week, abroad) {
     delete c.aw;
     const q = s.pdr && s.pdr[id]; let dn = q ? q.wkN : 0; const dc = q ? Math.round(pos(q.wkCash)) : 0; if (q) { q.wkN = 0; q.wkCash = 0; }
     for (const e of kept) if (e.id === id) { c.wk += pos(e.pay); c.wkM += pos(e.m); dn += Math.floor(pos(e.dn)); }
-    const line = { d, road: c.name, pay: c.wk, m: Math.round(c.wkM), w: c.strikes, lapsed, dn, dc }; if (abroad) { if (aw > 0) line.away = 1; else if (!(c.wk > 0)) line.away = 2; }   /* dc: what the driver's stretches brought you; away 1 = paid by the record, 2 = nothing earned abroad */
+    const line = { d, road: c.name, pay: c.wk, m: Math.round(c.wkM), w: c.strikes, lapsed, dn, dc }; if (abroad) { if (aw > 0) line.away = 1; else if (!(c.wk > 0)) { line.away = 2; if (c.awT) line.noT = 1; } }   /* dc: what the driver's stretches brought you; away 1 = paid by the record, 2 = nothing earned abroad (noT: the driver's truck was not on the Nordkinn, 16.2b2b2a) */
+    delete c.awT;
     s.conLast.unshift(line);
     pay += c.wk; m += c.wkM; c.wk = 0; c.wkM = 0; if (aw >= 0) c.clean = true;
   }
@@ -1116,7 +1156,7 @@ const pdrMine = m => !!m && m.kit === "mine";
 /* beta 0308 #1: a driver's truck is read with a real tank: a fuel that is a string, NaN, negative or past the tank's size is made a number in 0..size here, so no check or note downstream meets "NaN L in the tank" */
 function pdrRec(uid) {
   if (uid == null) return null;
-  const t = trucks().find(v => String(v.uid) === String(uid)) || null;
+  const t = homeTrucks().find(v => String(v.uid) === String(uid)) || null;      /* 16.2b2b2a: the Nordkinn's trucks, from whichever land you are in */
   if (t && !(typeof t.fuel === "number" && t.fuel >= 0 && t.fuel <= 1e4)) { const f = typeof t.fuel === "number" || (typeof t.fuel === "string" && t.fuel.trim() !== "") ? +t.fuel : NaN, cap = pdrDef(t).fuel; t.fuel = Number.isFinite(f) ? Math.max(0, cap > 0 ? Math.min(cap, f) : f) : 0; }
   return t;
 }
@@ -1138,7 +1178,7 @@ function pdrTidy(s) {
     q.aid = typeof q.aid === "string" && q.st === "home" && q.aid !== id ? q.aid : "";
     if (q.aid && !(Number.isFinite(q.aidX) && Number.isFinite(q.aidZ))) { delete q.aidX; delete q.aidZ; }   /* 5.4c2b1: where they were sent to (a save from before it: the bogged truck's own place) */
     if (!q.aid) pdrAidClr(q); else { q.aidT = Math.min(q.aidT, 48); q.aidB = Math.min(q.aidB, 48); q.aidL = Math.min(q.aidL, 2e5); if (!(q.aidT > 0) && !(q.aidB > 0)) q.aidB = 1e-6; }
-    if (q.truck != null && !pdrRec(q.truck)) q.truck = null;                     /* the truck is gone */
+    if (q.truck != null && !pdrRec(q.truck) && !truckAway(q.truck)) q.truck = null;   /* the truck is gone (one that crossed to another land is not: 16.2b2b2a) */
     q.told = typeof q.told === "string" ? q.told : ""; q.why = typeof q.why === "string" ? q.why : ""; q.rc = !!q.rc; q.hold = !!q.hold;
     if (!Number.isFinite(q.f0)) q.f0 = 0;
     pdrClamp(q, id);
@@ -1163,7 +1203,7 @@ function pdrFree(q) { const t = pdrRec(q.truck); if (t && t.out && t.outBy === "
 function pdrHitched(uid) { const V = window.TLXV; if (!V) return false; const h = V.haul && V.haul(); return (V.rigOn && V.rigOn() === uid) || !!(h && h.on === uid); }
 /* why a driver without a truck of their own cannot set out now ("" = they can) */
 function pdrKitWhy(q) {
-  const t = pdrRec(q.truck); if (!t) return "no truck of yours is assigned to them";
+  const t = pdrRec(q.truck); if (!t) { const f = farTruck(q.truck), on = truckAway(q.truck); return on ? `the ${f ? pdrTName(f.r) : "truck"} you gave them is ${on}` : "no truck of yours is assigned to them"; }
   const n = pdrTName(t);
   if (!bladeOf(t.uid)) return `the ${n} has no blade fitted`;
   if (t.out) return `the ${n} is out`;
@@ -1277,7 +1317,7 @@ function pdrTowed(c, r, q, m, T) {                                              
 }
 function pdrStuck(c, r, q, m, dh) {                                              // the clock of a bogged truck
   const b = PDR.bog, mine = pdrMine(m), T = mine ? pdrRec(q.truck) : null;
-  if (mine && !T) { pdrHome(c, r, q, m, "the truck is no longer yours"); return; }
+  if (mine && !T) { pdrHome(c, r, q, m, truckAway(q.truck) ? "the truck is " + truckAway(q.truck) : "the truck is no longer yours"); return; }
   if (!(dh > 0)) return;
   if (!Number.isFinite(q.sk) || q.sk < 0) q.sk = 0;
   /* 5.4c2a: another driver of yours is on the way: the hours stuck stop at their arrival, and nobody walks home from help that is coming */
@@ -1488,7 +1528,7 @@ function pdrRun(c, r, dh, slept) {
     conRefresh(); try { api.TABLET.refresh("staff"); } catch (e) { } return;
   }
   const T = mine ? pdrRec(q.truck) : null, burn = T ? pdrDef(T).burn || 1 : 0, pas = T ? pdrPasses(T.uid) : 1;
-  if (mine && !T) { pdrHome(c, r, q, m, "the truck is no longer yours"); return; }
+  if (mine && !T) { pdrHome(c, r, q, m, truckAway(q.truck) ? "the truck is " + truckAway(q.truck) : "the truck is no longer yours"); return; }
   /* 5.4b1: in your sight the truck keeps a truck's speed (sph: real seconds a game hour took this step; a clock put forward is not capped) */
   const sph = dh > 0 && dh <= 0.05 && conSec > 0 ? conSec / dh : 0, seen = sph > 0 && pdrNear(r, q), held = seen && (pdrBlocked(r.id) || pdrHailed(r.id));
   const dh0 = dh; let lost = 0;
@@ -2167,8 +2207,8 @@ const PDROLE = { name: "Plow driver", wage: PDR.wage, blurb: "plows a road you h
   note: (m, p) => {
     const where = (p && pdrWhere(p.road)) || "in", road = p ? p.name : "road";
     if (!pdrMine(m)) return `Plows the ${road} in their own truck and keeps ${Math.round(PDR.cut * 100)}% of what the kommune pays for the stretches they open: ${where}`;
-    const q = p && S().pdr && S().pdr[p.road], t = q ? pdrRec(q.truck) : null;
-    return `Plows the ${road} in a truck of yours (${t ? `the ${pdrTName(t)}: ${Math.round(pdrFuel(t))} L in the tank, the cutting edge at ${pct(condOf(t.uid))}%` : "none assigned"}); all the kommune pays is yours, and so are the diesel and the edge: ${where}`;
+    const q = p && S().pdr && S().pdr[p.road], t = q ? pdrRec(q.truck) : null, ft = q && !t ? farTruck(q.truck) : null;
+    return `Plows the ${road} in a truck of yours (${t ? `the ${pdrTName(t)}: ${Math.round(pdrFuel(t))} L in the tank, the cutting edge at ${pct(condOf(t.uid))}%` : ft ? `the ${pdrTName(ft.r)}, which is ${ft.on}` : "none assigned"}); all the kommune pays is yours, and so are the diesel and the edge: ${where}`;
   } };
 function pdrPlaces() {
   const s = S(); if (!s || !obj0(s.con)) return [];
@@ -2211,7 +2251,7 @@ function appRender(el) {
   }
   h += drvCards(U, s, has, mul, cash);                                           // 4.2b1: the driveways
   h += lotCards(U, s, has, mul, cash);                                           // 4.2c1: the lots
-  if (s.conLast.length) h += U.sec("Statements", "") + `<div class="tsml2">${stShow(s.conLast).map(q => `<div class="tsm2 tprow"><b>${U.esc(String(q.d || ""))}</b><span>${U.esc(String(q.road || ""))} · ${Number.isFinite(q.n) ? Math.round(q.n) + " cleared" : ((+q.m || 0) / 1000).toFixed(1) + " km"} · +${cash(+q.pay || 0)}${q.dn > 0 ? ` · ${Math.round(q.dn)} by your driver` : ""}${q.away === 1 ? " · while you were away, by the road's record" : q.away === 2 ? " · you were away: nothing earned" : ""}${q.lapsed ? " · a warning struck off" : ""}${q.gone === "taken" ? " · taken back by the kommune" : q.gone === "back" ? " · handed back" : ""}</span>${q.w ? U.chip(`WARNINGS ${q.w}`, "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
+  if (s.conLast.length) h += U.sec("Statements", "") + `<div class="tsml2">${stShow(s.conLast).map(q => `<div class="tsm2 tprow"><b>${U.esc(String(q.d || ""))}</b><span>${U.esc(String(q.road || ""))} · ${Number.isFinite(q.n) ? Math.round(q.n) + " cleared" : ((+q.m || 0) / 1000).toFixed(1) + " km"} · +${cash(+q.pay || 0)}${q.dn > 0 ? ` · ${Math.round(q.dn)} by your driver` : ""}${q.away === 1 ? " · while you were away, by the road's record" : q.away === 2 ? (q.noT ? " · you were away, and so was your driver's truck: nothing plowed, nothing earned" : " · you were away: nothing earned") : ""}${q.lapsed ? " · a warning struck off" : ""}${q.gone === "taken" ? " · taken back by the kommune" : q.gone === "back" ? " · handed back" : ""}</span>${q.w ? U.chip(`WARNINGS ${q.w}`, "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
   h += `<p class="tnote2">A road you sign for is yours: the council's plow stays home on it. Every 400 m stretch your blade opens (both sides of the centre line, or one pass with a blade 3 m wide) pays at once, in full inside ${PLC.fullH} hours of the weather easing and down to half after ${PLC.lowH}. A stretch left shut ${PLC.lateH} hours, or slept through, is opened by the kommune's own truck and is a warning. ${PLC.strikes} warnings and the road is taken back; a week without one strikes a warning off. Handing a road back does not clear its warnings (the kommune keeps them on file for when you sign again), and handing one back with a stretch shut ${PLC.lateH / 2} hours or more is a warning itself. A plow driver hired in the Staff app works a road of yours whenever snow lies on it. One with their own truck keeps ${Math.round(PDR.cut * 100)}% of what the kommune pays for the stretches they open, the rest yours; one without drives a truck of yours that you assign on their card, and then all the pay is yours and so are the diesel and the cutting edge. Either way a slow driver's late stretches are still your warnings.</p>`;
   el.innerHTML = `<div class="tapp">${h}</div>`;
   for (const b of el.querySelectorAll("[data-act^='pls:']")) b.addEventListener("click", () => conSign(b.dataset.act.slice(4)));
@@ -2992,7 +3032,7 @@ function strInit() {
 }
 let conT = 0, conSec = 0;
 
-const XL = { kg: 0, pin: 0, drag: 0, brakeN: 0, hold: false, held: false, why: "" }, CJ = { on: false };
+const XL = { kg: 0, pin: 0, drag: 0, brakeN: 0, hold: false, held: false, why: "", own: true /* 16.2b2b2a: bolted to the truck, it crosses with it */ }, CJ = { on: false };
 function load(uid) { const d = bladeOf(uid); if (!d) return null; const B = rt(uid); XL.kg = XL.pin = d.kg + (d.hop ? hopOf(uid) : 0); XL.drag = B.drag || 0; XL.why = B.why || ""; return XL; }
 
 window.TLXPL = { DRV, WIN, PDR, rtb: uid => RTB.get(String(uid)) || null, pdr: { seen: PDS, see: pdrSee, way: pdrWay, ways: PDA, onWay: pdrOnWay, pos: pdrPos, spot: pdrSpot, pt: pdrPt, pins: pdrPins, lost: PDLOST, near: pdrNear, blocked: pdrBlocked, hail: pdrHail, wave: pdrWave, hailed: pdrHailed, say: pdrSay, hailNear: pdrHailNear, prov: PDHAIL, sx: PDSX, run: pdrRun, where: pdrWhere, of: pdrOf, skill: pdrSkill, places: pdrPlaces, role: PDROLE, kitWhy: id => { const q = S().pdr[id]; return q ? pdrKitWhy(q) : ""; }, fleet: pdrFleet, sweep: pdrSweep, passes: pdrPasses, bogRisk: pdrBogRisk, tow: pdrTow, towCost: id => { const q = S().pdr[id], r = conR().find(v => v.id === id); return q && r ? pdrTowCost(r, q) : 0; }, job: pdrJob, acts: pdrActs, send: pdrSend, aidWhy: pdrAidWhy, aidAble: pdrAidAble, aidPos: pdrAidPos, aidLine: pdrAidLine, aidNear: pdrAidNear, pullK: pdrPullK, aidK: PDAIDK, tw: PDT, towProv: PDTOWX, towHook: pdtHook, towDrop: pdtDrop, towTick: pdtTick, towLine: pdtLine, towBog: pdtBog, hook: pdrHook }, fileOf: (kind, key) => fileOf(S(), kind, key), win: { list: () => WN.list, open: winOpen, step: winStep, measure: winMeasure, lay: winLay, job: winJob, line: winLine, label: winLabel, monday: winMonday, talk: () => winTalk(S()) }, str: { STR, list: () => SN.list, open: strOpen, step: strStep, measure: strMeasure, lay: strLay, job: strJob, line: strLine, monday: strMonday, shovel: strShovel }, lot: { LOT, list: () => LT.list, take: lotTake, drop: lotDrop, step: lotStep, mark: lotMark, job: lotJob, due: lotDue, base: lotBase, k: lotK, marks: LT.marks, monday: lotMonday, heap: lotHeap, line: lotLine, shovel: lotShovel }, drv: { list: () => DV.list, take: drvTake, drop: drvDrop, step: drvStep, mark: drvMark, job: drvJob, due: drvDue, base: drvBase, k: drvK, marks: DV.marks, monday: drvMonday }, PLC, con: { routes: conR, sign: conSign, quit: conQuit, quitCost: id => { const s = S(); return conQuitCost(s && s.con && s.con[id]); }, step: conStep, hold: conHold, job: conJob, monday: conMonday, work: conWork, k: conK }, BLADES, BL, GRT, hopOf, fill, gritToggle, gritAt, grip, gritSpot: (x, z) => { const q = gritSpot(x, z); return q ? Object.assign({ k: gritCover(q) }, q) : null; }, THROWS, USED, mkt: MKB, state: S, rt, fit, unfit, mend, mendCost, condOf, leaveOf, bladeOf, throwOf, slew, ends, hint: rideLine, tidy, road: RC, roadSide, hull, snd: () => ({ g: SND.g, f: SND.f, voice: !!SND.v }) };
@@ -3013,7 +3053,7 @@ TLX.register({
     tidy();
     a.veh.tabs.push({ id: "plow", name: "Plow", render: garageRows });
     TLXV.addLoad(load);
-    if (TLXV.addStay) TLXV.addStay(uid => (S().blades[uid] ? "A truck with a plow blade on does not make the crossing yet: the blade is for these roads. Get out and the truck stays here." : ""));   /* 16.2b2a */
+    if (TLXV.addSay) TLXV.addSay(crossSays);                                      /* 16.2b2b2a: a bladed truck crosses with you (it was refused, 16.2b2a), and the card says how the blade rides */
     TLXV.addUse({ use: toggle, label, wants });
     if (TLXV.addHull) TLXV.addHull(hull);
     if (TLXV.addGrip && !GQ.on) { GQ.on = true; TLXV.addGrip(grip); }
@@ -3046,7 +3086,11 @@ TLX.register({
   /* 16.1b2b1: in another land the road contracts settle by conAway. The drives, the lots and the two window clocks
      pay for snow you moved yourself: nothing accrues abroad and their week stays open until you are home. */
   mondayAway: true,
-  away(a) { api = a; },
+  away(a) {
+    api = a; T = a.THREE; RTB.clear(); FARB.clear();
+    /* 16.2b2b2a: the blade on a truck that crossed with you: its model (lifted), its weight and its hull circle. No control, no cut, no books */
+    if (window.TLXV && !CJ.away) { CJ.away = true; try { TLXV.onModel(model); TLXV.addLoad(load); if (TLXV.addHull) TLXV.addHull(hull); if (TLXV.addSay) TLXV.addSay(crossSays); } catch (e) { console.warn("tlx-plow: the blade abroad", e); } }
+  },
   monday(week) { if (TLX.here && !TLX.here("plow")) { conAway(week); return; } conMonday(week); drvMonday(week); lotMonday(week); winMonday(); strMonday(); },
   tick,
   save() { tidy(); }
