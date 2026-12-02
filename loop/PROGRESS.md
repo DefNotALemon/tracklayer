@@ -22,6 +22,54 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-01 21:25 — 16.2a landed: the crossing (the mod menu's Travel page takes you and your sled to the other land and back: six hours on the clock, a Monday on the way settled once, straight into the ride on arrival; v319) (G4) — e2a60b7
+
+Triage: reports 0437, 0438, 0439 read (439 now): no BLOCKER or BUG.
+- 0437 (16.1b2c2 the landing): five passes; #6 POLISH (the drum fills a parked sled with the rider on foot 2 m off):
+  by design, the drum serves the machine as the quay's pump does since v292.
+- 0438 (3.4b2b a car driving off mid-dig): holds; #1 (does `away` survive a reload) not run by the tester, left listed.
+- 0439 #1 POLISH, a test fault and left listed for a pass of its own: `x3_roadbed`'s "houses and boulders stand where
+  they did" counts the lay-by semitrailers' `rig` blocks (their `top` is 1e9), 25 of them, worst 1.87 m on fv888; the
+  tester's fix is to skip `o.rig` and to look at that lay-by in a still. #2/#3 are the tester's own driver and a
+  position that no save holds.
+Report 0440 arrived while this pass was building: not read (N stays 439).
+So this pass took lane A's next slice, 16.2. Too big for one pass: split in four in EXPANSION.md first (16.2a the
+crossing, 16.2b machines have a land, 16.2c what you leave behind, 16.2d the audit and long absences), 16.2a built.
+
+- **Built** (tracklayer.js only; block comment "the crossing" beside the save slots): `travel(id, how)` /
+  `travelWhy`. A refusal says its line and changes nothing (no such land, you are there, a change of game, a
+  blackout, a course, indoors, a crash, a swing on or off, a fare you cannot pay, and for now a truck or boat's
+  wheel). Otherwise: the fare (none by the mod menu), the clock on by the crossing's hours (`sail` in each land's
+  row: 0 and 6), `CAL.tick()` at once so a midnight on the way fires the day hooks in the land you leave
+  (`CAL.lastDay` is not saved: a day passed with no tick is never settled), the land's name into the save, the
+  save read back, the slot lock, a note for the next boot (`tracklayer.cross.v1`), the card on the blackout's
+  black screen for 3.2 s, the reload. The next boot reads the note once and takes it away: no title menu
+  (`titleLaunch(true)`), the arrival line in place of the welcome, no "already on the move" roll. The door is
+  the mod menu's Travel page: one row per other land, pressed twice within 8 s. `TLX.travel` is the same function.
+- **Test** (`x16_travel.mjs`, 43 checks, all pass): the page lists the other land only; eleven refusals each say
+  their line, answer false, do not arm the row and change neither the save nor the clock; one press arms (PRESS
+  AGAIN) and does not leave, a stale arm arms again; the second press: the save names the proving ground with the
+  clock 6.00 h on, the lock holds (a later save writes nothing), the note, the card ("To the proving ground. By
+  the mod menu's door: no fare, 6 hours on the clock. You land Mon 2 Nov, 03:04."), one reload asked for after
+  the card. A crossing from Sunday 21:00 passes Monday's midnight: the wages are paid before leaving ($5, the same
+  as six hours sat out at home) and not again on arrival. Out: the proving ground in play with nobody pressing
+  anything, "The landing: Mon 2 Nov, 03:04. 6 hours on the crossing.", no welcome on top, no Nordkinn word said,
+  cash, deliveries, rank, licences, apps, gear, sleds and options equal, 20+ Nordkinn systems' state as it left.
+  A plain reload there shows the title menu again. Back by the game's own reload (not the harness's): the
+  Nordkinn's fingerprint, all 33 systems on, the ferry on her timetable, everything equal, another six hours on.
+  First run: 4 FAIL, all the test's own clock tolerances (the game clock runs while the test reads it).
+- **Gate**: smoke, x1_save, x16_travel, mod_menu, x16_audit (it presses every mod menu row in the proving ground:
+  the Travel row arms and stays), x16_proving, x16_region, x16_words, i9_slots: every line exit 0, fails 0, page errors none. x16_travel run three more times alone while building (the last two clean).
+- **Stills** (`~/.hermes/cache/scratch/tlloop/a162a/shots/`): the Travel page armed (the row's second line was cut
+  off with an ellipsis at "you and you...": shortened to the hours and the fare); the landing after the crossing
+  with the arrival line. The card's still was taken as it faded in and shows the game through it: shot again 1.3 s in (`shots3/02_the_card.jpg`), it is a clean black card with the title and two lines, nothing over it.
+- **Seen and left** (in EXPANSION.md under 16.2a): with an aurora up at night the quay's auto-board had put
+  tourists on the sled before the crossing, and the crossing lost them with no word (16.2c); the card is fully
+  readable for about 2.4 s of its 3.2.
+- **Not done / not tried**: the Travel page by a pad or by touch (the mod menu's own row walk; pressed here through
+  `modGo`), a crossing from on foot, in June, on a phone, with the save too big to write. A truck or boat cannot
+  cross yet and a truck left at home is still drawn at its home coordinates in the proving ground (16.2b, next).
+
 ## 2026-12-01 20:05 — beta fix 0435 #3 landed: a lowered convoy boom lifts only for one leaving from the inside (a rider rolling back outside it had it lifted; tlx-convoy v4) (G4) — 2437538
 
 Triage: reports 0434, 0435, 0436 read (436 now).
