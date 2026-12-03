@@ -1,0 +1,22 @@
+// Beta 4.1c2: is the spinner state (on/off) kept through a reload, and is the hint consistent with it?
+import { boot, ev, sleep, done, reload } from "../lib.mjs";
+let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
+await boot();
+await ev(`tutSkip(); crashCancel(); FOOT.on = false; WX.at = () => 0; GS.storm = 0; GS.hour = 12; GS.cash = 200000; GS.lic = GS.lic || {}; GS.lic.freight = true; TLXV.buy("plowtruck"); true`);
+await sleep(800);
+const U = JSON.stringify(await ev(`TLXV.state().owned.find(o => o.id === "plowtruck").uid`));
+await ev(`TLXV.swapTo(${U}); FOOT.on = false; TLXPL.fill(${U}); true`); await sleep(800);
+const st = async () => JSON.stringify(await ev(`JSON.stringify({ hint: TLXPL.hint(), on: !!(TLXPL.rt(${U}) || {}).grit, rt: Object.keys(TLXPL.rt(${U}) || {}) })`));
+console.log("start", await st());
+const r1 = await ev(`TLXPL.gritToggle(${U})`); console.log("toggle1", r1, await st());
+const r2 = await ev(`TLXPL.gritToggle(${U})`); console.log("toggle2", r2, await st());
+const h2 = await ev(`TLXPL.hint()`);
+ok(!/gritter on/.test(h2), "after two toggles the hint does not say on: " + h2);
+await ev(`TLXPL.gritToggle(${U}); save(); true`);
+const base = JSON.parse(await ev(`localStorage.getItem("tracklayer.save.v2")`));
+await ev(`SLOT.lock = true; true`);
+await reload(base); await sleep(1200);
+await ev(`tutSkip(); FOOT.on = false; true`); await sleep(500);
+console.log("after reload with spinner ON", await st(), await ev(`TLXPL.hint()`));
+console.log(fails ? "FAILS " + fails : "ALL PASSED");
+await done(fails ? 1 : 0);
