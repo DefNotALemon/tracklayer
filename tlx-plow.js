@@ -1201,7 +1201,9 @@ function pdrTidy(s) {
     const q = s.pdr[id]; if (!obj0(q) || !s.con || !s.con[id]) { if (obj0(q)) pdrFree(q); delete s.pdr[id]; continue; }
     if (q.st !== "out" && q.st !== "back" && q.st !== "stuck") q.st = "home";
     q.gone = !!q.gone && q.st === "stuck"; q.bogI = Number.isInteger(q.bogI) ? q.bogI : -1; if (q.st !== "stuck") { q.sk = 0; q.tow = 0; }
+    const pLost = q.st === "stuck" && !(Number.isFinite(q.p) && q.p >= 0);       /* beta 0482 #1: a bogged truck's lost place is mended from its stretch by pdrClamp, not sent to the road's start */
     for (const k of ["p", "w", "n", "cash", "wkN", "wkCash", "a", "sk", "tow", "aidT", "aidB", "aidL"]) q[k] = Number.isFinite(q[k]) ? Math.max(0, q[k]) : 0;
+    if (pLost) q.p = NaN;
     /* 5.4c2a: help is the road whose driver is coming (bogged records only); aid the road this driver went to help on (only from home) */
     q.help = typeof q.help === "string" && q.st === "stuck" && !q.gone && q.help !== id ? q.help : "";
     q.aid = typeof q.aid === "string" && q.st === "home" && q.aid !== id ? q.aid : "";
@@ -1217,9 +1219,23 @@ function pdrTidy(s) {
 /* beta 0316 #1: a driver is never further along than the road is long (a damaged save, a road an update made shorter): a
    position past the end drove "back" for thousands of game years. Past the end = at the end; at home it is 0. Called from
    the tidy (once the roads are laid) and at the top of every pdrRun, which has the road in hand. */
+/* beta 0482 #1/#2: the same for a place that is no number at all, and for a bogged truck's stretch. A bogged truck
+   always stands inside the stretch it bogged in (pdrBog), so each mends the other: a lost p (NaN, null, text, below 0)
+   is put back in the middle of stretch bogI (the road's start with no stretch to go by: "NaN km along" and a tow priced
+   NaN that could never be paid), and bogI is read from p (a bogI that named no stretch let the towed driver bog again in
+   the same drift: a paid tow that did nothing). Driving out or back, a lost p is the road's start. */
 function pdrClamp(q, id, r) {
+  const lost = !Number.isFinite(q.p) || q.p < 0, stuck = q.st === "stuck";
+  if (lost && !stuck) q.p = 0;
   if (q.st === "home") { if (q.p > 0 && !q.aid) q.p = 0; return; }
   r = r || conR().find(v => v.id === id); if (!r || !(r.len > 0)) return;
+  if (stuck) {
+    const SEG = window.TLXR.ROADS.seg, n = Math.max(1, r.seg.length);
+    if (lost) q.p = Number.isInteger(q.bogI) && q.bogI >= 0 && q.bogI < n ? q.bogI * SEG + conLen(r, q.bogI) / 2 : 0;
+    if (q.p > r.len) q.p = r.len;
+    q.bogI = Math.max(0, Math.min(n - 1, Math.floor(q.p / SEG + 1e-9)));
+    return;
+  }
   if (q.p > r.len) q.p = r.len;
 }
 /* a truck marked out by a driver that no driver has out any more comes home (a save edited, a road gone mid-trip) */
@@ -1372,7 +1388,8 @@ function pdrStuck(c, r, q, m, dh) {                                             
 }
 function pdrTow(id) {                                                            // PAY A TOW
   const s = S(), q = s.pdr && s.pdr[id], c = s.con && s.con[id], m = pdrOf(id), r = c && conR().find(v => v.id === id); if (!obj0(q) || !m || !r || q.st !== "stuck" || q.tow > 0 || q.help) return false;
-  const cost = pdrTowCost(r, q), GS = api.GS;
+  pdrClamp(q, id, r);                                                            /* beta 0482: a damaged place or stretch is mended before the tow is priced */
+  const cost = pdrTowCost(r, q), GS = api.GS; if (!Number.isFinite(cost)) return false;
   if (!(GS.cash >= cost)) { api.toast(`A tow out on the ${r.name} is ${api.fmtCash(cost)}. You have ${api.fmtCash(GS.cash)}.`, "warn"); return false; }
   GS.cash -= cost; q.tow = PDR.bog.tow[2];
   api.toast(`${api.fmtCash(cost)} paid. The tow truck is on its way out to ${q.gone ? "the truck" : pdrFirst(m)} on the ${r.name}: there in about ${pdrHrs(q.tow)}.`, "good");

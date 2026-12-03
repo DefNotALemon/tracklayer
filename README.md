@@ -1261,7 +1261,8 @@ their mood, and after 6 hours they walk home: the truck then stands dark and emp
 until it is fetched. **PAY A TOW** on the driver's card in the Staff app ($120 + $20 a km from the
 garage) has a tow truck there in an hour: with the driver still in it they plow on from there, and
 an abandoned truck is brought in (yours back to its parking spot). Hail a bogged driver and they
-tell you how long they have sat there.
+tell you how long they have sat there. A save whose record of a bogged truck is damaged is mended
+as it loads: the truck stands in the drift it bogged in again, and the tow has its price and works.
 
 **Send someone.** If you have a driver on another road who is in, the bogged driver's card also has
 **SEND** with that driver's name and the time it will take. It costs no money. They drive there by
