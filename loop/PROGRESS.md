@@ -22,6 +22,47 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-02 19:40 — beta fix 0482 #1/#2: a bogged plow driver's damaged place or stretch is mended, the tow has a price and is not followed by a second bog; tlx-plow v45 (G4) — 42b63e4
+
+Triage: reports 0480-0486 read. Last triaged report 479 -> 486.
+- 0480 (4.1 helsesenter site), 0481 (2.5 trailer swap), 0483 (16.2d3a away limit), 0484 (4.1a2 road credit), 0485
+  (4.1c gritter), 0486 (16.2d3b3 roads jump with a driver): no BLOCKER, no BUG. POLISH lines left listed (0485 #3 the
+  BLADE UP pill while gritting; 0486 #3 a slept-through stretch paid by the old rule; 0484 #4 a route reads "snowed
+  in" with one stretch open; 0483 #3 the tester did not find the hand-back call).
+- 0482 (5.4c1 stuck driver, a damaged record): two BUGs, lane A's system. Taken, both.
+
+- **Before** (the tester's `x5_plowdriver_stuck_damaged_beta.mjs`, 6 failing lines on main per the report). #1: a
+  bogged record with `p` NaN: the card reads "stuck NaN km along", the tow's price is NaN, PAY A TOW returns false
+  with $5,000 in hand, the driver stays stuck. #2: `bogI` 999 or null: the tow is paid ($130), and 1.1 h later the
+  driver is `stuck` again with `tow` 0.
+- **Cause**. #1: `pdrClamp` only caught a `p` past the road's end (NaN compares false), and the load's tidy sent a
+  lost `p` to 0. #2: the tow did arrive; `pdrTowed` puts the driver back `out` with `bogI` kept so they do not bog
+  twice in one drift, but `pdrRun` asks `q.bogI !== i` of the stretch under them, so a `bogI` that named another
+  stretch (or none) let the next metre roll the bog again (in the test at once: its risk is set certain).
+- **Built** (tlx-plow.js only). `pdrClamp`: a lost `p` (not a finite number, or below 0) is the road's start when
+  driving out or back; on a bogged record it is the middle of stretch `bogI` (the road's start with no usable
+  `bogI`), and a bogged record's `bogI` is always read from `p` (a bogged truck stands inside the stretch it bogged
+  in: `pdrBog` puts it there). `pdrTidy` leaves a bogged record's lost `p` for `pdrClamp` instead of zeroing it.
+  `pdrTow` runs `pdrClamp` before pricing and refuses a price that is no number. No tracklayer.js change.
+- **After**. New `x5_plowdriver_stuck_repair.mjs` (the tester's setup, 105 checks, all
+  passed, page errors none): nine kinds of live damage (p NaN / null / text / -50; bogI 999 / null / -5 / text / a
+  wrong stretch) are each mended on the next step (p back inside stretch 1, bogI 1), the words have no NaN, the tow is
+  $130, paid, gets them out, and with the bog risk certain they open the stretch and come home; both lost and the tow
+  asked for in the same instant: paid, truck at the road's start; five damaged SAVES (edited after `save()`, since a
+  live NaN is mended before it is written) load to the same; driving out or back with a lost p: a number again,
+  home. The tester's scenario, unchanged: ALL OK.
+- **Gate** (one run, the landed tree): smoke, x1_save, x5_plowdriver_stuck_repair, x5_plowdriver_stuck_damaged_beta,
+  x5_plowdriver_stuck, x5_plowdriver_towthem, x5_plowdriver_send, x5_plowdriver_stuck_fire_corrupt_beta,
+  x5_plowdriver: each exit 0, fails 0, page errors none once.
+- **Not verified**: no still looked at (nothing drawn changed; the mended truck's place on screen was not shot); the
+  Staff card's button pressed by pad or touch with a damaged record (the test calls `TLXPL.pdr.tow`); a helper SENT
+  to a damaged record; the other x5 scenarios and the x4 ones were not run. `TLXPL.pdr.towCost` read in the same
+  instant as the damage, before any step, still returns NaN (the card is redrawn after the step that mends it).
+- **Decision**: with both `p` and `bogI` lost the truck is bogged at the road's start rather than sent home: the
+  record still says a truck is out there, and a tow from there costs the least.
+- 0482 #3 POLISH (`gone: "yes"` stays a string in the live record until a load): left listed.
+- **Next**: 16.3a (the grid learns an origin).
+
 ## 2026-12-02 18:50 — 16.2d3b3 landed: a jump of the clock (a night's sleep, the summer skip, a trip) walks its last 72 hours of weather over the roads instead of leaving every road bare; a contract road's snow waits for you on a new clock; tlx-roads v17, tlx-plow v44 (G4) — ba5b2aa
 
 Triage: reports 0476-0479 read. Last triaged report 475 -> 479.
