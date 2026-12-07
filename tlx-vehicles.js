@@ -1184,11 +1184,18 @@ function fuelNum(v, cap) { const f = typeof v === "number" || (typeof v === "str
    is given the next number. The counter is never under a number a record already has, here or in another land.
    A PLACE: a truck whose x or z is not a number, or off the land (the world is world.size across, centred on 0), stands on
    the garage's forecourt as a bought one does; with no garage in this land, by the depot. A boat goes to the water her kind
-   picks (cross.spot). A sled trailer standing free the same as a truck. A sound record is left exactly as it was. */
+   picks (cross.spot). A sled trailer standing free the same as a truck. A truck or a free trailer saved in deep water too
+   (beta 0556 #1, `sunk` below). A sound record is left exactly as it was. */
 function soundRecords() {
   const s = S(), w = api.world, lim = (w.size > 0 ? w.size : 8192) / 2, seen = new Set();
-  const offMap = v => typeof v !== "number" || !isFinite(v) || Math.abs(v) > lim;
-  let top = typeof s.seq === "number" && isFinite(s.seq) && s.seq > 0 ? Math.floor(s.seq) : 0;
+  const offMap = v => typeof v !== "number" || !isFinite(v) || Math.abs(v) >= lim;   /* the edge itself is the sea's last cell (beta 0556 #1) */
+  /* beta 0556 #1: IN THE WATER. A truck or a free sled trailer whose spot is water (the sea, or a lake the melt has opened)
+     with the bed more than 30 cm under it could not be walked to. It goes back to the last sound ground it drove over (the
+     record's `safe`, where the rescue would have set it) when that is dry land, else to the forecourt. One standing in the
+     shallows of a shore, or on a quay over the water, is left where it is. Boats belong there. */
+  const sunk = (x, z) => { const wl = w.wlvAt ? w.wlvAt(x, z) : (w.isWater(x, z) ? 0 : null); return wl !== null && w.groundAt(x, z) < wl - 0.3; };
+  /* a counter past nine digits is junk (0556 #2): the uids below are read to nine, so it would never be counted again */
+  let top = typeof s.seq === "number" && isFinite(s.seq) && s.seq > 0 && s.seq < 1e9 ? Math.floor(s.seq) : 0;
   for (const r of s.owned.concat(far().map(f => f.r).filter(Boolean))) { const m = typeof r.uid === "string" ? /^v(\d{1,9})$/.exec(r.uid) : null; if (m) top = Math.max(top, +m[1]); }
   for (const r of s.owned) {
     if (typeof r.uid !== "string" || !r.uid || seen.has(r.uid)) r.uid = "v" + (++top);
@@ -1203,11 +1210,14 @@ function soundRecords() {
     const c = g || dep || { x: 0, z: 0 };
     return p || { x: c.x + 12, z: c.z, yaw: 0 };
   };
-  const bad = s.owned.filter(r => offMap(r.x) || offMap(r.z));
+  const wet = new Set(s.owned.filter(r => !KINDS[r.id] && !offMap(r.x) && !offMap(r.z) && sunk(r.x, r.z)));
+  const bad = s.owned.filter(r => offMap(r.x) || offMap(r.z) || wet.has(r));
   for (const r of bad) { r.x = r.z = 1e9; }                                       /* out of the way of each other's 7 m while the spots are dealt */
   for (const r of bad) {
     let p = null;
-    if (KINDS[r.id]) { const K = KINDS[r.id].cross; try { p = K && K.spot ? K.spot() : null; } catch (e) { p = null; } if (p && ![p.x, p.z].every(Number.isFinite)) p = null; }
+    const sf = wet.has(r) ? r.safe : null;                                        /* the last sound ground, if it is one and nothing stands on it */
+    if (sf && typeof sf === "object" && !offMap(sf.x) && !offMap(sf.z) && !w.isWater(sf.x, sf.z) && !s.owned.some(o => o !== r && Math.hypot(o.x - sf.x, o.z - sf.z) < 7)) p = { x: sf.x, z: sf.z, yaw: sf.yaw };
+    else if (KINDS[r.id]) { const K = KINDS[r.id].cross; try { p = K && K.spot ? K.spot() : null; } catch (e) { p = null; } if (p && ![p.x, p.z].every(Number.isFinite)) p = null; }
     else p = stand(byId(r.id));
     if (!p) { r.x = r.z = 0; continue; }
     r.x = p.x; r.z = p.z; r.yaw = Number.isFinite(p.yaw) ? wrapA(p.yaw) : 0; delete r.bog; delete r.safe;
@@ -1215,7 +1225,7 @@ function soundRecords() {
   for (const r of s.owned) if (typeof r.yaw !== "number" || !isFinite(r.yaw)) r.yaw = 0;
   if (Array.isArray(s.haul)) s.haul = null;                                       /* a list is no trailer (it loaded as one at 0,0 that no save could hold) */
   const h = s.haul;
-  if (h && typeof h === "object" && (offMap(h.x) || offMap(h.z))) {
+  if (h && typeof h === "object" && (offMap(h.x) || offMap(h.z) || ((h.on == null || !rec(h.on)) && sunk(h.x, h.z)))) {
     if (h.on != null && rec(h.on)) { const t = rec(h.on); h.x = t.x - Math.sin(t.yaw) * 6; h.z = t.z - Math.cos(t.yaw) * 6; h.yaw = t.yaw; }
     else { h.on = null; h.x = h.z = 1e9; const p = stand({ len: HAUL.L }); h.x = p.x; h.z = p.z; h.yaw = p.yaw; }
   }
