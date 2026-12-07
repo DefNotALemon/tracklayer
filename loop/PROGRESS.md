@@ -22,6 +22,33 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 18:30 — beta fix 0538 #1: a bogged plow driver's place past the road's end is mended from the stretch; tlx-plow v47 (G4) — 0c4c0d3
+
+Lane A. Triage: report 0570 (traffic v11 walker room: confirmed clean, no BUG). Last triaged 569 -> 570. Taken: the
+next open BUG in lane A's backlog, 0538 #1 (5.4c1, `pdrClamp`).
+
+- **Before** (report 0538, on main): a bogged record with `p = 1e9` was cut to the road's end (2007 m on the Dyfjord
+  road) and `bogI` read from there (4, not 1): the paid tow opened stretch 4 and left the 0.9 m drift in stretch 1.
+- **Cause.** `pdrClamp` called a place "lost" only when it was no number or below 0; a finite place past the end went
+  through the plain "past the end = at the end" cut, and the stretch was then read from the wrong place.
+- **Built** (tlx-plow.js `pdrClamp` only). For a bogged record a place more than 1 m past the road's end is treated
+  as lost when `bogI` names a stretch of the road: the truck goes to the middle of that stretch. With no usable
+  `bogI` it stands at the road's end as before. A sound place with a different but valid `bogI` is unchanged (the
+  place wins, as 0482 decided).
+- **After** (`x5_plowdriver_stuck_repair.mjs`, 138 checks; new: live `p` 1e9, road length + 60 m, 1e300;
+  a save with `p` 1e9; `p` 1e9 with `bogI` 999): each of the first four comes back at 600 m in stretch 1, the tow is
+  $130, paid, the stretch is opened (snow 0) and the driver gets home with no second bog; the last stands at 2007.76 m
+  in stretch 4 of 5, tow $160, paid, out.
+- **Gate.** smoke, x1_save, x5_plowdriver_stuck, x5_plowdriver: exit 0, fails 0, page errors none; `x5_plowdriver_stuck_repair`
+  run alone on the same tree: ALL OK, page errors none. The beta's `x5_plowdriver_stuck_extremes_beta`: its `p 1e9`
+  lines pass now; 2 FAIL left, both the `bogI NaN + p NaN` case (0538 #2, the POLISH below, not changed).
+- **Not done / unverified.** 0538 #2 (POLISH: place and stretch both lost, the truck is put at the road's start and
+  after the tow the driver can bog again in the drift further on) left: with nothing to go by, the drift ahead is a
+  new bog like any other, and the beta's case has the bog risk forced to certain. No still (nothing drawn changes).
+  Not checked on a road an update made shorter than a saved stretch index.
+- **Next.** Lane A's backlog: the walker inside a stopped car (`x3_traffic_walker_stepout_night_beta`), the tests to
+  settle (0518 #3, 0519 #1, 0548 #1, `x2_vehmktbreak` C); then 16.3a.
+
 ## 2026-12-07 17:50 — beta fix 0556 #1/#2: a truck saved in the sea comes back on dry land, the map's edge counts as off the land, a junk vehicle counter is dropped; tlx-vehicles v50 (G4) — 39e6907
 
 Lane A. Triage: no report above 0569. Last triaged stays 569. Taken: the next open BUG in lane A's backlog, 0556 #1

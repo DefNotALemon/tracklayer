@@ -916,7 +916,7 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
 - [x] (7 Dec, tlx-vehicles v50, `x2_records_water.mjs`: a truck or free trailer in water over 30 cm deep goes to its record's last sound ground or the forecourt, the edge value counts as off the land, a counter of 1e9 or more is dropped) G4 2.x (BUG, beta 0556 #1, lane A): a truck saved inside the land box but in the sea (or at exactly x = 4096)
       loads there: `soundRecords` checks finite and in range, never water. Move it to the forecourt as a far-off one is.
       POLISH #2: a saved `seq` of 1e15 is kept. `x2_records_sea_edge_beta`.
-- [ ] G4 5.4c1 (BUG minor, beta 0538, lane A): a bogged driver's saved `p` of 1e9 (finite, absurd) is not read as
+- [x] (7 Dec, tlx-plow v47, `x5_plowdriver_stuck_repair.mjs`: a place past the road's end goes back into stretch `bogI`; 0538 #2 POLISH, both lost then a second bog further on after the tow, left: a new drift is a new bog) G4 5.4c1 (BUG minor, beta 0538, lane A): a bogged driver's saved `p` of 1e9 (finite, absurd) is not read as
       damage: the truck moves to p 2007 m and `bogI` is read from it (4), not the stretch it bogged in (1).
 - [ ] G4 (tests to settle, lane A): 0518 #3 `x2_pickupfuel_break` "W drives the truck off the forecourt spot (0.0 m in
       8 s)" twice running (a bug or a stale scenario, unconfirmed); 0519 #1 `x4_driveways_break` A fails 1 run in 5;
@@ -930,4 +930,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
 - [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
       the question (the player's bubble is saved, no answer ever comes).
 
-Last triaged report: 569
+Last triaged report: 570
