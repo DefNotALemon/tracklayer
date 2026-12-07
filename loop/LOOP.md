@@ -913,7 +913,7 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       in its lane with 1.3 m to spare (the sled case: 1.74 m; the tests' floor is 1.5 m), and 0501 saw a car speed up
       again before it braked. Give a walker a longer stop gap (about 2.5 m past the front circle) or brake earlier by
       the vehicle's length. `x3_semis_break2` step 2, `x3_traffic_break` step 1.
-- [ ] G4 2.x (BUG, beta 0556 #1, lane A): a truck saved inside the land box but in the sea (or at exactly x = 4096)
+- [x] (7 Dec, tlx-vehicles v50, `x2_records_water.mjs`: a truck or free trailer in water over 30 cm deep goes to its record's last sound ground or the forecourt, the edge value counts as off the land, a counter of 1e9 or more is dropped) G4 2.x (BUG, beta 0556 #1, lane A): a truck saved inside the land box but in the sea (or at exactly x = 4096)
       loads there: `soundRecords` checks finite and in range, never water. Move it to the forecourt as a far-off one is.
       POLISH #2: a saved `seq` of 1e15 is kept. `x2_records_sea_edge_beta`.
 - [ ] G4 5.4c1 (BUG minor, beta 0538, lane A): a bogged driver's saved `p` of 1e9 (finite, absurd) is not read as

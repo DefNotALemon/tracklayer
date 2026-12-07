@@ -22,6 +22,40 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 17:50 — beta fix 0556 #1/#2: a truck saved in the sea comes back on dry land, the map's edge counts as off the land, a junk vehicle counter is dropped; tlx-vehicles v50 (G4) — 39e6907
+
+Lane A. Triage: no report above 0569. Last triaged stays 569. Taken: the next open BUG in lane A's backlog, 0556 #1
+(milestone 2, `soundRecords`), with its POLISH #2.
+
+- **Before** (on main): `x2_records_sea_edge_beta` 3 FAIL. A pickup saved at a sea point inside the land box loaded
+  there; one saved at exactly x = 4096 stayed at (4096, 0); a saved `seq` of 1e15 was kept.
+- **Cause.** `soundRecords` asked only "a finite number, and |v| <= size / 2": never whether the spot is water, and
+  the edge value itself passed.
+- **Built** (tlx-vehicles.js only). `sunk(x, z)`: water there (`world.wlvAt`: the sea, or a lake the melt has opened)
+  with the bed more than 30 cm under it. A truck (not a boat) so saved, or a sled trailer standing free, is dealt a
+  place with the off-land ones: the record's `safe` (the last sound ground the truck drove over, what the rescue uses)
+  when it is a pair of numbers on the land, not water, and no other machine within 7 m; otherwise the forecourt as
+  before. `offMap` is `>= lim`. A `seq` of 1e9 or more is not read (uids are read to nine digits), so the counter
+  becomes the highest number in use. The 30 cm is a choice: a truck parked with its wheels in the shallows of a
+  shore is reachable and is left exactly as saved, so a sound save still loads to the digit.
+- **After.** `x2_records_water.mjs` (new, 30 checks): 3.7 m of sea, no `safe` -> forecourt (8 m from the garage,
+  plowed), drawn there, the other truck untouched, save and load again moves nobody; a dry `safe` -> there, facing as
+  it did; a `safe` in the sea / off the land / not numbers / a string / with a truck standing on it -> forecourt; at
+  the wheel of the sunk one -> still in it, on the forecourt; x = +4096, z = -4096, x = -4096 -> forecourt; 20 cm of
+  water at a shore -> left as saved; a free trailer in the sea -> by the garage, on dry land -> as saved; a skiff on
+  deep water stays; `seq` 1e15, -4, "12", 2.5 -> 8 (the highest in use), 999999999 kept, the next buy is v9.
+  `x2_records_sea_edge_beta` 0 FAIL (was 3).
+- **Gate.** smoke, x1_save, x2_records_water, x2_records_sound, x2_records_sea_edge_beta,
+  x2_fleet_hostile_records_beta, x2_haul_hostile_save_beta, x2_vehheld, x16_travel: exit 0, fails 0, page errors
+  none on every line (one full run, before the landing rebase).
+- **Not done / unverified.** No still: nothing new is drawn. A trailer hitched to a truck is left to its truck (it
+  follows it at the first frame; not asserted for a sunk pair). A lake only counts as water once the melt state is
+  loaded: whether that is before `soundRecords` runs in summer was not checked (the sea always counts). The machine
+  the player is in when the save is made mid-dunking is handled by the same rule (case 3) but the rescue's own
+  state (`HELP`) is not saved, so the dunking itself is simply over after a reload.
+- **Next.** Lane A's open backlog: 0538 (a bogged driver's `p` of 1e9), the walker inside a stopped car
+  (`x3_traffic_walker_stepout_night_beta`), the tests to settle; then 16.3a.
+
 ## 2026-12-07 11:15 — beta fix 0501 #1 + 0549 #1: drivers give somebody on foot more room and see them round a bend; tlx-traffic v11 (G4) — 2ab3451
 
 Lane A. Triage: report 0569 (the v330 blade guard: confirmed, one POLISH, no BUG). Last triaged 568 -> 569. Taken:
