@@ -99,7 +99,7 @@ const towOut = async name => {
 const rebog = async name => { await ev(`__clean(${rid}); __drv(${rid}, 1, 10, 70); true`); const q = await bogNow(); ok(q.st === "stuck" && q.bogI === I && inI(q), `${name}: bogged in stretch ${I} (${q.st}, bogI ${q.bogI}, p ${q.p})`); return q; };
 
 await section("1 live damage", async () => {
-  const cases = { "p NaN": `q.p = NaN`, "p null": `q.p = null`, "p text": `q.p = "far"`, "p -50": `q.p = -50`, "bogI 999": `q.bogI = 999`, "bogI null": `q.bogI = null`, "bogI -5": `q.bogI = -5`, "bogI text": `q.bogI = "3"`, "bogI wrong stretch": `q.bogI = 0`, "p 1e9": `q.p = 1e9`, "p past the end": `q.p = __rt(${rid}).len + 60`, "p 1e300": `q.p = 1e300` };   /* beta 0538: a place past the road's end is damage: back into the stretch, not the road's last one */
+  const cases = { "p NaN": `q.p = NaN`, "p null": `q.p = null`, "p text": `q.p = "far"`, "p -50": `q.p = -50`, "bogI 999": `q.bogI = 999`, "bogI null": `q.bogI = null`, "bogI -5": `q.bogI = -5`, "bogI text": `q.bogI = "3"`, "bogI wrong stretch": `q.bogI = 0`, "p 1e9": `q.p = 1e9`, "p past the end": `q.p = __rt(${rid}).len + 60`, "p 1e300": `q.p = 1e300`, "p len+0.5": `q.p = __rt(${rid}).len + 0.5`, "p len+0.001": `q.p = __rt(${rid}).len + 0.001` };   /* beta 0572 #3: no metre of slack past the end */   /* beta 0538: a place past the road's end is damage: back into the stretch, not the road's last one */
   for (const [name, mut] of Object.entries(cases)) {
     const q0 = await rebog(name);
     await dmg(mut); await ev(`__q(0.2, 0.1)`);

@@ -1244,8 +1244,9 @@ function pdrClamp(q, id, r) {
     const SEG = window.TLXR.ROADS.seg, n = Math.max(1, r.seg.length);
     /* beta 0538: a place past the road's end is damage too (1e9: finite, so it was cut to the end and the stretch read
        from there: the tow then opened the LAST stretch and left the drift they bogged in shut). With a stretch to go by
-       the truck goes back into it; with none it stands at the end as before. */
-    const hasI = Number.isInteger(q.bogI) && q.bogI >= 0 && q.bogI < n, past = !lost && q.p > r.len + 1;
+       the truck goes back into it; with none it stands at the end as before. beta 0572 #3: ANY place past the end
+       counts (a metre of slack let len + 0.5 through to the end cut: the same wrong stretch); the slack is float only. */
+    const hasI = Number.isInteger(q.bogI) && q.bogI >= 0 && q.bogI < n, past = !lost && q.p > r.len + 1e-6;
     if (lost || (past && hasI)) q.p = hasI ? q.bogI * SEG + conLen(r, q.bogI) / 2 : 0;
     if (q.p > r.len) q.p = r.len;
     q.bogI = Math.max(0, Math.min(n - 1, Math.floor(q.p / SEG + 1e-9)));
