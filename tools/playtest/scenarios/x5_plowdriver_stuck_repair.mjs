@@ -99,7 +99,7 @@ const towOut = async name => {
 const rebog = async name => { await ev(`__clean(${rid}); __drv(${rid}, 1, 10, 70); true`); const q = await bogNow(); ok(q.st === "stuck" && q.bogI === I && inI(q), `${name}: bogged in stretch ${I} (${q.st}, bogI ${q.bogI}, p ${q.p})`); return q; };
 
 await section("1 live damage", async () => {
-  const cases = { "p NaN": `q.p = NaN`, "p null": `q.p = null`, "p text": `q.p = "far"`, "p -50": `q.p = -50`, "bogI 999": `q.bogI = 999`, "bogI null": `q.bogI = null`, "bogI -5": `q.bogI = -5`, "bogI text": `q.bogI = "3"`, "bogI wrong stretch": `q.bogI = 0` };
+  const cases = { "p NaN": `q.p = NaN`, "p null": `q.p = null`, "p text": `q.p = "far"`, "p -50": `q.p = -50`, "bogI 999": `q.bogI = 999`, "bogI null": `q.bogI = null`, "bogI -5": `q.bogI = -5`, "bogI text": `q.bogI = "3"`, "bogI wrong stretch": `q.bogI = 0`, "p 1e9": `q.p = 1e9`, "p past the end": `q.p = __rt(${rid}).len + 60`, "p 1e300": `q.p = 1e300` };   /* beta 0538: a place past the road's end is damage: back into the stretch, not the road's last one */
   for (const [name, mut] of Object.entries(cases)) {
     const q0 = await rebog(name);
     await dmg(mut); await ev(`__q(0.2, 0.1)`);
@@ -116,8 +116,15 @@ await section("1b the tow asked for before any step", async () => {
   const q1 = await until(q => q.st !== "stuck", 1.4); ok(q1.st !== "stuck", "and it gets them out (" + q1.st + ")");
   await km(0); await until(q => q.st === "home", 4);
 });
+await section("1c past the end with no stretch to go by", async () => {
+  await rebog("past, no stretch"); await dmg(`q.p = 1e9; q.bogI = 999`); await ev(`__q(0.2, 0.1)`);
+  const q = await pdr(), w = await words(), L = await J(`{ len: __rt(${rid}).len, n: __rt(${rid}).seg.length }`), cost = await ev(`TLXPL.pdr.towCost(${rid})`);
+  ok(q.st === "stuck" && Math.abs(q.p - L.len) < 1e-6 && q.bogI === L.n - 1, `p 1e9 + bogI 999: at the road's end, in its last stretch (p ${q.p} of ${L.len}, bogI ${q.bogI} of ${L.n})`);
+  ok(!/THREW|NaN|undefined|\[object/.test(w) && Number.isFinite(cost) && cost >= 120 && cost < 900, `p 1e9 + bogI 999: words and a tow price ($${cost})`);
+  await ev(`GS.cash = 5000; true`); ok((await ev(`TLXPL.pdr.tow(${rid})`)) === true, "p 1e9 + bogI 999: the tow is paid"); const q1b = await until(v => v.st !== "stuck", 1.4); ok(q1b.st !== "stuck", "p 1e9 + bogI 999: out (" + q1b.st + ")"); await km(0); await until(v => v.st === "home", 4);
+});
 await section("3 a damaged save, loaded", async () => {
-  for (const [name, mut, want] of [["save: p null", q => { q.p = null; }, "I"], ["save: p text", q => { q.p = "far"; }, "I"], ["save: bogI 999", q => { q.bogI = 999; }, "I"], ["save: bogI null", q => { q.bogI = null; }, "I"], ["save: both", q => { q.p = null; q.bogI = null; }, "0"]]) {
+  for (const [name, mut, want] of [["save: p null", q => { q.p = null; }, "I"], ["save: p 1e9", q => { q.p = 1e9; }, "I"], ["save: p text", q => { q.p = "far"; }, "I"], ["save: bogI 999", q => { q.bogI = 999; }, "I"], ["save: bogI null", q => { q.bogI = null; }, "I"], ["save: both", q => { q.p = null; q.bogI = null; }, "0"]]) {
     await rebog(name);
     const sv = JSON.parse(await ev(`(() => { save(); SLOT.lock = true; return localStorage.getItem("tracklayer.save.v2"); })()`));
     const sq = sv.x.sys.plow.s.pdr[RID]; mut(sq); console.log("   saved:", JSON.stringify({ st: sq.st, p: sq.p, bogI: sq.bogI }));   // the save itself is damaged (a live NaN is mended before it is written, and JSON has no NaN: null)
