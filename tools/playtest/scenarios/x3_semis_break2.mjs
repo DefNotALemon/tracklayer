@@ -30,8 +30,9 @@ ok(A.v < 0.5 && A.hits === h0 && m1 > 0.5, `1: semi stops for a sled across its 
 await ev(away); await ev(start("tank"));
 await ev(`(() => { const c = TLXT.cars[${SI}], p = TLXT.lanePt("${rid}", c.s + 110, 1); FOOT.on = true; FOOT.x = p.x; FOOT.z = p.z; FOOT.y = surf(p.x, p.z); FOOT.sp = FOOT.fwd = FOOT.turn = 0; return true; })()`);
 let m2 = 1e9;
-await waitGame(25, async () => { const q = await J(`(() => { const s = ${info}; let m = 1e9; for (const k of s.circ) m = Math.min(m, Math.hypot(FOOT.x - k[0], FOOT.z - k[1]) - k[2]); return m; })()`); m2 = Math.min(m2, q); return false; });
-const B = await J(`({ v: TLXT.cars[${SI}].v, why: TLXT.cars[${SI}].why, foot: FOOT.on })`);
+// up to the moment it pulls out to go round (3 s after it stands; the pass itself is x3_walkergap's): read while it stands
+let B = { v: 99, why: "none", foot: false };
+await waitGame(40, async () => { const q = await J(`(() => { const s = ${info}, c = TLXT.cars[${SI}]; let m = 1e9; for (const k of s.circ) m = Math.min(m, Math.hypot(FOOT.x - k[0], FOOT.z - k[1]) - k[2]); return { m, pass: !!c.pass, v: c.v, why: c.why, foot: FOOT.on }; })()`); if (q.pass) return true; m2 = Math.min(m2, q.m); B = q; return false; });
 console.log("2:", JSON.stringify(B), "closest", m2.toFixed(2));
 ok(B.v < 0.5 && m2 > 1.5, `2: tanker stops for a walker in its lane (${B.why}, closest ${m2.toFixed(2)} m)`);
 

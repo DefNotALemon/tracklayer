@@ -24,6 +24,9 @@
 // or a drift, it moves over at a crawl, creeps past at TRAF.passV and moves back in TRAF.passBy m beyond it once its
 // own lane is clear. Met by something in the other lane mid-pass it stops, and after 6 s moves back in. A car that has
 // to stop short (a walker stepping out close in front) brakes as hard as it takes, up to 2.5x the profile.
+// SOMEBODY ON FOOT (beta 0501 #1 / 0549 #1). What stands in the lane is looked for along the road itself as well as
+// straight ahead (alongRoad: on a bend the straight line leaves the lane, and a walker was seen at 14 m). For a
+// walker the driver stands TRAF.gapWalk m further back (a lorry gapWalkSemi more) and passes passWide m wider.
 //
 // WHAT IT COSTS. Five instanced meshes for all the cars (paint with per-car colour, glass, trim, lamps, and the wheels,
 // four instances a car, turned by the distance rolled): +5
@@ -88,6 +91,10 @@ const TRAF = {
   // lane is empty passLook m ahead, the car moves over at laneRate m/s, creeps past at passV and moves back once it's
   // passBy m beyond it with the lane clear
   passWait: 3, passLook: 110, passV: 5, passBy: 9, laneRate: 1.4,
+  // somebody on foot in the lane (beta 0501 #1 / 0549 #1): a driver stands gapWalk m further back than behind a
+  // machine, a lorry gapWalkSemi m more (so its trailer has followed the tractor over before it comes alongside: the
+  // tail came by at 1.25-1.4 m), and both go round passWide m wider than the middle of the other lane
+  gapWalk: 2.5, gapWalkSemi: 5, passWide: 0.3,
   wheelR: 0.33, wheels: [[0.8, 1.38], [-0.8, 1.38], [0.8, -1.38], [-0.8, -1.38]],   // tyre faces flush with the body side, so the rims show
   // the beams and the hum (3.4b2a): cone length m, brightness, faded out between beamFar[0] and [1] m from the camera;
   // a car is heard within humR m, at most humG loud (the sled's own engine idles at 0.09)
@@ -183,11 +190,33 @@ function stopAhead(c, B, sh0) {
     const dx = x - c.x, dz = z - c.z, a = dx * fx + dz * fz;
     if (a <= 0 || a > TRAF.look) return;
     if (Math.abs(dz * fx - dx * fz - sh) > TRAF.laneW) return;
-    const dd = a - TRAF.gap - (c.fro || 0); if (dd < d) { d = dd; why = who; a0 = a; mv = v > 0.5; ob = o || null; }
+    take(a, who, v, o);
   };
+  const take = (a, who, v, o) => { const dd = a - TRAF.gap - (who === "walker" ? TRAF.gapWalk + (c.semi ? TRAF.gapWalkSemi : 0) : 0) - (c.fro || 0); if (dd < d) { d = dd; why = who; a0 = a; mv = v > 0.5; ob = o || null; } };
   for (const o of everyCar()) if (o !== c && o.on) { const v = o.st === "turn" ? 1 : o.v; if (o.pts) for (const p of o.pts) each(p[0], p[1], "car", v, o); else each(o.x, o.z, "car", v, o); }
-  if (B) for (const b of B) each(b.x, b.z, b.who, Math.hypot(b.vx, b.vz));
+  if (B) {
+    const tgt = (c.lane ?? TRAF.lane) + sh;                                  // m right of the crown: the lane it looks down
+    for (const b of B) {
+      each(b.x, b.z, b.who, Math.hypot(b.vx, b.vz));
+      // and along the road itself: the straight line ahead leaves the lane on a bend, so somebody standing in the lane
+      // round it was seen late (0501: a walker at 14 m by a car doing 10 m/s)
+      if (sh0 === 99 || Math.hypot(b.x - c.x, b.z - c.z) > TRAF.look + 5) continue;
+      const q = alongRoad(c, b.x, b.z); if (q && Math.abs(q.lat - tgt) <= TRAF.laneW) take(q.a, b.who, Math.hypot(b.vx, b.vz));
+    }
+  }
   return { d, why, a: a0, mv, o: ob };
+}
+// where (x, z) is by the road this car is on, looking TRAF.look m on down it: a m ahead along the road, lat m right of
+// the crown as the car drives. null when it is not within 8 m of that stretch (or it is behind).
+function alongRoad(c, x, z) {
+  const r = c.r, P = r.pts, C = r.cum, n = P.length, dir = c.dir;
+  let k = idxAt(r, c.s, c.k), best = null, bd = 64;
+  for (; k >= 0 && k <= n - 2 && ((dir > 0 ? C[k] : C[k + 1]) - c.s) * dir <= TRAF.look; k += dir) {
+    const A = P[k], Bq = P[k + 1], ex = Bq[0] - A[0], ez = Bq[1] - A[1], L2 = ex * ex + ez * ez; if (!(L2 > 1e-6)) continue;
+    const t = Math.max(0, Math.min(1, ((x - A[0]) * ex + (z - A[1]) * ez) / L2)), dx = x - (A[0] + ex * t), dz = z - (A[1] + ez * t), d2 = dx * dx + dz * dz;
+    if (d2 < bd) { const L = Math.sqrt(L2), fx = ex / L * dir, fz = ez / L * dir; bd = d2; best = { a: (C[k] + t * L - c.s) * dir, lat: dz * fx - dx * fz }; }
+  }
+  return best && best.a > 0 && best.a <= TRAF.look ? best : null;
 }
 T.stopAhead = c => stopAhead(c, bodies());
 T.collide = (c, dt) => collide(c, dt);                                        // for a led car's owner while the traffic itself is switched off (5.4b1)
@@ -383,7 +412,7 @@ function passStep(c, sa, B) {
     const lim = stopAhead(c, null, 99);                                        // the road's own limits only (end, drift)
     if (lim.d < sa.a + TRAF.passBy + 12 + tail) return;                         // no room to get past and back in
     if (!laneClear(c, B, TRAF.passLook + tail)) return;                        // something coming or in the other lane
-    c.pass = { st: "out", by: c.s + c.dir * (sa.a + TRAF.passBy + tail), who: sa.why }; c.laneT = -TRAF.lane; c.pw = 0; T.passes = (T.passes || 0) + 1;
+    c.pass = { st: "out", by: c.s + c.dir * (sa.a + TRAF.passBy + tail), who: sa.why }; c.laneT = -TRAF.lane - (sa.why === "walker" ? TRAF.passWide : 0); c.pw = 0; T.passes = (T.passes || 0) + 1;
     return;
   }
   const P = c.pass;

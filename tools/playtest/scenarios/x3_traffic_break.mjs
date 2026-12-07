@@ -18,20 +18,23 @@ for (const back of [60, 120, 200]) {
   await ev(far(s0));
   await ev(`(() => { const c = TLXT.cars[0], p = TLXT.lanePt("${rid}", c.s + ${back}, 1); FOOT.on = true; FOOT.x = p.x; FOOT.z = p.z; FOOT.y = surf(p.x, p.z); FOOT.sp = FOOT.fwd = FOOT.turn = 0; return true; })()`);
   let min = 1e9; const t0 = await clock();
-  while ((await clock()) - t0 < 16) { const d = await J(`Math.hypot(TLXT.cars[0].x - FOOT.x, TLXT.cars[0].z - FOOT.z)`); min = Math.min(min, d); await sleep(100); }
-  const q = await J(`({ v: TLXT.cars[0].v, why: TLXT.cars[0].why })`);
+  let q = null;   /* up to the moment it pulls out to go round (3 s after it stands): the pass is x3_walkergap's */
+  while ((await clock()) - t0 < 30) { const r = await J(`({ d: Math.hypot(TLXT.cars[0].x - FOOT.x, TLXT.cars[0].z - FOOT.z), v: TLXT.cars[0].v, why: TLXT.cars[0].why, pass: !!TLXT.cars[0].pass })`); if (r.pass) break; q = r; min = Math.min(min, r.d); await sleep(100); }
+  q = q || { v: 99, why: "none" };
   console.log("walker trial", back, JSON.stringify(q), "closest", min.toFixed(2));
-  ok(q.v < 0.3 && min >= 5.5, `1: walker ${back} m ahead: stopped (${q.why}), closest ${min.toFixed(2)} m centre to centre`);
+  ok(q.v < 0.3 && q.why === "walker" && min >= 5.5, `1: walker ${back} m ahead: stopped (${q.why}), closest ${min.toFixed(2)} m centre to centre`);
 }
 
 // 2: queue: sled in lane, car0 stops for it, car1 arrives behind car0 and queues; sled leaves, both go
 await ev(`(() => { FOOT.on = false; crashCancel(); const c = TLXT.place("${rid}", ${s0}, 1); const d = TLXT.cars[1]; Object.assign(d, { on: true, r: c.r, s: c.s - 45, k: 0, dir: 1, v: 12.5, st: "drive", t: 0, blocked: 0, hold: 0, why: "" }); return true; })()`);
 await ev(far(s0));
 await ev(`(() => { const c = TLXT.cars[0], p = TLXT.lanePt("${rid}", c.s + 80, 1); P.x = p.x; P.z = p.z; P.y = surf(P.x, P.z) + 0.2; P.yaw = p.yaw; P.vx = P.vz = 0; return true; })()`);
-let qmin = 1e9; { const t0 = await clock(); while ((await clock()) - t0 < 20) { const d = await J(`Math.hypot(TLXT.cars[0].x - TLXT.cars[1].x, TLXT.cars[0].z - TLXT.cars[1].z)`); qmin = Math.min(qmin, d); await sleep(100); } }
+// (the first car pulls out round the sled 3 s after it stands, so the second is held by the car, then by the sled:
+// what is asserted is that it was held by the car while the car stood there, and never ran into it)
+let qmin = 1e9, sawCar = false; const qh0 = await J(`TLXT.hits`); { const t0 = await clock(); while ((await clock()) - t0 < 20) { const r = await J(`({ d: Math.hypot(TLXT.cars[0].x - TLXT.cars[1].x, TLXT.cars[0].z - TLXT.cars[1].z), w1: TLXT.cars[1].why, p0: !!TLXT.cars[0].pass })`); qmin = Math.min(qmin, r.d); if (!r.p0 && r.w1 === "car") sawCar = true; await sleep(100); } }
 const Q = await J(`({ v0: TLXT.cars[0].v, v1: TLXT.cars[1].v, w0: TLXT.cars[0].why, w1: TLXT.cars[1].why, d: Math.hypot(TLXT.cars[0].x - TLXT.cars[1].x, TLXT.cars[0].z - TLXT.cars[1].z) })`);
 console.log("queue", JSON.stringify(Q), "closest", qmin.toFixed(2));
-ok(Q.v1 < 0.3 && Q.w1 === "car" && qmin >= 3.8, `2: second car queues behind the first (${Q.w1}, closest ${qmin.toFixed(2)} m; bodies touch at 3.8)`);
+ok(sawCar && qmin >= 3.8 && (await J(`TLXT.hits`)) === qh0, `2: second car held up behind the first (held by the car: ${sawCar}, now ${Q.w1}, closest ${qmin.toFixed(2)} m; bodies touch at 3.8)`);
 await ev(`(() => { P.x += 200; P.z += 200; return true; })()`);   // sled leaves the lane
 await waitGame(8);
 const Q2 = await J(`({ v0: TLXT.cars[0].v, v1: TLXT.cars[1].v, w0: TLXT.cars[0].why })`);
