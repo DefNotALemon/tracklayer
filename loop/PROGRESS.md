@@ -22,6 +22,35 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 19:05 — fix: a walker on a stopped car's own line is no longer held inside it; tlx-traffic v12 (G4) — 608070d
+
+Lane A. Triage: report 0573 (plow bog past-end v48: fixed confirmed, one POLISH already left on purpose, no BUG).
+Last triaged 572 -> 573. Taken: the open "BUG?" in lane A's backlog (3.4, found 7 Dec gating the walker gap).
+
+- **Before** (`x3_traffic_walker_stepout_night_beta` on this tree before the change): a walker put 1.0 m ahead of a
+  stopped car's centre, on its line, is 0.14 m from a circle's centre 1.5 game s later. FAIL, as on origin/main.
+- **Cause** (a real fault, the test was right). `collide` pushes the walker out of the car's three circles one after
+  the other. They overlap (0.95 m radius + 0.36 m for the walker, centres 1.45 m apart), so on the car's own line the
+  middle circle's push ends inside the front one, whose push ends back inside the middle one: 1.31 m, 0.14 m, 1.31 m,
+  every frame for as long as the car stands. Any sideways offset grows and lets the walker out within a few frames,
+  which is why a walker against the car's SIDE (`x3_traffic` F) always passed.
+- **Built** (tlx-traffic.js `collide`, the on-foot branch only). After the pass, a walker still inside any circle is
+  taken from where they stood and put out through the side of the car they are nearer (the right-hand side when dead
+  on the line), just far enough to clear every circle at once. Works on a lorry's and the plow truck's circle lists
+  the same way. A walker who is clear after the plain pass is not touched.
+- **After**: the beta scenario passes (1.31 m from a circle). New `x3_walkerinside.mjs`: a car stopped behind the
+  sled, the walker set at 13 places in it (on the line, half a millimetre off it either way, off to each side): clear
+  each time, never moved further than a circle's reach; a walker 1.6 m to the side is not moved (0.000 m), one leaning
+  into the side is pushed 0.11 m as before; a lorry, on each of its circles' centres and halfway between (17 places):
+  clear each time.
+- **Gate**: smoke, x1_save, x3_walkerinside: exit 0, fails 0, page errors none. Run alone on the same tree:
+  `x3_traffic` and `x3_traffic_walker_stepout_night_beta`, exit 0, fails 0, page errors none.
+- **Not done / unverified.** At the nose of a lorry the plain push still carries a walker out forwards circle by
+  circle (2.1 m in the test, not the shortest way out; it clears, left). The plow truck's circles were not run (same
+  code path as the lorry's list). No still: nothing drawn changes. No README line (nobody reads about a fault that is
+  gone); no `tracklayer.js?v=` bump (tlx-traffic.js?v=11 -> 12).
+- **Next.** Lane A's "tests to settle" backlog line, then 16.3a (the grid learns an origin).
+
 ## 2026-12-07 18:50 — beta fix 0572 #3: a bogged plow driver's place half a metre past the road's end is mended from the stretch too; tlx-plow v48 (G4) — 5379f32
 
 Lane A. Triage: reports 0571 (records sea fix v50: confirmed, no BUG; its POLISH #4, two rescued trucks 10 m apart

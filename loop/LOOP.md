@@ -925,11 +925,11 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       0548 #1 `x3_traffic_hit_break` "did not tunnel" fails 1 run in 2; `x2_vehmktbreak` C fails about 1 run in 3 on
       "remote pickup held" (seen 7 Dec, passes on main and twice more on the fix: most likely the random seller is
       the yard section A left the player in, so the pickup is collected at once: pin the site away from the player).
-- [ ] G4 3.4 (BUG?, found 7 Dec gating the walker gap, lane A): `x3_traffic_walker_stepout_night_beta` fails on
+- [x] (7 Dec, tlx-traffic v12, `x3_walkerinside.mjs`: a real fault, not a stale test: the car's three circles overlap, so on its own line each circle's push ended inside the next and the walker was handed back and forth for ever; still inside after the pass, the walker now goes out through the nearer side, from where they stood) G4 3.4 (BUG?, found 7 Dec gating the walker gap, lane A): `x3_traffic_walker_stepout_night_beta` fails on
       origin/main at v330: a walker put 1.0 m ahead of a stopped car's centre is still 0.14 m from a circle's centre
       1.5 s later ("walker pushed out of the car"). `x3_traffic` F (a walker against the car's SIDE) passes. Find
       whether the push misses a walker on the car's own line, or the car is mid pull-out and the test is stale.
 - [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
       the question (the player's bubble is saved, no answer ever comes).
 
-Last triaged report: 572
+Last triaged report: 573
