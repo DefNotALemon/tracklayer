@@ -22,6 +22,44 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 11:15 — beta fix 0501 #1 + 0549 #1: drivers give somebody on foot more room and see them round a bend; tlx-traffic v11 (G4) — 2ab3451
+
+Lane A. Triage: report 0569 (the v330 blade guard: confirmed, one POLISH, no BUG). Last triaged 568 -> 569. Taken:
+the top open BUG in the backlog, the walker stop gap (0501 #1, 0549 #1, repeats 2 of 2).
+
+- **Before** (a recorder every 100 ms, a walker standing in the lane 110 m ahead, `x3_walkergap.mjs` on main):
+  car: stands 5.12 m clear, passes at 2.25 m; tanker / long-haul / box lorry: stand 5.35 m clear, pass at 1.33 /
+  1.25 / 1.30 m. The walker became the driver's reason only 14 m ahead (the road bends there), at 9-10 m/s, and
+  the stop took 5.9 m/s^2 over its hardest second.
+- **Cause.** Two things, neither the one the reports named. (1) The "1.3 m to spare" was never the stop: the
+  lorry stood 5.35 m off, waited its 3 s and pulled out, and the 1.3 m is the trailer's tail coming by: the
+  trailer follows the tractor over on its coupling and had not finished when it was alongside (the tests took the
+  minimum over 25 s, pass included). (2) `stopAhead` looked down a straight line from the car's nose, 2.3 m either
+  side: on a bend that line leaves the lane, so a walker in the lane was dropped ("speeds up again", 0501) and
+  found again close.
+- **Built** (tlx-traffic.js only). `alongRoad(c, x, z)`: where a body is by the car's own route for the next 160 m
+  (metres on down the road, metres right of the crown); `stopAhead` takes the nearer of that and the old straight
+  line for the player's sled, the walker and parked machines. For a walker the stop is `gapWalk` 2.5 m further
+  back, a lorry `gapWalkSemi` 5 m more, and the pass is `passWide` 0.3 m wider (lane -1.9; a lorry's wheels stay
+  inside the plowed 3.2 m). A machine in the lane: gap and line unchanged.
+- **After** (`x3_walkergap.mjs`, new, 39 checks): seen from 102-138 m; hardest second 3.4-3.7 m/s^2; car stands
+  7.6-7.7 m clear and passes at 2.55 m; the three lorries stand 12.2 m clear and pass at 1.80 / 1.75 / 1.79 m (the
+  rest of the gap to 2.2 m is the trailer cutting the bend at that spot); nobody touched or moved; each back in
+  its lane and driving on; a parked sled still stood behind at 5.13 m and passed at -1.6.
+- **Tests settled on the way.** `x3_semis_break2` step 2 and `x3_traffic_break` step 1 read the gap up to the
+  moment the driver pulls out (they measured through the pass and asserted "stopped" at a fixed second);
+  `x3_traffic_break` step 2 asserted the second car stood still at 20 s, when the first has already gone round
+  the sled and the second is rolling up to it (fails the same on a `git archive` of origin/main): it now asserts
+  the second car was held by the first while it stood, never nearer than 3.8 m, no bump (0501 #2).
+- **Gate.** smoke, x1_save, x3_walkergap, x3_traffic, x3_traffic_break (after the test change), x3_pass, x3_convoy,
+  x3_semis, x3_semis_break2, x3_pass_semi_break, x3_plowlead_walker_break, x3_convoy_skip_walker_break: exit 0,
+  fails 0, page errors none. `x3_traffic_walker_stepout_night_beta`: 1 FAIL, "walker pushed out of the car
+  (0.14 m from a circle)", the same number on origin/main: not from this change, listed in LOOP.md for lane A.
+- **Not done / unverified.** No still (nothing new is drawn); the lorry's wheels at 1.9 m over the crown were
+  checked by arithmetic (1.9 + 1.25 < 3.2), not looked at. Cars ahead (as opposed to bodies) are still looked for
+  on the straight line only. One route, one spot, day; a tighter bend may bring the trailer nearer than 1.75 m.
+  0569 #1 POLISH (a spare shed blade is not counted by the pay guard) left as is.
+
 ## 2026-12-07 10:35 — beta fix 0553 #1 + 0522 #1: Bytteboden sells one used blade per pickup and never sells an ad with no price; script v330, tlx-plow v46 (G4) — 2f92cef
 
 Lane A's first pass since 2 Dec (reports 0557-0566: the builder cron failed on credentials for five days, then the

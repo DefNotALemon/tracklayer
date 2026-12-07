@@ -909,7 +909,7 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       under a house or boulder (the town's second roads pass, the helsesenter's move in v306) or the test's list
       of things to check is stale.
 
-- [ ] G4 3.4/3.5 (BUG, beta 0501 #1 / 0549 #1, lane A, repeats 2 of 2): a car or a tanker stops for a walker standing
+- [x] (7 Dec, tlx-traffic v11, `x3_walkergap.mjs`: the 1.3 m was the trailer's tail while the lorry went round, the stop itself stood 5.35 m off; a walker now gets a longer gap, a wider pass and is seen along the road on a bend) G4 3.4/3.5 (BUG, beta 0501 #1 / 0549 #1, lane A, repeats 2 of 2): a car or a tanker stops for a walker standing
       in its lane with 1.3 m to spare (the sled case: 1.74 m; the tests' floor is 1.5 m), and 0501 saw a car speed up
       again before it braked. Give a walker a longer stop gap (about 2.5 m past the front circle) or brake earlier by
       the vehicle's length. `x3_semis_break2` step 2, `x3_traffic_break` step 1.
@@ -923,7 +923,11 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       0548 #1 `x3_traffic_hit_break` "did not tunnel" fails 1 run in 2; `x2_vehmktbreak` C fails about 1 run in 3 on
       "remote pickup held" (seen 7 Dec, passes on main and twice more on the fix: most likely the random seller is
       the yard section A left the player in, so the pickup is collected at once: pin the site away from the player).
+- [ ] G4 3.4 (BUG?, found 7 Dec gating the walker gap, lane A): `x3_traffic_walker_stepout_night_beta` fails on
+      origin/main at v330: a walker put 1.0 m ahead of a stopped car's centre is still 0.14 m from a circle's centre
+      1.5 s later ("walker pushed out of the car"). `x3_traffic` F (a walker against the car's SIDE) passes. Find
+      whether the push misses a walker on the car's own line, or the car is mid pull-out and the test is stale.
 - [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
       the question (the player's bubble is saved, no answer ever comes).
 
-Last triaged report: 568
+Last triaged report: 569
