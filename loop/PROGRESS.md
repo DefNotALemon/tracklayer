@@ -22,6 +22,46 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 10:35 — beta fix 0553 #1 + 0522 #1: Bytteboden sells one used blade per pickup and never sells an ad with no price; script v330, tlx-plow v46 (G4) — 2f92cef
+
+Lane A's first pass since 2 Dec (reports 0557-0566: the builder cron failed on credentials for five days, then the
+night-shift pause flag was left behind; nothing was half-built in the worktree).
+
+Triage: reports 0487-0568. Last triaged report 486 -> 568. Read by their BLOCKER / BUG lines (82 reports, most of
+them reruns that say "no BUG"); the four chosen from were read in full. POLISH lines were not carried over.
+- 0553 #1 (open since 0234 and 0419, fails 3 runs of 3) and 0522 #1 (second report, 0323 #4): both are Bytteboden
+  taking money it should not, in `mktPay`. Taken, both.
+- 0501 #1 / 0549 #1 (walker stop gap 1.3 m), 0556 #1 (a truck saved in the sea), 0538 (p = 1e9), and the tests to
+  settle (0518 #3, 0519 #1, 0548 #1): new backlog lines in LOOP.md, lane A. 0524 #1 (interview reload) listed for lane B.
+- 0557-0566 BLOCKER "lane A down": the loop's own, closed by this pass running. Nothing in the game.
+
+- **Before** (on main): `x4_bladeused_break` 3 FAIL (two blade ads, one pickup: both paid, 2060 spent, two orders
+  waiting, one fitted after a reload); `x4_plowused_refuse_beta` 2 FAIL (`ask = NaN`: cash NaN, a truck held;
+  `ask = -100`: the purchase pays the player $100).
+- **Cause.** `MKB.payWhy` in tlx-plow.js was `() => ""`: the pool's rule (blades on trucks + in the shed + paid for
+  < trucks they fit) kept a second ad off the board but nothing asked it again at pay time. `mktPay` never looked
+  at the price it took.
+- **Built.** `MKB.payWhy(l, held)` counts as the pool does and refuses with one of three lines (no truck that
+  carries it; one already paid for, naming the seller and the village; a blade for every truck already). The
+  listing page's "Not for you yet:" line shows it too. `mktPay` (tracklayer.js): a price that is not a finite
+  number above 0 takes the ad down with a line and moves nothing, for every category.
+- **After.** `x4_bladepay.mjs` (new, 21 checks): no truck -> refused; two ads one pickup -> first paid at its ask,
+  second refused, cash unchanged, the ad stays up; a second pickup -> the second is paid, a third refused; blades
+  fitted count; seven junk prices on a blade ad and one on a receiver ad -> nothing paid, nothing held, cash
+  finite, the ad gone; a price agreed in the chat and an ad you cannot afford behave as before.
+  `x4_bladeused_break` 0 FAIL (was 3), `x4_plowused_refuse_beta` 0 FAIL (was 2).
+- **Gate.** smoke, x1_save, x4_bladepay, x4_bladeused_break, x4_bladeused, x4_bladeused_lemon_break, x4_plowused,
+  x4_plowused_refuse_beta, x2_vehmkt: exit 0, fails 0, page errors none. `x2_vehmktbreak`: failed the first run of
+  three at "C: remote pickup held" (then a TypeError in the scenario's own next read), passed twice after and
+  passes on a `git archive` of origin/main. Not traced to the end: the likely cause is the scenario's random seller
+  being the yard its section A left the player in, so the pickup is collected at once. Listed in LOOP.md as a test
+  to settle; this change touches no path a sound pickup ad goes through other than the price check.
+- **Not done / unverified.** No still: nothing new is drawn (a toast and the listing page's existing line). The
+  refusal was asserted through `mktPayWhy` and cash, not by reading the toast on pad and touch (it is the same
+  `toast` call the 4th-truck refusal uses). An ad with a sound ask and a damaged haggled price (`deal` below 0)
+  is taken down rather than sold at its ask. 0324's POLISH (a held order whose site is gone) is still open.
+- **Next.** The lane-A backlog lines above (the walker stop gap first: it repeats), then 16.3a.
+
 ## 2026-12-02 19:40 — beta fix 0482 #1/#2: a bogged plow driver's damaged place or stretch is mended, the tow has a price and is not followed by a second bog; tlx-plow v45 (G4) — 42b63e4
 
 Triage: reports 0480-0486 read. Last triaged report 479 -> 486.

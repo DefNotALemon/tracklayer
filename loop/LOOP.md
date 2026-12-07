@@ -754,7 +754,8 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       v36: what it carries is now spilled on getting out; the blade itself still stays down, left as it is.) 0217 #5
       (selling a bladed truck) is covered by `x4_blade` B through `tidy()` (a blade whose truck is not owned goes to
       the shed); there is no way to sell a truck in the game yet.
-- [ ] G4 4.1b3a (POLISH, beta 0234 #1/#2, lane A): a second used-blade listing whose page is already open can still be paid
+- [x] G4 4.1b3a (POLISH, beta 0234 #1/#2, lane A): done 7 Dec (tlx-plow v46, `x4_bladepay.mjs`): `MKB.payWhy` counts
+      the blades on trucks, in the shed and paid for against the trucks they fit, as the board's pool does. Was: a second used-blade listing whose page is already open can still be paid
       after the first one is bought (it is hidden from the board, but `mktPay` goes through: two blades paid for, one
       pickup; nothing is lost, the second order waits for a second pickup). Re-check the blade rule in `MKB.payWhy`,
       as the 4th-truck fix did for trucks.
@@ -908,4 +909,21 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       under a house or boulder (the town's second roads pass, the helsesenter's move in v306) or the test's list
       of things to check is stale.
 
-Last triaged report: 486
+- [ ] G4 3.4/3.5 (BUG, beta 0501 #1 / 0549 #1, lane A, repeats 2 of 2): a car or a tanker stops for a walker standing
+      in its lane with 1.3 m to spare (the sled case: 1.74 m; the tests' floor is 1.5 m), and 0501 saw a car speed up
+      again before it braked. Give a walker a longer stop gap (about 2.5 m past the front circle) or brake earlier by
+      the vehicle's length. `x3_semis_break2` step 2, `x3_traffic_break` step 1.
+- [ ] G4 2.x (BUG, beta 0556 #1, lane A): a truck saved inside the land box but in the sea (or at exactly x = 4096)
+      loads there: `soundRecords` checks finite and in range, never water. Move it to the forecourt as a far-off one is.
+      POLISH #2: a saved `seq` of 1e15 is kept. `x2_records_sea_edge_beta`.
+- [ ] G4 5.4c1 (BUG minor, beta 0538, lane A): a bogged driver's saved `p` of 1e9 (finite, absurd) is not read as
+      damage: the truck moves to p 2007 m and `bogI` is read from it (4), not the stretch it bogged in (1).
+- [ ] G4 (tests to settle, lane A): 0518 #3 `x2_pickupfuel_break` "W drives the truck off the forecourt spot (0.0 m in
+      8 s)" twice running (a bug or a stale scenario, unconfirmed); 0519 #1 `x4_driveways_break` A fails 1 run in 5;
+      0548 #1 `x3_traffic_hit_break` "did not tunnel" fails 1 run in 2; `x2_vehmktbreak` C fails about 1 run in 3 on
+      "remote pickup held" (seen 7 Dec, passes on main and twice more on the fix: most likely the random seller is
+      the yard section A left the player in, so the pickup is collected at once: pin the site away from the player).
+- [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
+      the question (the player's bubble is saved, no answer ever comes).
+
+Last triaged report: 568
