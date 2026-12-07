@@ -1141,6 +1141,9 @@ It weighs 280 kg, so it is collected in a pickup, not on the sled: stop at the s
 pickup with no blade and they help you bolt it on there and then; in one that already carries a
 blade it goes in the bed and into the garage's shed, where the Plow tab fits it to another pickup
 for nothing. Arrive on the sled and the seller says to come back in the truck; the order waits.
+Bytteboden sells you one blade per pickup: with a blade on every pickup, in the shed or already paid
+for and waiting at a seller's, a second ad is refused before any money moves, and the line says where
+the one you paid for is.
 
 **The plow truck.** Under the lorry on the garage's Trucks tab is the **Nordtrekk Brøyt 4x2**
 ($16,800, Freight licence, one of your three trucks): the council's kind of truck, an orange

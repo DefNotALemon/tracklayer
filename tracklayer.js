@@ -11607,7 +11607,14 @@ function mktInspect(l) {
 }
 function mktPay(l) {
   if (SCHOOL.on) { toast("You're on a school course. Bytteboden can wait.", "warn"); return; }
-  const p = mktPrice(l), inf = mktInfo(l, l.real);
+  const p = mktPrice(l);
+  /* Beta 0323 #4 / 0522 #1: an ad whose price is not a sum of money (a damaged save: NaN, text, zero, below zero) is taken
+     down, never sold: it made cash NaN for good, or paid you to take the thing. */
+  if (typeof p !== "number" || !Number.isFinite(p) || p <= 0) {
+    GS.mkt.list = GS.mkt.list.filter(q => q !== l); if (MKT.view === l.id) MKT.view = null;
+    toast(`${l.seller || "The seller"}'s ad has no price you can read. Bytteboden takes it down.`, "warn"); save(); TABLET.refresh("market"); return;
+  }
+  const inf = mktInfo(l, l.real);
   { const vw = mktPayWhy(l); if (vw) { toast(vw, "warn"); return; } }           /* report 0228 #1: no 4th truck, no second trailer, asked before the cash moves */
   if (GS.cash < p) { toast(`That's ${fmtCash(p)}. You have ${fmtCash(GS.cash)}.`, "warn"); return; }
   GS.cash -= p; GS.mkt.list = GS.mkt.list.filter(q => q !== l);

@@ -380,7 +380,18 @@ const MKB = {
   tell: () => ["The cutting edge is worn right down to the bolt heads.", "The edge has been ground back so often there's hardly any steel left under the mouldboard.", "Somebody caught a rock at speed: the cutting edge is chewed up along half its length."],
   howTo: (h, place) => `It leans on ${h.seller}'s shed in ${place}. It weighs ${(usedId(h.item) || {}).kg || 280} kg, so come in a pickup: ${h.seller} helps you bolt it on if the truck has no blade, and if it has one this goes in the bed and into the garage's shed.`,
   blocked(h) { const d = usedId(h.item); if (!d) return ""; return fitsCur(d) ? "" : `It weighs ${d.kg} kg and bolts to a truck's frame: come in the ${d.fits.map(truckName).join(" or the ")}.`; },
-  payWhy: () => "",
+  /* Beta 0234 / 0419 / 0553 #1: the pool keeps a blade you have no truck for off the board, but an ad already open (or a
+     second ad up beside the first) was still sold: two blades paid for one pickup. Asked before the cash moves. */
+  payWhy(l, held) {
+    const s = S(), d = usedId(l.item); if (!s || !d) return "";
+    const can = trucks().filter(r => d.fits.includes(r.id)).length;
+    if (!can) return `It bolts to a truck's frame and you have no ${d.fits.map(truckName).join(" or ")} to carry it.`;
+    const hs = (held || []).filter(h => h.cat === "veh" && h.item === USED.pre + d.id);
+    const have = Object.keys(s.blades || {}).filter(u => s.blades[u] && s.blades[u].id === d.id).length + (s.shed || []).filter(id => id === d.id).length + hs.length;
+    if (have < can) return "";
+    if (hs.length) { const st = api.world.SITES.find(q => q.id === hs[0].site); return `You've already paid for a ${d.name}: it leans on ${hs[0].seller || "the seller"}'s shed${st ? " in " + st.name : ""}. That is a blade for every truck of yours it fits.`; }
+    return `You have a ${d.name} for every truck of yours it fits.`;
+  },
   collect(h) {
     const s = S(), d = usedId(h.item), r = d && fitsCur(d); if (!s || !r) return "";
     const e = edgeOf(h.cond), rag = e < BL.ragged ? ` Under ${BL.ragged}% it cuts ragged: the garage mends it at $${BL.mend} a point.` : "";
