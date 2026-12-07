@@ -22,6 +22,27 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 18:50 — beta fix 0572 #3: a bogged plow driver's place half a metre past the road's end is mended from the stretch too; tlx-plow v48 (G4) — 5379f32
+
+Lane A. Triage: reports 0571 (records sea fix v50: confirmed, no BUG; its POLISH #4, two rescued trucks 10 m apart
+on the forecourt, noted, nothing to fix) and 0572 (one BUG, one POLISH). Last triaged 570 -> 572. Taken: 0572 #3.
+
+- **Before** (report 0572, on main at v47): a bogged record with `p = road length + 0.5` and a valid `bogI` 1 went
+  through the v47 fix's 1 m of slack, was cut to the road's end (2007 m) and `bogI` read from there (4): the tow was
+  priced $160, opened stretch 4 and left the 0.9 m drift in stretch 1.
+- **Built** (tlx-plow.js `pdrClamp`, one comparison): a place past the road's end by more than float slack (1e-6)
+  counts, not by more than a metre. A bogged truck always stands inside its stretch, so a sound record is never past
+  the end.
+- **After**: `x5_plowdriver_stuck_repair.mjs` with two new cases (length + 0.5, length + 0.001): both back in
+  stretch 1, tow paid, stretch opened, home, no second bog; all checks pass. The tester's
+  `x5_plowdriver_stuck_past_break_beta.mjs`: 4 FAIL lines -> 2, both the "p 1e9 bogI 0" case.
+- **Left, on purpose**: 0572 #4 (POLISH): a place of 1e9 with a valid but WRONG `bogI`. Nothing in the record says
+  which was true; the truck goes to the stretch named, and a second tow clears the real drift. That case of the
+  tester's scenario fails by design.
+- **Gate**: smoke, x1_save, x5_plowdriver_stuck_repair, x5_plowdriver_stuck: exit 0, fails 0, page errors none.
+- No player-facing change outside hand-damaged saves: no README line, no `tracklayer.js?v=` bump (tlx-plow v47 -> v48).
+- Next: the open lane-A backlog lines in LOOP.md ("tests to settle"), then 16.3a.
+
 ## 2026-12-07 18:30 — beta fix 0538 #1: a bogged plow driver's place past the road's end is mended from the stretch; tlx-plow v47 (G4) — 0c4c0d3
 
 Lane A. Triage: report 0570 (traffic v11 walker room: confirmed clean, no BUG). Last triaged 569 -> 570. Taken: the

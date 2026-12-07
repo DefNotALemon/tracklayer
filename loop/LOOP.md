@@ -918,6 +918,8 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       POLISH #2: a saved `seq` of 1e15 is kept. `x2_records_sea_edge_beta`.
 - [x] (7 Dec, tlx-plow v47, `x5_plowdriver_stuck_repair.mjs`: a place past the road's end goes back into stretch `bogI`; 0538 #2 POLISH, both lost then a second bog further on after the tow, left: a new drift is a new bog) G4 5.4c1 (BUG minor, beta 0538, lane A): a bogged driver's saved `p` of 1e9 (finite, absurd) is not read as
       damage: the truck moves to p 2007 m and `bogI` is read from it (4), not the stretch it bogged in (1).
+- [x] (7 Dec, tlx-plow v48, `x5_plowdriver_stuck_repair.mjs`: any place past the road's end goes back into stretch `bogI`, the slack is float only; 0572 #4 POLISH, `p` 1e9 with a valid but wrong `bogI`, left: nothing in the save says which was true and a second tow clears it, so `x5_plowdriver_stuck_past_break_beta`'s "p 1e9 bogI 0" case fails by design) G4 5.4c1 (BUG, damaged saves only, beta 0572 #3, lane A): a bogged driver's saved `p` of
+      road length + 0.5 m slipped through the v47 fix's 1 m of slack: cut to the road's end, the tow opened the last stretch.
 - [ ] G4 (tests to settle, lane A): 0518 #3 `x2_pickupfuel_break` "W drives the truck off the forecourt spot (0.0 m in
       8 s)" twice running (a bug or a stale scenario, unconfirmed); 0519 #1 `x4_driveways_break` A fails 1 run in 5;
       0548 #1 `x3_traffic_hit_break` "did not tunnel" fails 1 run in 2; `x2_vehmktbreak` C fails about 1 run in 3 on
@@ -930,4 +932,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
 - [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
       the question (the player's bubble is saved, no answer ever comes).
 
-Last triaged report: 570
+Last triaged report: 572
