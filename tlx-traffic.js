@@ -637,9 +637,26 @@ function collide(c, dt) {
   const cvx = c.st === "drive" || c.st === "ext" ? fx * c.v : 0, cvz = c.st === "drive" || c.st === "ext" ? fz * c.v : 0;
   const circ = (c.semi || c.plow) && c.circ ? c.circ : [-TRAF.off, 0, TRAF.off].map(u => [c.x + fx * u, c.z + fz * u, TRAF.r]);
   if (F.on) {
+    const wx0 = F.x, wz0 = F.z;
     for (const [x, z, cr] of circ) {
       const dx = F.x - x, dz = F.z - z, d = Math.hypot(dx, dz), rr = cr + 0.36;
       if (d < rr && d > 1e-6) { F.x = x + dx / d * rr; F.z = z + dz / d * rr; if (c.v > 1.5) { c.v = 0; c.hold = Math.max(c.hold, 2); } }
+    }
+    // somebody standing ON the car's own line between two circles (set down there, or the car pulled up over them)
+    // was handed from one circle to the next and back for ever, 0.14 m from a centre: the circles overlap, so each
+    // one's push ends inside its neighbour. Still inside after the pass: from where they stood, out through the side
+    // of the car they are nearer (the right-hand, verge side when dead on the line), just far enough to clear every
+    // circle at once.
+    let inside = false;
+    for (const [x, z, cr] of circ) if (Math.hypot(F.x - x, F.z - z) < cr + 0.36 - 1e-3) { inside = true; break; }
+    if (inside) {
+      const rx = -fz, rz = fx, l0 = (wx0 - c.x) * rx + (wz0 - c.z) * rz, a0 = (wx0 - c.x) * fx + (wz0 - c.z) * fz, sd = l0 < -1e-4 ? -1 : 1;
+      let L = sd * l0;
+      for (const [x, z, cr] of circ) {
+        const rr = cr + 0.36, ai = (x - c.x) * fx + (z - c.z) * fz, li = (x - c.x) * rx + (z - c.z) * rz, da = a0 - ai;
+        if (Math.abs(da) < rr) L = Math.max(L, sd * li + Math.sqrt(rr * rr - da * da));
+      }
+      if (isFinite(L)) { F.x = c.x + fx * a0 + rx * sd * L; F.z = c.z + fz * a0 + rz * sd * L; }
     }
     return;
   }
