@@ -960,5 +960,15 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       range" counted 1495 once in a gate of ten scenarios (limit 1500 .. 1750) and 1620 / 1619 alone on the same
       tree, 1612 on main: find what is not yet in the scene when the count is taken under load (a lazy build?)
       and make the test wait for it, rather than widening the range.
+- [ ] G4 1.x (BUG, beta 0592 #3, lane A, NEXT PASS FIRST): with the wounds hazard switched off in Settings > Options
+      an open wound keeps bleeding (`x1_options_wounds_break`: hp 97.9 -> 89.0). Known to fail on main for a
+      while (the tracklayer skill lists it) and never fixed: switching the option off must stop an open wound's
+      bleed at once (and leave no trace in play), on a fresh game and on a save loaded with a wound open.
+- [ ] G4 6.3b2a (tests to settle, lane B's system, seen 8 Dec gating 16.3a3c): `x6_oilsled` line "D: it stays on
+      the snow" (limit 0.45 m) fails about every other run on origin/main at 8cfa628 too (0.40 / 0.20 / 0.20 /
+      0.20 / 0.50 on main, 0.50 / 0.48 / 0.42 / 0.47 / 0.23 / 0.20 on the 16.3a3c tree): the worst sample is always
+      the oil sled at about (-1519, -92) on the Finnkirka run, a steep step where its y is 0.3-0.5 m from the
+      snow under its middle; whether the 1.5 s the test skips covers that spot decides the result. Settle the
+      sled's height there (or start the window past it), not the limit.
 
-Last triaged report: 590
+Last triaged report: 592

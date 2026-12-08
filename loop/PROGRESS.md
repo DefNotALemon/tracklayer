@@ -22,6 +22,62 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-08 09:25 — 16.3a3c the tlx files learn the grid's origin: edge tests, the hold at the edge, four grids and the chart's painters go through api.world (no change in play); script v335 (G4) — 707ee40
+
+Lane A. Triage: report 0591 (16.3a3b rasters: holds, no findings): no BLOCKER or BUG when the pass began, so it took
+the next unticked slice, 16.3a3c, whole. With it 16.3a (the grid learns an origin) is done. Report 0592 (1.x options
+and save regression) arrived while the gate ran: #3 is a BUG that has been failing on main for a while (the wounds
+hazard switched off does not stop an open wound, `x1_options_wounds_break`), written at the foot of LOOP.md's
+backlog as the NEXT pass's first job. Last triaged 590 -> 592.
+
+- **Built** (9 tlx files + tracklayer.js's api; 57 texts in 10 files, by a script that names each and asserts its
+  count). Read line by line, the 38 `half` lines are four kinds:
+  - edge tests -> `api.world.outWorld`: tlx-armed (a post's spot), tlx-raids (`spotOk`, 320 m rim), tlx-lights (a
+    small light's place), tlx-rig (a semitrailer's saved spot), tlx-vehicles (`soundRecords`: off the land is off
+    the square about `world.origin()`); the truck's and the boat's hold at the edge -> new `clampX` / `clampZ`.
+  - grids laid over the square, each keeping the origin it was laid at: tlx-roads' route search (`G.ox / G.oz`)
+    and its bed in the 4 m ground (`Hx / Hz`), tlx-trails' search (`OX / OZ`), tlx-lights' oil run search,
+    tlx-boats' sea fill. Four of them used one function for both axes: each has a z twin now.
+  - painters of the minimap's chart: `api.world.map.u(x)` / `v(z)` (new); tlx-roads' `line`, tlx-convoy's booms
+    and tlx-trails' lines use them; `TLXR.paintX` functions get the map as a fourth argument.
+  - left alone, read and absolute: the 13 fine-cell sums `(x + half) / cell` in tlx-plow, tlx-rig, tlx-vehicles
+    (fine cells keep absolute indices since 16.3a2) and every `ROADS.half` (a road's half-width).
+  `api.world` also gains `gU` / `gV`. Other lanes' files (boats, lights, armed, raids, trails) were touched for
+  these lines only; their `?v=` went up by one each.
+- **Before -> after** (`x16_tlxedge.mjs`, 22 checks, 31 with `X16_BASE`; before = a `git archive` of main 8cfa628,
+  run twice, byte-equal dumps):
+  - 6 routes / 25 legs / 4,300 points / 25,585 m of road, 51 stretches with their runs, the nearest road at 3,000
+    points, 7 ski trails (1,007 points), the oil runs (5,393 / 2,903 / 3,781 m), the sea's fill (42,019 cells of
+    512 a side, 668 of 4,000 points linked), 4 jetties, 8 armed posts, `spotOk` at 4,000 points (74 pass; 800 by
+    the edge) and the week's 3 raid sites, 3 semitrailer spots: the same hashes on main and on this tree.
+  - every number the three painters hand the chart (85 moveTo, 6,275 lineTo, 4 arcs with a convoy road shut):
+    main's.
+  - the helpers against the old sums at 5,000 points: 0 differ.
+  - origin at (2048, -2048) inside one call: chart middle pixel (512, 512), a boat held at x -2018 .. 6114, a
+    truck at z -6120 .. 2024, 6,364 painted x's 256 px less and 6,364 z's 256 px more, 4 radii unchanged, nothing
+    else; a raid site refused by the moved edge; the sea's fill keeps its origin; back at (0, 0) the chart is
+    painted number for number as it was.
+  - played: a pickup set down at x 5000 is held at 4072.0.
+- **Gate** (this tree, v335): `smoke: exit 0, fails 0, page-errors-none 1`, `x1_save: exit 0, fails 0,
+  page-errors-none 1`, `x16_tlxedge`, `x16_rasters`, `x16_origin`, `x16_region`, `x16_proving`, `x16_boats`,
+  `x2_records_sound`, `x3_roads`, `x3_roadsnow`, `x3_convoy`, `x3_rig`, `h1_trails`, `a1_armed`, `a2a_sites`,
+  `x14_docks`, `g3_mapchart`: each exit 0, fails 0, page-errors-none 1.
+  **Two lines failed in the gate, both fail on main's archive too, neither is this slice's**:
+  `x3_roadbed: exit 1, fails 1` ("houses/boulders near the roads stand where they did (max ground change 1.875 m
+  over 687)": the same line and numbers on main at 8cfa628, already in LOOP.md's backlog), and
+  `x6_oilsled: exit 1, fails 1` ("D: it stays on the snow (0.50 m ...)", limit 0.45): run six times on this tree
+  (0.50 / 0.48 / 0.42 / 0.47 / 0.23 / 0.20) and five on main (0.40 / 0.20 / 0.20 / 0.20 / 0.50, two of the five
+  exit 1): the worst sample is the same spot of the Finnkirka run on both, and whether the test's window covers
+  it decides the line. The oil runs' lines themselves hash to main's. Listed in LOOP.md to settle. Landed with
+  those two lines failing as they do on main.
+- **Not done / unverified**: the four grids and `soundRecords` are not run at a moved origin (they are built once
+  at boot from the generated world; a moved origin over the Nordkinn's arrays is not a world): right by
+  construction and by the Nordkinn reading as main. No stills (nothing to see).
+- **Found, for 16.3b** (written into EXPANSION.md): a move must redo the sea's fill, the roads' grid and
+  `R.mapBase`, the ski trails' `CC` / `HH` and the oil runs' cached routes; and `soundRecords` must be given the
+  region's extent, or a truck parked outside the window is taken for one off the land.
+- **Next**: 16.3b (the window moves): the largest slice of 16; it splits at the props (terrain window first).
+
 ## 2026-12-08 04:05 — 16.3a3b the trail texture, the minimap, the chart, the radar and the melt overlay learn the grid's origin; the Map's clamps are the window's (no change in play); script v334 (G4) — 452b88a
 
 Lane A. Triage: reports 0588 (2.3 pickup rerun: holds, no findings), 0589 (4.1c3 used plow truck: holds; #1 a
