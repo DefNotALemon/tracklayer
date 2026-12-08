@@ -932,4 +932,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
 - [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
       the question (the player's bubble is saved, no answer ever comes).
 
-Last triaged report: 573
+Last triaged report: 574

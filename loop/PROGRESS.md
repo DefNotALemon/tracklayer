@@ -22,6 +22,39 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 20:15 — beta fix 0574 #1/#3: a driver on a bend places a walker by the road, not the straight line; tlx-traffic v13 (G4) — d00adcd
+
+Lane A. Triage: report 0574 (3.4a traffic v11, walker on a bend / verge / oncoming lane): #1 BUG taken, #3 POLISH
+fixed with it (same lines), #2 POLISH closed (see below). Last triaged 573 -> 574.
+
+- **Cause.** `stopAhead` tested every body (you, a walker, parked machines) twice: along the road (`alongRoad`,
+  added for 0501) AND along the straight line ahead, 160 m long. On a bend the straight line crosses the other lane
+  and the verge, so the second test took somebody who was not in the lane. `laneClear` (is the other lane free to
+  pull out into) had only the straight test: on a hairpin its band ran over the very walker the car stood behind,
+  so the car never pulled out.
+- **Change** (`tlx-traffic.js`): a body within 8 m of the road ahead is judged only by where it is across the road;
+  the straight line is kept for other cars (unchanged) and, within `TRAF.bodyNear` 12 m, for a body off the road's
+  line. `laneClear` does the same for bodies. Within `TRAF.bodyChord` 25 m of a body in the lane the stop is
+  measured by the straight distance when that is shorter (the crown is longer than the lane round the inside of a
+  bend); the pass still counts along the road.
+- **Before -> after** (`x3_walkerbend.mjs`, a car at 9 m/s, 110 m run-in; before = origin/main 846bdcc and report
+  0574's own numbers):
+  - 57 deg bend, walker in the oncoming lane: stopped dead 7.6 m off, reason "walker" -> never the reason, slowest
+    5.28 m/s (the bend's own speed).
+  - 152 deg hairpin, walker on the verge 3.5 m off the lane line: stopped dead 7.63 m off (the report's run; not
+    re-run before the change here) -> slowest 5.04 m/s.
+  - 57 deg bend, walker in the lane at the apex: stood 6.6 m clear -> 7.68 (straight: 7.6, unchanged).
+  - hairpin, walker in the lane: stood 7.87 m, never pulled out, at 40 s made its three-point turn 3.1 m from the
+    walker and drove back (found here on origin/main; the report did not check the pass) -> stands 8.15 m, pulls
+    out after the usual wait, goes round no nearer than 2.27-2.31 m, back in its lane.
+  - 0574 #2 (a verge walker on a straight "seen", the car slowing to 7.7): on the straightest stretch the walker is
+    never the reason now and the slowest speed, 6.92 m/s, is the same with the walker on the verge or in the other
+    lane: the road's own speed profile. Closed.
+- **Gate** (one scenario a run, each exit 0, fails 0, page errors none): smoke, x1_save, x3_walkerbend (30 ok),
+  x3_walkergap, x3_walkerinside, x3_pass, x3_traffic, x3_semis, x3_plowlead, x3_convoy.
+- **Unverified / left**: a lorry on a bend (x3_walkergap runs the three lorries on its own route only); a hairpin
+  pass is 2.3 m at its nearest against 2.55 on a straight (the body swings in), asserted >= 2.1.
+
 ## 2026-12-07 19:05 — fix: a walker on a stopped car's own line is no longer held inside it; tlx-traffic v12 (G4) — 608070d
 
 Lane A. Triage: report 0573 (plow bog past-end v48: fixed confirmed, one POLISH already left on purpose, no BUG).
