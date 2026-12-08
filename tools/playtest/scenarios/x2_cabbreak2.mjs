@@ -36,6 +36,16 @@ await ev(`SET.touch = "off"; setTouchUI(); INP.dev = "kbm"; true`); await sleep(
 
 // 2. get in, bog the truck, open tablet in the hole
 await tap("KeyQ"); ok(await waitUntil("!MNT.on", 10), "in the truck"); await sleep(500);
+/* 0578 #2: the truck stands on the garage's plowed yard, and a bogged truck on plowed ground is freed at once (beta 0117 #2),
+   so the bog is made out on open powder (40 cm+, off every yard); step 5 brings the truck back to roll on the yard */
+const home = await J(`({ x: P.x, z: P.z, yaw: P.yaw })`);
+const deep = await J(`(() => { const dep = (x, z) => depthAt(Math.round((x + HALF) / CELL), Math.round((z + HALF) / CELL));
+  for (let r = 30; r <= 600; r += 10) for (let a = 0; a < 6.28; a += 10 / r) { const x = P.x + Math.sin(a) * r, z = P.z + Math.cos(a) * r; let good = !obNear(x, z, 10) && slopeAt(x, z, 6) < 0.05;
+    for (let i = 0; i < 8 && good; i++) { const px = x + Math.sin(i * 0.785) * 5, pz = z + Math.cos(i * 0.785) * 5; if (yardAt(px, pz) > 0.02 || dep(px, pz) < 0.4 || isSea(px, pz) || isWater(px, pz)) good = false; }
+    if (good) return { x, z }; }
+  return null; })()`);
+ok(!!deep, "open powder to bog in: " + JSON.stringify(deep));
+if (deep) { await ev(`P.x = ${deep.x}; P.z = ${deep.z}; P.vx = P.vy = P.vz = 0; recenter(P.x, P.z, true); P.y = surf(P.x, P.z); camState.init = false; true`); await waitGame(0.8); }
 await ev(`enterBog(0.6); true`); await waitGame(0.6);
 t = await tab(); ok(t.bog && t.cur === "v1", "truck bogged (" + JSON.stringify(t) + ")");
 await tap("Tab"); await waitGame(0.9); t = await tab();
@@ -73,7 +83,7 @@ else console.log("  (could not reach the sled to test bog hand-over: mounted=" +
 await ev(`crashCancel(); FOOT.on = false; true`);
 await walkerBeside("'v1'"); await sleep(1000);
 await tap("KeyQ"); await waitUntil("!MNT.on", 10); await sleep(500);
-await ev(`BOG.on = false; (() => { let best = 0, by = P.yaw; for (let a = 0; a < 6.28; a += 0.2) { let d = 0; for (; d < 80; d += 4) { const x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (obNear(x, z, 6) || isSea(x, z) || isWater(x, z)) break; } if (d > best) { best = d; by = a; } } P.yaw = by; P.vx = P.vz = 0; camState.init = false; camState.yaw = by; return best; })()`);
+await ev(`BOG.on = false; BOG.acc = 0; P.x = ${home.x}; P.z = ${home.z}; P.yaw = ${home.yaw}; recenter(P.x, P.z, true); P.y = surf(P.x, P.z); (() => { let best = 0, by = P.yaw; for (let a = 0; a < 6.28; a += 0.2) { let d = 0; for (; d < 80; d += 4) { const x = P.x + Math.sin(a) * d, z = P.z + Math.cos(a) * d; if (obNear(x, z, 6) || isSea(x, z) || isWater(x, z)) break; } if (d > best) { best = d; by = a; } } P.yaw = by; P.vx = P.vz = 0; camState.init = false; camState.yaw = by; return best; })()`);
 await down("KeyW"); await waitGame(0.8);
 const v0 = await J(`({ v: +Math.hypot(P.vx, P.vz).toFixed(2), x: P.x, z: P.z })`);
 await tap("Tab"); await waitGame(1.2);

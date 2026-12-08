@@ -7,7 +7,9 @@ const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const clock = () => ev("gameClock");
 async function waitGame(s) { const t0 = await clock(); while ((await clock()) - t0 < s) await sleep(150); }
 async function waitUntil(expr, m = 12) { const t0 = await clock(); while ((await clock()) - t0 < m) { if (await ev(expr)) return true; await sleep(150); } return false; }
-const pins = () => J(`tabVehPts().map(p => ({ k: p.kind, n: p.name, x: Math.round(p.x), z: Math.round(p.z) }))`);
+/* 0578 #3: the Map's vehicle layer also carries the world's semitrailers standing in their bays (3.5b, tlx-rig.js: Box trailer,
+   Tanker trailer, Curtainsider); this scenario counts the player's own machines, so those are left out */
+const pins = () => J(`tabVehPts().filter(p => !/trailer$|curtainsider|flatbed|bay/i.test(p.name) || p.name === "Sled trailer").map(p => ({ k: p.kind, n: p.name, x: Math.round(p.x), z: Math.round(p.z) }))`);
 const recs = () => J(`TLX.state("vehicles").owned.map(r => ({ uid: r.uid, x: Math.round(r.x), z: Math.round(r.z) }))`);
 const walkerBeside = (key) => ev(`(() => { const s = TLX.state("vehicles"); const r = s.owned.find(r => r.uid === ${JSON.stringify(key)});
   const p = ${JSON.stringify(key)} === "sled" ? (s.cur == null ? P : s.sled) : (s.cur === r.uid ? P : r); const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
