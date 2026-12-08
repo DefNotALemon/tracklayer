@@ -36,6 +36,21 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 // down the east. The interior is the bare Nordkinn plateau. Birch only grows in the sheltered
 // valleys down south, around Lebesby and Ifjord.
 const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse terrain grid (4 m)
+/* ---- the grid's origin (16.3a1). World coordinates are absolute (a house at x = 14,200 is always at 14,200; saves,
+   seeds and the Map never see this). The whole-map arrays (ground, freshG, bio, lakeId, lakeT, landG, meltG) cover the
+   square of side WORLD centred on WO, and only the index maths knows it: gU / gV are metres from the square's west /
+   north edge (divide by the grid's step for an index), gX / gZ a 4 m node's place, inWorld / outWorld the edge tests
+   (m = a margin inside the edge). The Nordkinn is not streamed: its WO is (0, 0) for good, and `x - 0 + HALF` is the
+   same float as `x + HALF`, so nothing about it moves. 16.3b moves WO (a multiple of 2048 m) in a streamed land.
+   NOT yet through here (16.3a2, 16.3a3): the fine 25 cm cells and their chunk table, the obstacle / yard / pine
+   buckets, the trail, minimap, chart and weather rasters, the prop scatter, the Map's clamps, the tlx files. */
+const WO = { x: 0, z: 0 };
+function gU(x) { return x - WO.x + HALF; }
+function gV(z) { return z - WO.z + HALF; }
+function gX(i) { return i * GRES - HALF + WO.x; }
+function gZ(j) { return j * GRES - HALF + WO.z; }
+function inWorld(x, z, m) { const e = HALF - (m || 0); return Math.abs(x - WO.x) < e && Math.abs(z - WO.z) < e; }
+function outWorld(x, z, m) { const e = HALF - (m || 0); return Math.abs(x - WO.x) > e || Math.abs(z - WO.z) > e; }
 const CELL = 0.25, FN = WORLD / CELL;   // 32768 fine cells per side                                // fine snow grid (25 cm)
 const SEA = 0;                                                       // sea level: the fjords never freeze
 const ground = new Float32Array(GN * GN), freshG = new Float32Array(GN * GN), bio = new Uint8Array(GN * GN); // bio: 0 open fell, 1 lake ice, 2 birch, 3 sea
@@ -169,7 +184,7 @@ function provingSites() {
 function landingSpot(sx, sz, R) {
   let best = null, bs = 1e9;
   for (let z = sz - R; z <= sz + R; z += 8) {
-    let xs = null; for (let x = sx; x > -HALF + 200; x -= 4) if (isSea(x, z)) { xs = x; break; }
+    let xs = null; for (let x = sx; x > WO.x - HALF + 200; x -= 4) if (isSea(x, z)) { xs = x; break; }
     if (xs === null) continue;
     const deep = SEA - groundAt(xs - 16, z);
     for (let back = 70; back <= 118; back += 6) {
@@ -187,9 +202,9 @@ function landingSpot(sx, sz, R) {
    r0 of (cx, cz) is set to h, blended back to the fell's own shape by r1; the sea's nodes are left alone. Called from
    a region's sites function, which runs after genWorld and before anything is built or the far terrain is baked. */
 function benchGround(cx, cz, h, r0, r1) {
-  const i0 = Math.max(0, Math.floor((cx - r1 + HALF) / GRES)), i1 = Math.min(GN - 1, Math.ceil((cx + r1 + HALF) / GRES)), j0 = Math.max(0, Math.floor((cz - r1 + HALF) / GRES)), j1 = Math.min(GN - 1, Math.ceil((cz + r1 + HALF) / GRES));
+  const i0 = Math.max(0, Math.floor(gU(cx - r1) / GRES)), i1 = Math.min(GN - 1, Math.ceil(gU(cx + r1) / GRES)), j0 = Math.max(0, Math.floor(gV(cz - r1) / GRES)), j1 = Math.min(GN - 1, Math.ceil(gV(cz + r1) / GRES));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const k = j * GN + i, w = 1 - sstep(r0, r1, Math.hypot(i * GRES - HALF - cx, j * GRES - HALF - cz));
+    const k = j * GN + i, w = 1 - sstep(r0, r1, Math.hypot(gX(i) - cx, gZ(j) - cz));
     if (w <= 0 || bio[k] === 3 || ground[k] < SEA + 0.3) continue;
     ground[k] = lerp(ground[k], h, w);
   }
@@ -238,7 +253,7 @@ function landF(x, z) {
   return b;
 }
 function landAt(x, z) {
-  let gx = clamp((x + HALF) / LGRES, 0, LGN - 1.001), gz = clamp((z + HALF) / LGRES, 0, LGN - 1.001);
+  let gx = clamp(gU(x) / LGRES, 0, LGN - 1.001), gz = clamp(gV(z) / LGRES, 0, LGN - 1.001);
   const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = (iz * LGN + ix) * 2, j = i + LGN * 2;
   const a = landG[i], b = landG[i + 2], c = landG[j], d = landG[j + 2];
   const la = landG[i + 1], lb = landG[i + 3], lc = landG[j + 1], ld = landG[j + 3];
@@ -309,28 +324,29 @@ function baseH(x, z) {
   return Math.max(h, 0.6);
 }
 function sampleG(arr, x, z) {
-  let gx = (x + HALF) / GRES, gz = (z + HALF) / GRES;
+  let gx = gU(x) / GRES, gz = gV(z) / GRES;
   gx = clamp(gx, 0, GN - 1.001); gz = clamp(gz, 0, GN - 1.001);
   const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = iz * GN + ix;
   const a = arr[i], b = arr[i + 1], c = arr[i + GN], d = arr[i + GN + 1];
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 const groundAt = (x, z) => sampleG(ground, x, z);
-function bioAt(x, z) { const i = clamp(Math.round((x + HALF) / GRES), 0, GN - 1), j = clamp(Math.round((z + HALF) / GRES), 0, GN - 1); return bio[j * GN + i]; }
+function bioAt(x, z) { const i = clamp(Math.round(gU(x) / GRES), 0, GN - 1), j = clamp(Math.round(gV(z) / GRES), 0, GN - 1); return bio[j * GN + i]; }
 const isSea = (x, z) => bioAt(x, z) === 3;
 
 function genWorld() {
   const landF = RG.land, baseH = RG.base, LAKES = RG.lakes, WD = RG.woods;   // the booted region's own (16.1a); the Nordkinn's are the functions of these names
-  for (let j = 0; j < LGN; j++) for (let i = 0; i < LGN; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF, j * LGRES - HALF); landG[k + 1] = LF.lobe; }
+  lakeId.fill(0); lakeT.fill(0);   // (16.3a1) the loop below only writes a lake's nodes: a second run from another origin must not keep the first one's
+  for (let j = 0; j < LGN; j++) for (let i = 0; i < LGN; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF + WO.x, j * LGRES - HALF + WO.z); landG[k + 1] = LF.lobe; }
   for (const L of LAKES) {
     let lv = baseH(L.x, L.z);
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; lv = Math.min(lv, baseH(L.x + Math.cos(a) * L.r * 1.1, L.z + Math.sin(a) * L.r * 1.1)); }
     L.lv = lv - 2; L.ok = lv > 14;                                     // a lake that would sit in the sea is skipped
   }
   for (let j = 0; j < GN; j++) {
-    const z = j * GRES - HALF;
+    const z = gZ(j);
     for (let i = 0; i < GN; i++) {
-      const x = i * GRES - HALF;
+      const x = gX(i);
       let h = baseH(x, z), b = 0;
       if (h < SEA) b = 3;
       else for (let li = 0; li < LAKES.length; li++) {
@@ -350,9 +366,9 @@ function genWorld() {
     }
   }
   for (let j = 0; j < GN; j++) {
-    const z = j * GRES - HALF;
+    const z = gZ(j);
     for (let i = 0; i < GN; i++) {
-      const x = i * GRES - HALF, k = j * GN + i;
+      const x = gX(i), k = j * GN + i;
       const i0 = Math.max(0, i - 1), i1 = Math.min(GN - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(GN - 1, j + 1);
       const gx = (ground[j * GN + i1] - ground[j * GN + i0]) / ((i1 - i0) * GRES);
       const gz = (ground[j1 * GN + i] - ground[j0 * GN + i]) / ((j1 - j0) * GRES);
@@ -561,7 +577,7 @@ const VPLANE = 12.5;                                                   // m/s, a
 // The water under the sled: the sea, or (in the melt) a lake that has opened up. Its level lives in P.wl.
 const waterLine = (w = P.wl) => w - 0.12 - P.sink * 0.5;             // the sled sits lower as it bogs
 function wlvAt(x, z) {                                                 // water surface here, or null for dry land / ice
-  const i = clamp(Math.round((x + HALF) / GRES), 0, GN - 1), j = clamp(Math.round((z + HALF) / GRES), 0, GN - 1), k = j * GN + i, b = bio[k];
+  const i = clamp(Math.round(gU(x) / GRES), 0, GN - 1), j = clamp(Math.round(gV(z) / GRES), 0, GN - 1), k = j * GN + i, b = bio[k];
   if (b === 3) return SEA;
   if (b === 1 && MELT.kq > 0) { const L = LKS[lakeId[k] - 1]; if (L && (lakeT[k] > L.thr || (MELT.holes.size && MELT.holes.has(k)))) return L.W; }
   return null;
@@ -1110,7 +1126,7 @@ function farRefresh() {
    (Owner note 1 Dec 2026). The road kit (tlx-roadkit.js) rides on this past the patch. */
 function farMeshY(x, z) {
   const n = (GN - 1) / 2 + 1;
-  const gx = clamp((x + HALF) / (GRES * 2), 0, n - 1.001), gz = clamp((z + HALF) / (GRES * 2), 0, n - 1.001);
+  const gx = clamp(gU(x) / (GRES * 2), 0, n - 1.001), gz = clamp(gV(z) / (GRES * 2), 0, n - 1.001);
   const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j;
   const Y = (ii, jj) => { const k = jj * 2 * GN + ii * 2; return bio[k] === 3 ? Math.min(ground[k], SEA - 1.5) : ground[k] + freshG[k]; };
   const a = Y(i, j), b = Y(i + 1, j), c = Y(i, j + 1), d = Y(i + 1, j + 1);
@@ -1126,7 +1142,7 @@ function buildFar() {
     // the melt, done on the GPU out here: when this vertex melts out (the same 8 m grid as meltG), its snow, and its lake
     // (the threshold is filled in when meltG is built, just before the thaw; until then nothing melts)
     mlT[v] = b === 3 ? -1 : MELT.grid ? meltG[v] / 200 : 9; mlt[v * 3] = d; mlt[v * 3 + 1] = b === 1 ? lakeId[k] : 0; mlt[v * 3 + 2] = lakeT[k] / 255;
-    pos[v * 3] = gi * GRES - HALF; pos[v * 3 + 1] = b === 3 ? Math.min(ground[k], SEA - 1.5) : ground[k] + d; pos[v * 3 + 2] = gj * GRES - HALF;
+    pos[v * 3] = gX(gi); pos[v * 3 + 1] = b === 3 ? Math.min(ground[k], SEA - 1.5) : ground[k] + d; pos[v * 3 + 2] = gZ(gj);
     let r = 0.93, g = 0.955, bl = 1.0;
     if (b === 3) { r = 0.07; g = 0.14; bl = 0.2; }
     else if (b === 1) { r = 0.62; g = 0.76; bl = 0.86; }
@@ -3619,7 +3635,7 @@ function buildRockField() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
   const RD = window.TLXR && TLXR.ROADS, R_ROAD = RD ? RD.bed + RD.bank + 7 : 30;   // past the cut/fill bank (bed() moved the ground out to bed + bank) and a rock's 5.7 m bilinear reach
   const ok = (x, z) => {
-    if (Math.abs(x) > HALF - 80 || Math.abs(z) > HALF - 80) return false;
+    if (outWorld(x, z, 80)) return false;
     const b = bioAt(x, z); if (b === 1 || b === 2 || b === 3) return false;
     if (isSea(x, z) || isWater(x, z)) return false;
     const h = groundAt(x, z); if (h < 2.5) return false;
@@ -3734,7 +3750,7 @@ function collide(fx, fz) {
     const o = felled.pop(), a = obGrid.get(Math.floor((o.z + HALF) / OBC) * OBW + Math.floor((o.x + HALF) / OBC));
     const k = a ? a.indexOf(o) : -1; if (k >= 0) a.splice(k, 1);
   }
-  const lim = HALF - 24; P.x = clamp(P.x, -lim, lim); P.z = clamp(P.z, -lim, lim);
+  const lim = HALF - 24; P.x = clamp(P.x, WO.x - lim, WO.x + lim); P.z = clamp(P.z, WO.z - lim, WO.z + lim);
 }
 let sprayAcc = 0;
 /* ---- engine heat: a sled cools its engine with the snow its track throws up ----
@@ -4708,9 +4724,9 @@ const MELT = { grid: false, gridG: null, k: 0, kq: 0, wet: 0, spr: 0, thin: 1, s
 // winter boot doesn't pay for them. Then the far terrain's copy goes up to the GPU in slices too.
 function* meltGridG(slice) {
   for (let j = 0; j < MTN; j++) {
-    const z = j * MTR - HALF, gj = j * 2, j0 = Math.max(0, gj - 2), j1 = Math.min(GN - 1, gj + 2);
+    const z = j * MTR - HALF + WO.z, gj = j * 2, j0 = Math.max(0, gj - 2), j1 = Math.min(GN - 1, gj + 2);
     for (let i = 0; i < MTN; i++) {
-      const x = i * MTR - HALF, gi = i * 2, k = gj * GN + gi, o = j * MTN + i;
+      const x = i * MTR - HALF + WO.x, gi = i * 2, k = gj * GN + gi, o = j * MTN + i;
       if (bio[k] === 3) { meltG[o] = 0; continue; }
       const i0 = Math.max(0, gi - 2), i1 = Math.min(GN - 1, gi + 2), h = ground[k];
       const gx = (ground[gj * GN + i1] - ground[gj * GN + i0]) / ((i1 - i0) * GRES), gz = (ground[j1 * GN + gi] - ground[j0 * GN + gi]) / ((j1 - j0) * GRES);
@@ -4738,8 +4754,8 @@ function meltBuild() {
   for (let li = 0; li < LAKES.length; li++) {
     const L = LAKES[li]; LKS[li] = null; if (!L.ok) continue;
     const R = L.r * 1.3, cells = [];
-    const a0 = clamp(Math.floor((L.x - R + HALF) / GRES), 0, GN - 1), a1 = clamp(Math.ceil((L.x + R + HALF) / GRES), 0, GN - 1);
-    const b0 = clamp(Math.floor((L.z - R + HALF) / GRES), 0, GN - 1), b1 = clamp(Math.ceil((L.z + R + HALF) / GRES), 0, GN - 1);
+    const a0 = clamp(Math.floor(gU(L.x - R) / GRES), 0, GN - 1), a1 = clamp(Math.ceil(gU(L.x + R) / GRES), 0, GN - 1);
+    const b0 = clamp(Math.floor(gV(L.z - R) / GRES), 0, GN - 1), b1 = clamp(Math.ceil(gV(L.z + R) / GRES), 0, GN - 1);
     for (let gj = b0; gj <= b1; gj++) for (let gi = a0; gi <= a1; gi++) { const k = gj * GN + gi; if (lakeId[k] === li + 1) cells.push(k); }
     if (!cells.length) continue;
     const cnt = new Int32Array(257); for (const k of cells) cnt[255 - lakeT[k] + 1]++;   // shore first: a counting sort on lakeT
@@ -4780,7 +4796,7 @@ function lakeTexFill(L) {
   const N = 64, data = L.tex.image.data, id = L.li + 1;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = L.L.x - L.R + (i + 0.5) / N * 2 * L.R, z = L.L.z - L.R + (j + 0.5) / N * 2 * L.R;
-    const gi = clamp(Math.round((x + HALF) / GRES), 0, GN - 1), gj = clamp(Math.round((z + HALF) / GRES), 0, GN - 1), k = gj * GN + gi;
+    const gi = clamp(Math.round(gU(x) / GRES), 0, GN - 1), gj = clamp(Math.round(gV(z) / GRES), 0, GN - 1), k = gj * GN + gi;
     data[j * N + i] = lakeId[k] === id ? lakeT[k] : 0;
   }
   L.tex.needsUpdate = true;
@@ -4788,9 +4804,9 @@ function lakeTexFill(L) {
 // how much of the winter's snow is left here, 0..1 (open water: none)
 function meltMul(x, z) {
   const kq = MELT.kq; if (kq <= 0) return 1;
-  const ci = clamp(Math.round((x + HALF) / GRES), 0, GN - 1), cj = clamp(Math.round((z + HALF) / GRES), 0, GN - 1), ck = cj * GN + ci;
+  const ci = clamp(Math.round(gU(x) / GRES), 0, GN - 1), cj = clamp(Math.round(gV(z) / GRES), 0, GN - 1), ck = cj * GN + ci;
   if (bio[ck] === 1) { const L = LKS[lakeId[ck] - 1]; if (L && (lakeT[ck] > L.thr || (MELT.holes.size && MELT.holes.has(ck)))) return 0; }
-  const gx = clamp((x + HALF) / MTR, 0, MTN - 1.001), gz = clamp((z + HALF) / MTR, 0, MTN - 1.001);
+  const gx = clamp(gU(x) / MTR, 0, MTN - 1.001), gz = clamp(gV(z) / MTR, 0, MTN - 1.001);
   const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, o = iz * MTN + ix;
   const a = meltG[o], b = meltG[o + 1], c = meltG[o + MTN], d = meltG[o + MTN + 1];
   const t = ((a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) / 200 - kq) / 0.16;
@@ -4799,7 +4815,7 @@ function meltMul(x, z) {
 // lake ice the melt is eating, 0..1 (0 = sound ice, or not a lake, or already open water)
 function iceThin(x, z) {
   if (MELT.kq <= 0) return 0;
-  const i = clamp(Math.round((x + HALF) / GRES), 0, GN - 1), j = clamp(Math.round((z + HALF) / GRES), 0, GN - 1), k = j * GN + i;
+  const i = clamp(Math.round(gU(x) / GRES), 0, GN - 1), j = clamp(Math.round(gV(z) / GRES), 0, GN - 1), k = j * GN + i;
   const L = LKS[lakeId[k] - 1]; if (!L || L.thinN > 1) return 0;
   const t = lakeT[k]; if (t > L.thr) return 0;
   return clamp((t / 255 - L.thinN) / (LAKE_THIN * 0.5), 0, 1);
@@ -4988,14 +5004,14 @@ function thinIceStep(dt, spd, M, fx, fz) {
   if (MELT.crack >= 1) { MELT.crack = 0; iceBreak(P.x, P.z); }
 }
 function iceBreak(x, z) {
-  const ci = Math.round((x + HALF) / GRES), cj = Math.round((z + HALF) / GRES);
+  const ci = Math.round(gU(x) / GRES), cj = Math.round(gV(z) / GRES);
   for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
     if (di * di + dj * dj > 5) continue;
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= GN || j >= GN) continue;
     const k = j * GN + i, L = LKS[lakeId[k] - 1];
     if (bio[k] !== 1 || !L || lakeT[k] > L.thr || MELT.holes.has(k)) continue;
     ground[k] -= LAKE_DROP; MELT.holes.add(k); L.holes = true;
-    const N = 64, ti = Math.round((i * GRES - HALF - (L.L.x - L.R)) / (2 * L.R) * N - 0.5), tj = Math.round((j * GRES - HALF - (L.L.z - L.R)) / (2 * L.R) * N - 0.5);
+    const N = 64, ti = Math.round((gX(i) - (L.L.x - L.R)) / (2 * L.R) * N - 0.5), tj = Math.round((gZ(j) - (L.L.z - L.R)) / (2 * L.R) * N - 0.5);
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = ti + a, v = tj + b; if (u >= 0 && v >= 0 && u < N && v < N) L.tex.image.data[v * N + u] = 255; }
     L.tex.needsUpdate = true; if (L.mesh) L.mesh.visible = true;
   }
@@ -5384,7 +5400,7 @@ function flatSpot(sx, sz, R) {
   let best = [sx, sz], bs = 1e9;
   for (let k = 0; k < 500; k++) {
     const a = k * 2.399, r = Math.sqrt(k / 500) * R, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r;
-    if (Math.abs(x) > HALF - 140 || Math.abs(z) > HALF - 140) continue;
+    if (outWorld(x, z, 140)) continue;
     if (bioAt(x, z) !== 0 || bioAt(x - 11, z) !== 0 || bioAt(x + 40, z) === 3 || bioAt(x - 40, z) === 3 || bioAt(x, z + 40) === 3 || bioAt(x, z - 40) === 3) continue;
     const sc = slopeAt(x, z, 6) + slopeAt(x - 11, z, 6) + r * 0.0015;
     if (sc < bs) { bs = sc; best = [x, z]; }
@@ -5444,7 +5460,7 @@ function computeStations() {
     let best = null, bs = 1e9;
     for (let ri = 0; ri < 9; ri++) for (let k = 0; k < 36; k++) {
       const r = t.r0 + ri * 12, a = k / 36 * Math.PI * 2, x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r;
-      if (Math.abs(x) > HALF - 220 || Math.abs(z) > HALF - 220) continue;
+      if (outWorld(x, z, 220)) continue;
       let ok = true;
       for (const [dx, dz] of [[0, 0], [14, 0], [-14, 0], [0, 10], [0, -10], [12, 8], [-12, -8], [12, -8], [-12, 8]]) {
         if (isSea(x + dx, z + dz) || bioAt(x + dx, z + dz) !== 0 || groundAt(x + dx, z + dz) < SEA + 4) { ok = false; break; }
@@ -6999,7 +7015,7 @@ function buildViews() {
     let best = null, bh = -1e9;
     for (let k = 0; k < 900; k++) {
       const a = rnd() * 6.283, r = Math.sqrt(rnd()) * v.R, x = v.seed[0] + Math.cos(a) * r, z = v.seed[1] + Math.sin(a) * r;
-      if (Math.abs(x) > HALF - 250 || Math.abs(z) > HALF - 250 || isSea(x, z) || slopeAt(x, z, 6) > 0.3 || SITES.some(s => Math.hypot(s.x - x, s.z - z) < 160)) continue;
+      if (outWorld(x, z, 250) || isSea(x, z) || slopeAt(x, z, 6) > 0.3 || SITES.some(s => Math.hypot(s.x - x, s.z - z) < 160)) continue;
       const h = groundAt(x, z); if (h > bh) { bh = h; best = [x, z]; }
     }
     if (!best) best = v.seed;
@@ -9275,7 +9291,7 @@ function computeSchools() {
   for (const k in SCHOOLS) { const s = SCHOOLS[k], p = flatSpot(s.seed[0], s.seed[1], 160); s.x = p[0]; s.z = p[1]; s.y = groundAt(s.x, s.z); s.clear = 46; }
 }
 const schoolList = () => Object.values(SCHOOLS);
-const okGround = (x, z, sl = 0.5) => Math.abs(x) < HALF - 220 && Math.abs(z) < HALF - 220 && bioAt(x, z) !== 3 && bioAt(x, z) !== 1 && slopeAt(x, z, 5) < sl;
+const okGround = (x, z, sl = 0.5) => inWorld(x, z, 220) && bioAt(x, z) !== 3 && bioAt(x, z) !== 1 && slopeAt(x, z, 5) < sl;
 // can a loaded sled get along the straight line a→b? (no sea, no lakes, nothing steeper than `sl`)
 function lineOk(a, b, sl = 0.55) {
   const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(2, Math.ceil(L / 18));
@@ -12937,9 +12953,9 @@ function placeQuay() {
   QUAY = { qx, qz, qa, qy };
   for (let t = 0; t < qd - 2; t += 7) addYard(depot.x + dirx * t, depot.z + dirz * t, 6);   // the plowed lane down to the quay
   const R = 40;
-  for (let j = Math.floor((qz - R + HALF) / GRES); j <= Math.ceil((qz + R + HALF) / GRES); j++) for (let i = Math.floor((qx - R + HALF) / GRES); i <= Math.ceil((qx + R + HALF) / GRES); i++) {
+  for (let j = Math.floor(gV(qz - R) / GRES); j <= Math.ceil(gV(qz + R) / GRES); j++) for (let i = Math.floor(gU(qx - R) / GRES); i <= Math.ceil(gU(qx + R) / GRES); i++) {
     if (i < 0 || j < 0 || i >= GN || j >= GN) continue;
-    const x = i * GRES - HALF, z = j * GRES - HALF, dx = x - qx, dz = z - qz;
+    const x = gX(i), z = gZ(j), dx = x - qx, dz = z - qz;
     const u = dx * dirx + dz * dirz, v = -dx * dirz + dz * dirx;                  // u: out toward the water, v: along the shore
     if (u < -6 || u > 21 || Math.abs(v) > 30.5) continue;
     const k = j * GN + i; ground[k] = qy; bio[k] = 0; freshG[k] = 0;              // kept clear: the quay is concrete underfoot (quayTop)
@@ -13773,7 +13789,7 @@ const BEAR_KILL = 22;                          // m/s (~49 mph): hit a grizzly t
 function wildRig(kind, variant) { const f = WILD.free[kind + ":" + (variant || "")], q = f && f.length ? f.pop() : quadMake(kind, variant); q.g.visible = true; q.g.scale.setScalar(1); q.dead = 0; q.deadK = 0; q.dive = 0; q.lunge = 0; q.g.rotation.z = 0; return q; }
 function wildFree(q) { q.g.visible = false; const k = q.kind + ":" + q.variant; (WILD.free[k] || (WILD.free[k] = [])).push(q); }
 // somewhere an animal can stand: on land, inside the map, not in water and not in a building, tree or rock
-const wildOk = (x, z, r = 2.5) => Math.abs(x) < HALF - 60 && Math.abs(z) < HALF - 60 && !isSea(x, z) && !isWater(x, z) && groundAt(x, z) > SEA + 1 && !solidNear(x, z, r);
+const wildOk = (x, z, r = 2.5) => inWorld(x, z, 60) && !isSea(x, z) && !isWater(x, z) && groundAt(x, z) > SEA + 1 && !solidNear(x, z, r);
 function wildSpawn(px, pz) {
   for (let k = 0; k < 10; k++) {
     const a = Math.random() * 6.283, r = 280 + Math.random() * 260, x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r;
@@ -14712,7 +14728,7 @@ function updNpcs(dt) {
         for (const o of arr) if (Math.hypot(ax - o.x, az - o.z) < o.r + 2.4) { blocked = 1; break; }
       }
       const slope = Math.hypot(groundAt(ax + 4, az) - groundAt(ax - 4, az), groundAt(ax, az + 4) - groundAt(ax, az - 4)) / 8;
-      if (Math.abs(n.x) > HALF - 250 || Math.abs(n.z) > HALF - 250) { npcPickTarget(n); n.avoid = Math.PI * 0.6; n.avoidT = 2.5; }
+      if (outWorld(n.x, n.z, 250)) { npcPickTarget(n); n.avoid = Math.PI * 0.6; n.avoidT = 2.5; }
       else if (blocked || slope > 0.55 || sampleG(freshG, ax, az) * (MELT.kq > 0 ? meltMul(ax, az) : 1) < 0.1 || isWater(ax, az)) { n.avoid = (Math.random() < 0.5 ? -1 : 1) * 0.9; n.avoidT = 0.9 + Math.random() * 0.8; }
     }
     want += n.avoid;
@@ -14722,8 +14738,8 @@ function updNpcs(dt) {
     const pack = 1 - clamp((depthAt(Math.round((n.x + HALF) / CELL), Math.round((n.z + HALF) / CELL)) / Math.max(0.05, freshAt(Math.round((n.x + HALF) / CELL), Math.round((n.z + HALF) / CELL)))), 0, 1);
     const target = clamp(15 + pack * 6 - Math.max(0, grade) * 22, 4, 22);
     n.spd += (target - n.spd) * (1 - Math.exp(-1.2 * dt));
-    n.x = clamp(n.x + fx * n.spd * dt, -HALF + 200, HALF - 200);
-    n.z = clamp(n.z + fz * n.spd * dt, -HALF + 200, HALF - 200);
+    n.x = clamp(n.x + fx * n.spd * dt, WO.x - HALF + 200, WO.x + HALF - 200);
+    n.z = clamp(n.z + fz * n.spd * dt, WO.z - HALF + 200, WO.z + HALF - 200);
     stampAt(n.x, n.z, fx, fz);
     markTrail(n.x, n.z, true);
     if (!n.mark || Math.hypot(n.x - n.mark[0], n.z - n.mark[1]) > 4) {
@@ -16266,7 +16282,7 @@ function skiStep(dt) {
     const fl = fairlead(), L = winchDef() ? winchDef().len - 0.6 : 0, dd = Math.hypot(nx - fl[0], nz - fl[2]);
     if (dd > L) { WN.tight = true; const k = L / dd; nx = fl[0] + (nx - fl[0]) * k; nz = fl[2] + (nz - fl[2]) * k; sp = Math.min(sp, 1); } else WN.tight = false;
   }
-  const lim = HALF - 24, moved = Math.hypot(nx - F.x, nz - F.z); F.x = clamp(nx, -lim, lim); F.z = clamp(nz, -lim, lim); F.sp = sp;
+  const lim = HALF - 24, moved = Math.hypot(nx - F.x, nz - F.z); F.x = clamp(nx, WO.x - lim, WO.x + lim); F.z = clamp(nz, WO.z - lim, WO.z + lim); F.sp = sp;
   F.sink = 0.07 * soft * (1 - 0.6 * K.float);
   F.y = surf(F.x, F.z) - F.sink;
   // the pose's clocks: a stride cycle per kick, quicker as you get going; gliding holds it
@@ -16488,7 +16504,7 @@ function footStep(dt) {
     const fl = fairlead(), L = winchDef() ? winchDef().len - 0.6 : 0, dd = Math.hypot(nx - fl[0], nz - fl[2]);
     if (dd > L) { WN.tight = true; const k = L / dd; nx = fl[0] + (nx - fl[0]) * k; nz = fl[2] + (nz - fl[2]) * k; } else WN.tight = false;
   }
-  const lim = HALF - 24, moved = Math.hypot(nx - F.x, nz - F.z); F.x = clamp(nx, -lim, lim); F.z = clamp(nz, -lim, lim);
+  const lim = HALF - 24, moved = Math.hypot(nx - F.x, nz - F.z); F.x = clamp(nx, WO.x - lim, WO.x + lim); F.z = clamp(nz, WO.z - lim, WO.z + lim);
   // the ground you really covered (surge taken out): walk square into a wall and the stride, the boot puffs and the
   // jog's breath all stop with you, instead of marching on the spot. Sliding along a face strides at the slide's pace.
   F.go += ((dt > 0 ? Math.sign(mv) * moved / (dt * surge) : 0) - F.go) * (1 - Math.exp(-10 * dt));
@@ -16736,7 +16752,7 @@ const HELP = { on: false, kind: "", called: false, phase: "", t: 0, eta: 0, fee:
 function nearestShore(x, z) {
   for (let R = 6; R <= 600; R += 6) {
     let best = null;
-    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, px = x + Math.cos(a) * R, pz = z + Math.sin(a) * R; if (!isWater(px, pz) && Math.abs(px) < HALF - 60 && Math.abs(pz) < HALF - 60) { best = [px, pz, a]; break; } }
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, px = x + Math.cos(a) * R, pz = z + Math.sin(a) * R; if (!isWater(px, pz) && inWorld(px, pz, 60)) { best = [px, pz, a]; break; } }
     if (best) return best;
   }
   return [SPAWN.x, SPAWN.z, 0];
@@ -16752,7 +16768,7 @@ function nearestShore(x, z) {
 function dryLandNear(x, z, clear) {
   const sh = nearestShore(x, z), a0 = sh[2];
   const ok = (px, pz, cl, sl) => {
-    if (Math.abs(px) > HALF - 80 || Math.abs(pz) > HALF - 80 || isWater(px, pz) || groundAt(px, pz) < SEA + 0.6 || slopeAt(px, pz, 3) > sl || obNear(px, pz, 3)) return false;
+    if (outWorld(px, pz, 80) || isWater(px, pz) || groundAt(px, pz) < SEA + 0.6 || slopeAt(px, pz, 3) > sl || obNear(px, pz, 3)) return false;
     for (const r of [cl * 0.35, cl * 0.7, cl]) for (let k = 0; k < 24; k++) { const b = k * Math.PI / 12, qx = px + Math.cos(b) * r, qz = pz + Math.sin(b) * r; if (isWater(qx, qz) || groundAt(qx, qz) < SEA) return false; }
     return true;
   };
@@ -16809,7 +16825,7 @@ function helpCall() {
   let to, from;
   if (sea) { const sh = nearestShore(P.x, P.z); HELP.shore = sh; const ix = Math.cos(sh[2]), iz = Math.sin(sh[2]); to = [sh[0] + ix * 9, sh[1] + iz * 9]; from = [to[0] + ix * speed * (eta - 7), to[1] + iz * speed * (eta - 7)]; }
   else { to = [P.x - fx * 12, P.z - fz * 12]; from = null; for (let k = 0; k < 12 && !from; k++) { const a = Math.random() * 6.28, d = speed * (eta - 5), px = to[0] + Math.cos(a) * d, pz = to[1] + Math.sin(a) * d; if (!isSea(px, pz) && Math.abs(px) < HALF - 100 && Math.abs(pz) < HALF - 100) from = [px, pz]; } if (!from) from = [to[0] + 60, to[1] + 60]; }
-  if (isSea(from[0], from[1]) || Math.abs(from[0]) > HALF - 80 || Math.abs(from[1]) > HALF - 80) {      // never start them in the water or off the map
+  if (isSea(from[0], from[1]) || outWorld(from[0], from[1], 80)) {      // never start them in the water or off the map
     const sh = nearestShore(to[0], to[1]); from = [sh[0] + Math.cos(sh[2]) * 25, sh[1] + Math.sin(sh[2]) * 25];
   }
   HELP.from = from; HELP.to = to; HELP.phase = "approach"; HELP.sx = from[0]; HELP.sz = from[1];
@@ -16927,7 +16943,7 @@ const RJ = { on: false, vs: [], pool: null, hurt: 0, blown: 0, stall: 0, t0: 0, 
 const gradAt = (x, z, e = 4) => [(groundAt(x + e, z) - groundAt(x - e, z)) / (2 * e), (groundAt(x, z + e) - groundAt(x, z - e)) / (2 * e)];
 function treesIn(x, z, R) { return anchorsNear(x, z, R).filter(c => c.o.tree !== undefined); }
 function trapProbe(kind, x, z) {
-  if (isSea(x, z) || Math.abs(x) > HALF - 500 || Math.abs(z) > HALF - 500) return null;
+  if (isSea(x, z) || outWorld(x, z, 500)) return null;
   const bio0 = bioAt(x, z), g0 = groundAt(x, z);
   if (kind !== "ice" && bio0 === 1) return null;
   for (const s of SITES) if (Math.hypot(s.x - x, s.z - z) < 70) return null;
@@ -17465,7 +17481,7 @@ const sarLeft = c => { const r = sarRateNow(c); return r > 0 ? c.v.core / r : In
 const fmtMS = s => !isFinite(s) ? "warming" : Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
 /* -- finding places for them in the terrain -- */
-const sarLand = (x, z) => Math.abs(x) < HALF - 400 && Math.abs(z) < HALF - 400 && bioAt(x, z) !== 3 && bioAt(x, z) !== 1;
+const sarLand = (x, z) => inWorld(x, z, 400) && bioAt(x, z) !== 3 && bioAt(x, z) !== 1;
 const sarClearOfSites = (x, z, R) => { for (const s of SITES) if (s.x !== undefined && Math.hypot(s.x - x, s.z - z) < R) return false; for (const s of schoolList()) if (s.x !== undefined && Math.hypot(s.x - x, s.z - z) < R) return false; return true; };
 function sarRing(cx, cz, rMin, rMax, ok, tries = 2500) {
   for (let i = 0; i < tries; i++) {
@@ -18192,7 +18208,7 @@ function buildHospital() {
   let best = null, bs = 1e9; const lampQd = townBlocks.lamps || [];
   for (let k = 0; k < 900; k++) {
     const a = k * 2.399, r = 75 + (k / 900) * 130, x = d0.x + Math.cos(a) * r, z = d0.z + Math.sin(a) * r;
-    if (Math.abs(x) > HALF - 200 || Math.abs(z) > HALF - 200) continue;
+    if (outWorld(x, z, 200)) continue;
     let wet = false; for (const [u, v] of [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14], [24, 0], [-24, 0], [0, 24], [0, -24]]) if (isSea(x + u, z + v) || isWater(x + u, z + v)) { wet = true; break; }
     if (wet || bioAt(x, z) === 1) continue;
     const sl = slopeAt(x, z, 8) + slopeAt(x + 16, z, 6) * 0.5 + slopeAt(x - 16, z, 6) * 0.5;
@@ -18317,7 +18333,7 @@ function crashStep(dt) {
     const sp3 = Math.hypot(C.vx, C.vy, C.vz), kd = Math.exp(-0.0055 * sp3 * dt);       // a body in a riding suit: about 0.4 v² of drag
     C.vx *= kd; C.vy *= kd; C.vz *= kd;
     C.x += C.vx * dt; C.y += C.vy * dt; C.z += C.vz * dt;
-    const lim = HALF - 24; C.x = clamp(C.x, -lim, lim); C.z = clamp(C.z, -lim, lim);
+    const lim = HALF - 24; C.x = clamp(C.x, WO.x - lim, WO.x + lim); C.z = clamp(C.z, WO.z - lim, WO.z + lim);
     // into the water: the fjord, or a lake the melt opened
     const wl = wlvAt(C.x, C.z);
     if (wl !== null && C.y < wl + 0.25) { crashSplash(); return; }
@@ -18614,7 +18630,7 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
