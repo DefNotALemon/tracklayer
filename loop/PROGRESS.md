@@ -22,6 +22,38 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-08 10:15 — beta fix 0592 #3: "Poachers on the fell" switched off closes an open wound at once (it bled on); tlx-wounds v3, script v335 (G4) — b7cb794
+
+Lane A. Triage: report 0593 (16.3a3c: holds, no findings). The BUG the last pass left as this pass's first job,
+0592 #3 (milestone 1's one real option), came before the next slice (16.3b). Last triaged 592 -> 593.
+
+- **Cause** (`tlx-wounds.js`): the option was read in one place only, `exposed()` (can a NEW shot land). The tick
+  went on bleeding the wounds already open, the bar stayed, `TLX.wounds.hit()` (the mod menu's "Take a pot-shot")
+  wounded with the hazard off, and the bandage control still spoke.
+- **Built**: with the option off the tick closes every wound, makes health whole and clears the shot cooldown, then
+  hides the bar and does nothing else (no restock or healing at the quay, no regeneration: there is nothing to
+  heal). It runs before the "has the ride started" test, so a save loaded with a wound open is clean on its first
+  frame. Health goes to 100 rather than creeping back, so the Paths app's "See to yourself" card (health under 60)
+  cannot outlive the switch. `hit()` off says "switched off in Settings: no shot" and wounds nobody; `use()` off
+  is silent. README says so. Decided: switching it off and on is a free cure; that is what "off" has to mean.
+- **Before -> after** (`x1_options_wounds_break.mjs`, 9 checks -> 22): the failing line, two wounds open and the
+  option switched off, 8 game seconds: hp 97.9 -> 89.0 and still open on main; closed, hp 100, bar gone now. New
+  lines: a forced shot and the bandage control do nothing while off (3 bandages kept, no touch button); switched
+  back on nothing returns and a shot wounds again; off again closes at once; a save with two wounds, health 22, one
+  bandage and a 90 s cooldown loaded with the option off: no wound, hp 100, no bar, bandages still 1 (nothing else
+  touched); the same save with the option on is the hazard as before (treated at the quay, bandages 3).
+- **Gate** (this tree): `smoke`, `x1_save`, `x1_options_wounds_break`, `x5_wounds_pad`, `x5_wounds_pad_break`,
+  `x4_pills`, `x3_rescue`, `x1_alloptions_off_break`, `x1_options_touch`, `x16_audit`, `i8_paths`: each exit 0,
+  fails 0, page-errors-none 1.
+  **Two lines failed in the gate, both fail the same on a `git archive` of main (6d2befa), neither is this fix's**:
+  `x5_wounds_break: exit 1, fails 2` (E1 the bleed-out is staged beside a pump at the quay, which patches it up;
+  F1 a reload starts at the quay, which treats the wound) and `x4_hud: exit 1, fails 1` ("speed doesn't overlap
+  the minimap", map left 0: no minimap in third person any more). Both written into LOOP.md's backlog as tests to
+  settle. Landed with those two failing as they do on main.
+- **Not done / unverified**: no still (a bar that is not there); not tried on a real pad or phone. The touch
+  BANDAGE button is asserted hidden through the page's state, not by a tap.
+- **Next**: 16.3b (the window moves), split at the props: the terrain window first.
+
 ## 2026-12-08 09:25 — 16.3a3c the tlx files learn the grid's origin: edge tests, the hold at the edge, four grids and the chart's painters go through api.world (no change in play); script v335 (G4) — 707ee40
 
 Lane A. Triage: report 0591 (16.3a3b rasters: holds, no findings): no BLOCKER or BUG when the pass began, so it took

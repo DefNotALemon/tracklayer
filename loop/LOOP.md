@@ -960,7 +960,7 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       range" counted 1495 once in a gate of ten scenarios (limit 1500 .. 1750) and 1620 / 1619 alone on the same
       tree, 1612 on main: find what is not yet in the scene when the count is taken under load (a lazy build?)
       and make the test wait for it, rather than widening the range.
-- [ ] G4 1.x (BUG, beta 0592 #3, lane A, NEXT PASS FIRST): with the wounds hazard switched off in Settings > Options
+- [x] G4 1.x (BUG, beta 0592 #3, lane A; fixed 8 Dec, tlx-wounds v3, `x1_options_wounds_break` 22 ok): with the wounds hazard switched off in Settings > Options
       an open wound keeps bleeding (`x1_options_wounds_break`: hp 97.9 -> 89.0). Known to fail on main for a
       while (the tracklayer skill lists it) and never fixed: switching the option off must stop an open wound's
       bleed at once (and leave no trace in play), on a fresh game and on a save loaded with a wound open.
@@ -970,5 +970,12 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       the oil sled at about (-1519, -92) on the Finnkirka run, a steep step where its y is 0.3-0.5 m from the
       snow under its middle; whether the 1.5 s the test skips covers that spot decides the result. Settle the
       sled's height there (or start the window past it), not the limit.
+- [ ] G4 1.x (tests to settle, lane A, seen 8 Dec gating the 0592 #3 fix; all three fail the same on origin/main
+      at 6d2befa): `x5_wounds_break` E1 ("health 0 triggers the tow blackout": three forced wounds and health 6 read
+      back as no wound, hp 100, fuel 16: the rider is beside a pump and the quay patches it up; set the bleed-out
+      on the far spot) and F1 ("an open wound survives a reload with its age": every load starts at the quay, which
+      treats it at once: by design since 6.1b, so assert on the saved record or drop the line); `x4_hud` "speed
+      doesn't overlap the minimap (map left 0)": the minimap is not shown riding in third person any more (body
+      class `tpv`), so the line measures a hidden element: test it on foot.
 
-Last triaged report: 592
+Last triaged report: 593
