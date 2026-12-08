@@ -22,6 +22,50 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 23:05 — 16.3a2 the fine snow's chunk table is keyed by absolute place, fine clamps are the window's (no change in play); script v332 (G4) — c682393
+
+Lane A. Triage: reports 0582 (gritter on touch: two POLISH, #2 listed in LOOP.md), 0583 (main sanity v330: clean),
+0584 (5.4 plow driver past the road's end: holds), 0585 (16.3a1 origin: holds). No BLOCKER or BUG. Last triaged
+581 -> 585. So the pass took the next unticked slice, 16.3a2.
+
+- **Built** (tracklayer.js, block comment "The chunk table"): `chunks` was a 1024 x 1024 sparse array indexed by
+  `cz * CPR + cx`; it is a `Map` keyed by `ckey(cx, cz)` (15 bits each after an offset: a small integer, good for
+  131 km each way). `chunkOf`, `cellChunk` read it, `chunkPut` / `chunkDrop` are the only writers. The window's
+  bounds for a fine index: `fX0` / `fX1` / `fZ0` / `fZ1`, `fClX` / `fClZ`, `fIn`. 57 expressions on 38 lines, by a
+  script that names each text and asserts its count. `CPR` is gone. The cell maths is untouched (the fine grid
+  stays absolute, decided in 16.3a1). No tlx file changed. Five scenarios that read the table by hand use the new
+  readers.
+- **Measured before choosing** (2 M reads, best of 7, main run in the same minute): a plain Map with integer keys
+  read a live chunk as fast as the array (27 ms against 26) but a miss cost about 10 ns more, and `surf` on cold
+  cells came out 10-18% slower over four pairs of runs. With a one-entry memory in `cellChunk` (the last pair
+  asked for and what it found, forgotten by the two writers): live reads 19 ms against 25.5, cold `surf` 121-129 ms
+  against 130; the price is the worst case, 2 M lookups of a different empty chunk each time, 39-45 ms against 7.4.
+  Kept the memory. The bounds are `WO * 4` with no rounding (the first version rounded a division in every
+  `depthAt`).
+- **Before -> after** (`x16_fine.mjs`, 25 checks, 26 with `X16_BASE`; before = a `git archive` of main aeca6ea):
+  - a trench at (211, -2753), six steps (untouched, stamped with seven kinds of stamp, a yard plowed, a lane
+    plowed, the lane drifted to 0.2, plowed again): 16,384 cells' depth and snowpack hash the same on main (twice)
+    and on this tree at every step; `x16_origin`'s nine hashes at 20,000 points unchanged.
+  - origin moved 8 m: the live chunk is found at its place, same 1,024 cells; the edge cells are 32 and 32,799.
+  - origin at (2048, -2048): a boot hole at z = -5000 makes one chunk in row -113, found again, nobody else's
+    (on main its key was another chunk's slot); stamps outside the window make nothing.
+- **A mistake caught by the gate, not by my own run**: the script that added `chunkDrop` also rewrote the
+  `chunks.delete` inside it, so it called itself; the scenario's own lines still printed "all asserts passed" in
+  two runs (I had filtered the output to the cost line), and smoke failed at once with "Maximum call stack size
+  exceeded". Fixed; every number above is from runs after the fix. The pre-memory numbers are from runs before
+  the mistake existed.
+- **Gate** (this tree, v332): `smoke: exit 0, fails 0, page-errors-none 1`, `x1_save: exit 0, fails 0,
+  page-errors-none 1`, `x16_fine: exit 0, fails 0, page-errors-none 1`, `x16_origin: exit 0, fails 0,
+  page-errors-none 1`, `x16_region: exit 0, fails 0, page-errors-none 1`, `x3_roadsnowdepth: exit 0, fails 0,
+  page-errors-none 1`; then one at a time, each exit 0, fails 0, page errors none: g3_mudprint, g3_trackprint,
+  x2_haul, x9_seasons, x16_proving, x4_bladeroad (alone: it runs past ten minutes beside the testers).
+  - `x3_roadbed`: exit 1, one FAIL ("houses/boulders near the roads stand where they did (max ground change
+    1.875 m over 687)"): the same line and number as on main (LOOP.md backlog), not this slice's.
+- **Not done / unverified**: `recenter`'s clamp with a moved origin is not asserted (`g3_mudprint_tracks_beta`,
+  edited like `g3_mudprint`, was run: exit 0, page errors none); frame time in play was not measured (the
+  readers' cost is); no still and no README line (nothing drawn changes). Nothing boots with a non-zero origin
+  yet: the buckets and the rasters still assume (0, 0) (16.3a3, next).
+
 ## 2026-12-07 22:10 — 16.3a1 the coarse grid and the square's edges learn an origin (no change in play); script v331 (G4) — a3d12b1
 
 Lane A. Triage: reports 0580 (v309 track print rerun: two POLISH, test only) and 0581 (4.1c1 plow truck on touch:

@@ -938,4 +938,8 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
 - [ ] G4 4.1c1 (POLISH, beta 0581 #2, lane A): the plow truck's blade hint says km/h while the speedo reads MPH:
       take the unit from the game's unit setting.
 
-Last triaged report: 581
+- [ ] G4 4.1c2 (POLISH, beta 0582 #2, lane A): with the gritter's hopper empty and the blade up the riding hint is
+      blank: say "hopper empty, refill at the garage" there (and 0582 #1: the refusal toast doubles the "spinner
+      has stopped" one when the hold is pressed at once).
+
+Last triaged report: 585
