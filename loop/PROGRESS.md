@@ -44,7 +44,7 @@ backlog as the NEXT pass's first job. Last triaged 590 -> 592.
     (fine cells keep absolute indices since 16.3a2) and every `ROADS.half` (a road's half-width).
   `api.world` also gains `gU` / `gV`. Other lanes' files (boats, lights, armed, raids, trails) were touched for
   these lines only; their `?v=` went up by one each.
-- **Before -> after** (`x16_tlxedge.mjs`, 22 checks, 31 with `X16_BASE`; before = a `git archive` of main 8cfa628,
+- **Before -> after** (`x16_tlxedge.mjs`, 20 checks, 29 with `X16_BASE`; before = a `git archive` of main 8cfa628,
   run twice, byte-equal dumps):
   - 6 routes / 25 legs / 4,300 points / 25,585 m of road, 51 stretches with their runs, the nearest road at 3,000
     points, 7 ski trails (1,007 points), the oil runs (5,393 / 2,903 / 3,781 m), the sea's fill (42,019 cells of
