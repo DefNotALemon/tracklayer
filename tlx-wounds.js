@@ -86,6 +86,7 @@ function exposed() {
 }
 function hit(force) {
   const s = S(); if (!s) return false;
+  if (!TLX.on("wounds")) { api.toast("Poachers on the fell is switched off in Settings: no shot.", "warn"); return false; }   // off = never, the mod menu's test shot included
   if (s.wounds.length >= WOUND_CAP) { api.toast("Another shot whips past. You're already hurt: dress it.", "bad"); return false; }
   s.wounds.push({ age: 0 }); s.cd = SHOT_COOLDOWN;
   api.P.shake = Math.max(api.P.shake || 0, 1);
@@ -97,6 +98,7 @@ function hit(force) {
 }
 function use() {
   const s = S(), G = api && api.GS; if (!s || !G || G.dead || !api.started()) return false;
+  if (!TLX.on("wounds")) return false;                 // off: the bandage control says nothing
   if (!s.wounds.length) { api.toast("Nothing to dress. You're not bleeding."); return false; }
   if (s.bandages <= 0) { api.toast("No bandages left. The quay restocks you.", "warn"); return false; }
   let i = -1, best = -1;                               // the oldest wound that is still fresh enough: it has the least time left
@@ -118,6 +120,13 @@ TLX.register({
   tick(dt) {
     const s = S(), G = api && api.GS; if (!s || !G) return;
     ui();
+    // the hazard switched off (Settings > Options) leaves no trace: an open wound closes at once, on a running game and
+    // on a save loaded with one open, the bar goes away and health is whole, so nothing reads "hurt" (beta 0592 #3)
+    if (!TLX.on("wounds")) {
+      if (s.wounds.length || s.health < 100 || s.cd > 0) { s.wounds = []; s.health = 100; s.cd = 0; }
+      if (lastN !== 0 || (el && el.classList.contains("on"))) paint(s);
+      return;
+    }
     if (!api.started() || dt <= 0) return;
     if (G.dead) { if (s.wounds.length) { s.wounds = []; s.health = 40; } paint(s); return; }
     const W = api.world, here = G.near && (G.near === W.depot || G.near === W.garage()) || api.hospHere(api.P.x, api.P.z, 22) || (api.FOOT.on && api.hospHere(api.FOOT.x, api.FOOT.z, 22));

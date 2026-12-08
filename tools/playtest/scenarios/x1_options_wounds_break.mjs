@@ -44,6 +44,26 @@ a = await J(`({ open: TLX.wounds.open(), hp: GS.health, bar: $("hpBar").classLis
 console.log("after off, bleeding", JSON.stringify(a), "hp before", h0);
 ok(!a.open, "switching the hazard off stops an open wound (still bleeding: hp " + h0.toFixed(1) + " -> " + a.hp.toFixed(1) + ", bar " + a.bar + ")");
 ok(!a.exp, "exposed() false while off");
+// off leaves no trace (beta 0592 #3): health whole, the bar away, the test shot and the bandage control do nothing
+ok(a.hp === 100 && !a.bar, "off: health is whole and the bar is gone (hp " + a.hp + ", bar " + a.bar + ")");
+let b = await J(`(() => { const s = TLX.state("wounds"), n0 = TOASTQ.length, r = [TLX.wounds.hit(), TLX.wounds.hit()], u = TLX.wounds.use(); return { r, u, n: s.wounds.length, band: s.bandages, cd: s.cd, dress: TLX.wounds.dressable() }; })()`);
+await waitGame(1);
+b.open = await J(`TLX.wounds.open()`); b.hp = await J(`GS.health`); b.touch = await J(`(() => { const e = $("tcBand"); return !!e && !e.hidden && getComputedStyle(e).display !== "none" && document.body.classList.contains("touch"); })()`);
+console.log("off: shot and bandage", JSON.stringify(b));
+ok(b.r[0] === false && b.r[1] === false && b.n === 0 && !b.open && b.hp === 100, "off: a forced shot opens no wound");
+ok(b.u === false && b.band === 3 && !b.dress && !b.touch, "off: the bandage control does nothing and spends nothing (" + b.band + " bandages)");
+// back on: nothing comes back by itself, and the hazard works again
+await ev(`TLX.setOpt ? TLX.setOpt("wounds", true) : (toggleSettings(true), document.querySelector('#optRows button[data-opt="wounds"]').click(), toggleSettings(false)); true`); await sleep(400);
+b = await J(`({ on: TLX.on("wounds"), open: TLX.wounds.open(), hp: GS.health })`);
+ok(b.on === true && !b.open && b.hp === 100, "back on: no wound comes back");
+await ev(`TLX.wounds.hit(); true`); await waitGame(1.5);
+b = await J(`({ open: TLX.wounds.open(), hp: GS.health, bar: $("hpBar").classList.contains("on") })`);
+ok(b.open && b.hp < 100 && b.bar, "back on: a shot wounds again (hp " + b.hp.toFixed(1) + ")");
+await ev(`toggleSettings(true); true`); await sleep(300);
+await ev(`document.querySelector('#optRows button[data-opt="wounds"]').click(); true`); await sleep(300);
+await ev(`toggleSettings(false); true`); await waitGame(0.5);
+b = await J(`({ on: TLX.on("wounds"), open: TLX.wounds.open(), hp: GS.health })`);
+ok(b.on === false && !b.open && b.hp === 100, "off again: closed at once (hp " + b.hp + ")");
 
 // off survives reload; shots blocked in the open
 await ev(`save(); true`);
@@ -56,6 +76,21 @@ await ev(`toggleSettings(true); true`); await sleep(300);
 r = await row(); ok(/: off/.test(r.t), "row reads off after reload (" + r.t + ")");
 await ev(`toggleSettings(false); true`);
 await ev(`(() => { const T = TLX.wounds.consts; let x = P.x, z = P.z; for (let k = 0; k < 4000; k++) { if (TLX.wounds.exposed()) return 0; } return 1; })()`);
+// a save written with two wounds open, health low and one bandage left, loaded with the hazard off: closed on the first
+// frame, health whole, and the kit untouched (the quay you load at restocks to 3 only while the hazard is on)
+const hurt = JSON.parse(JSON.stringify(sv)); hurt.x.opt.wounds = false;
+hurt.x.sys.wounds.s = { health: 22, wounds: [{ age: 30 }, { age: 2 }], bandages: 1, cd: 90 };
+await reload(hurt); await ev(`tutSkip(); true`); await waitGame(1);
+a = await J(`(() => { const s = TLX.state("wounds"); return { on: TLX.on("wounds"), n: s.wounds.length, hp: s.health, band: s.bandages, cd: s.cd, bar: $("hpBar").classList.contains("on") }; })()`);
+console.log("hurt save, hazard off", JSON.stringify(a));
+ok(a.on === false && a.n === 0 && a.hp === 100 && !a.bar && a.cd === 0, "a save with wounds open, loaded with the hazard off: closed, whole, no bar");
+ok(a.band === 1, "…and the off hazard touches nothing else (bandages " + a.band + ")");
+// the control: the same save with the hazard on is still the hazard (the quay patches it up and restocks)
+const hurtOn = JSON.parse(JSON.stringify(hurt)); hurtOn.x.opt.wounds = true;
+await reload(hurtOn); await ev(`tutSkip(); true`); await waitGame(1);
+a = await J(`(() => { const s = TLX.state("wounds"); return { on: TLX.on("wounds"), n: s.wounds.length, hp: s.health, band: s.bandages }; })()`);
+console.log("hurt save, hazard on", JSON.stringify(a));
+ok(a.on === true && a.band === 3 && a.hp < 100, "the same save with the hazard on is treated at the quay (bandages " + a.band + ", hp " + a.hp.toFixed(1) + ")");
 // old save with no x at all, then x.opt wounds:false and junk opt values
 const old = JSON.parse(JSON.stringify(sv)); delete old.x; await reload(old); await ev(`tutSkip(); true`); await sleep(400);
 ok(await J(`TLX.on("wounds")`) === true, "old save without x: option defaults on");

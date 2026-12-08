@@ -639,7 +639,10 @@ three wounds can be open at once and each bleeds your health (0-100) down; the r
 the screen only while you're bleeding. **U** (D-pad down on a pad, the BANDAGE button on touch) puts a bandage on one
 wound, but only in the first six seconds after the hit; a wound that old has soaked through, and keeps bleeding until the
 quay, the garage or the hospital patches you up. You carry three bandages and the quay restocks them. If your health
-hits zero it's the same defeat as any other: the Red Cross crew tows you back to the quay.
+hits zero it's the same defeat as any other: the Red Cross crew tows you back to the quay. Switching the option off ends
+it on the spot: open wounds close, your health is whole again and the bar goes, in the game you are playing and in a save
+loaded with a wound open; while it is off no shot lands (the mod menu's test shot included) and the bandage control does
+nothing.
 
 **Clothing layers.** Under your riding kit you wear a base layer and a mid layer, from **Nordkinn Fisk & Friluft** by the
 quay (its Base layers and Mid layers tabs, beside the tackle). You start in a cotton tee with no mid layer, which adds no
