@@ -942,4 +942,13 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       blank: say "hopper empty, refill at the garage" there (and 0582 #1: the refusal toast doubles the "spinner
       has stopped" one when the hold is pressed at once).
 
-Last triaged report: 585
+- [ ] G4 3.2a (POLISH, beta 0586 #5, lane A, test only): `x3_roadsnow_save_drive_break` section C drives the same
+      stretch at snow 0 / 0.5 / 1 without resetting it between runs (the third started at 0.23 m, not 0.5+, and
+      went further than the second): reset the stretch's snow before each run and assert the depth at the start.
+
+- [ ] G4 16 (tests to settle, lane A, seen 7 Dec gating 16.3a3a): `x16_region` line "scene children in the usual
+      range" counted 1495 once in a gate of ten scenarios (limit 1500 .. 1750) and 1620 / 1619 alone on the same
+      tree, 1612 on main: find what is not yet in the scene when the count is taken under load (a lazy build?)
+      and make the test wait for it, rather than widening the range.
+
+Last triaged report: 587

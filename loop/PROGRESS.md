@@ -22,6 +22,44 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 23:50 — 16.3a3a the buckets that sort obstacles, yards and trees by place get keys that hold outside the Nordkinn's square (no change in play); script v333 (G4) — 99c2106
+
+Lane A. Triage: reports 0586 (3.2a road snow rerun: holds; #5 a POLISH on the test's own order, listed in LOOP.md)
+and 0587 (16.3a2 fine snow: holds, no findings). No BLOCKER or BUG. Last triaged 585 -> 587. So the pass took the
+next unticked slice, 16.3a3, and split it in three first (the buckets' keys, the rasters and the Map's clamps, the
+tlx files: EXPANSION.md says why and has the next two written out).
+
+- **Built** (tracklayer.js, block comment "the buckets' keys"): `obGrid` (16 m), `YBK` (64 m) and the pine / birch
+  draw cells (512 m) keyed their buckets `j * 514 + i`, `j * 1000 + i` and `j * 16 + i`: the Nordkinn's own widths.
+  All three are `j * BKW + i` now, `BKW` = 32768: every pair within 16,384 buckets each way has its own key and the
+  key is still a small integer. Columns and rows stay absolute (decided, as for the fine cells: a moved window
+  leaves every bucket where it is). `obKey(x, z)` and `pineKey(x, z)` at the places that key one place; `OBW` is
+  `BKW`, so the 17 reader loops and ten older scenarios that write `j * OBW + i` keep their text. 13 lines, by a
+  script that names each text and asserts its count. No tlx file changed.
+- **Before -> after** (`x16_buckets.mjs`, 18 checks, 20 with `X16_BASE`; before = a `git archive` of main faa25a9):
+  - `obNear`, `obstaclesNear` (count point by point) and `yardAt` at 20,000 points, 38,970 trees' places, the snow
+    round 300 pines, 72 + 73 draw cells: the same hashes on main (four runs) and on this tree.
+  - an obstacle 40 m west of the west edge, asked for at the east edge: handed over on main (`alias: true`), not on
+    this tree. One at (-9000, 12000): found there, one bucket, not at the old key's other place.
+  - cost, best of 7, three pairs of runs: 300 k `obNear` 76.7 / 72.4 / 70.3 ms against main's 67.4 / 80.2 / 69.1;
+    `obstaclesNear` 44.7 / 45.8 / 43.7 against 42.5 / 46.4 / 41.8; `freshCell` 44.0 / 45.1 / 42.2 against 39.9 /
+    47.2 / 40.5. No difference to be seen through the scatter.
+  - against a search of all 74,856 obstacles: `obNear` right at 3,000 points (600 by the edge), nothing in reach
+    missed by `obstaclesNear`.
+- **Gate** (this tree, v333): `smoke: exit 0, fails 0, page-errors-none 1`, `x1_save: exit 0, fails 0,
+  page-errors-none 1`, `x16_buckets: exit 0, fails 0, page-errors-none 1`, `x16_fine: exit 0, fails 0,
+  page-errors-none 1`, `x16_origin: exit 0, fails 0, page-errors-none 1`, `g1_treewell`, `g1_town_quay`,
+  `g1_obround`, `x3_traffic`, `x4_bladeroad`: each exit 0, fails 0, page-errors-none 1.
+  **`x16_region: exit 1, fails 1` in the gate**: "scene children in the usual range (1495)", limit 1500 .. 1750.
+  Run alone twice on the same tree: exit 0, 1620 and 1619 children; on main's archive 1612. Nothing in this slice
+  adds or removes a scene child (the draw cells are counted and hashed equal to main's). Taken as the count being
+  read before something was built, under the gate's load; listed in LOOP.md to settle, not widened. Landed on the
+  two clean runs.
+- **Not done / unverified**: no stills (nothing to see). The minimap and Map pixel compare the slice was first
+  written with moves to 16.3a3b with the rasters. A land wider than 262 km each way needs a wider key (said in the
+  comment). The pine cells' key is right now, but 16.3b replaces the whole scatter with per-chunk props.
+- **Next**: 16.3a3b (the rasters and the Map's clamps), then 16.3a3c (the tlx files), then 16.3b.
+
 ## 2026-12-07 23:05 — 16.3a2 the fine snow's chunk table is keyed by absolute place, fine clamps are the window's (no change in play); script v332 (G4) — c682393
 
 Lane A. Triage: reports 0582 (gritter on touch: two POLISH, #2 listed in LOOP.md), 0583 (main sanity v330: clean),
