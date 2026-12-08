@@ -931,5 +931,11 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       whether the push misses a walker on the car's own line, or the car is mid pull-out and the test is stale.
 - [ ] G4 5.2 (BUG, beta 0524 #1, lane B's system, listed for lane B): a reload while an applicant is "typing" strands
       the question (the player's bubble is saved, no answer ever comes).
+- [ ] G4 (tests to settle, lane A, seen 7 Dec gating 16.3a1): `x3_roadbed` fails on origin/main at 5146c08, the same
+      line with the same number on the 16.3a1 tree: "houses/boulders near the roads stand where they did (max ground
+      change 1.875 m over 687)". Find what moved ground under a house or boulder near a road since the test last
+      passed (the street grid, RD1's road model, or a bench), or whether the test's list of things is stale.
+- [ ] G4 4.1c1 (POLISH, beta 0581 #2, lane A): the plow truck's blade hint says km/h while the speedo reads MPH:
+      take the unit from the game's unit setting.
 
-Last triaged report: 579
+Last triaged report: 581

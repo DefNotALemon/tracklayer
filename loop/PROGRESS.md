@@ -22,6 +22,54 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 22:10 — 16.3a1 the coarse grid and the square's edges learn an origin (no change in play); script v331 (G4) — a3d12b1
+
+Lane A. Triage: reports 0580 (v309 track print rerun: two POLISH, test only) and 0581 (4.1c1 plow truck on touch:
+clean; #2 POLISH km/h beside an MPH speedo, listed in LOOP.md). No BLOCKER or BUG. Last triaged 579 -> 581. So the
+pass took the next unticked slice, 16.3a, and split it in three (EXPANSION.md): 16.3a1 (this), 16.3a2 (the fine
+cells and their chunk table), 16.3a3 (the buckets, the rasters, the tlx files).
+
+- **Why the split, and one decision.** The 181 lines of tracklayer.js that name `HALF` are four things: the 4 m
+  grid's index maths, the fine 25 cm cells, hash buckets, and rasters / the Map. Decided (a default): the fine grid
+  stays ABSOLUTE (a cell's index and a chunk's `cx`, `cz` never depend on the window), so a moved window leaves
+  every live chunk and trench where it is and the ~100 stamp lines do not change; only its clamps and the chunk
+  table do (16.3a2). The coarse grid is the window and takes the origin (this slice).
+- **Built** (tracklayer.js, block comment "the grid's origin"): `WO = { x: 0, z: 0 }`, `gU` / `gV` (metres from the
+  square's west / north edge), `gX` / `gZ` (a node's place), `inWorld` / `outWorld(x, z, margin)`. 67 expressions
+  on 45 lines now go through them, replaced by a script that names every line and asserts each count: `sampleG`
+  (`groundAt`, the snowpack), `bioAt`, `landAt` and the coast grid, `genWorld`, `wlvAt`, `farMeshY`, `buildFar`,
+  `benchGround`, `landingSpot`, the melt grid, the lakes' boxes, `iceThin`, `iceBreak`, the quay's ground; the
+  24 m clamp on the sled, walker, skier and a thrown rider, the NPC riders' 200 m, thirteen edge tests.
+  `genWorld` clears `lakeId` / `lakeT` first. `api.world.origin()`, `.inWorld`, `.outWorld`. No tlx file changed.
+- **Before -> after** (`x16_origin.mjs`, 29 checks, 31 with `X16_BASE`; before = a `git archive` of main 5146c08):
+  - the fingerprint: the same; nine readers (`groundAt`, `bioAt`, `landAt`, `wlvAt`, `farMeshY`, `yardAt`,
+    `depthAt`, `freshAt`, `surf`) at 20,000 seeded points: the same nine hashes on main (four runs) and on this tree.
+  - 2 million `groundAt`: 11.2-11.5 ms -> 12.2-14.0 ms; 200,000 `surf`: 106-108 ms -> 108-118 ms (limit +15%).
+  - origin moved to (2048, -2048) and the world generated again: ground, biome, coast, water level and far-mesh
+    height at 6,000 points of the overlap equal (worst difference 0), 1,731 nodes only the moved square holds are
+    the land's own height function to the bit, back at (0, 0) all five arrays hash as before.
+- **Found, left for 16.3b**: a lake whose level ring pokes out of the window gets another level (the coast grid is
+  clamped at the square's edge): 84 of the 6,000 points, beside 5 lakes, differ by up to 11.2 m with the origin
+  moved. The test counts them apart. The Nordkinn itself is unchanged.
+- **Test trap found**: `depthAt` / `freshAt` / `surf` hashes differed in 1 run of 4 until the live snow chunks were
+  set aside for the read: chunks are made wherever anything presses snow (30-39 alive at boot, a different set each
+  run), and their cells are not the stateless value.
+- **Gate** (this tree, v331): `smoke: exit 0, fails 0, page-errors-none 1`, `x1_save: exit 0, fails 0,
+  page-errors-none 1`, `x16_origin: exit 0, fails 0, page-errors-none 1`, `x16_region: exit 0, fails 0,
+  page-errors-none 1`; then one at a time, each exit 0, fails 0, page errors none: x16_proving, x16_landing,
+  x16_ways, x4_bladeroad, g3_mudprint, x9_seasons, x3_rescue_lake_beta, g2_bears, x2_haul, x3_traffic.
+  - `x3_roadbed`: exit 1, one FAIL ("houses/boulders near the roads stand where they did (max ground change
+    1.875 m over 687)"). The same line with the same number on main 5146c08: not this slice's. In LOOP.md's backlog.
+  - `rd1_roads`: FAIL J (the pole reflector's contrast, 1.27 against 1.5) in the run of eight; alone on the same
+    tree: exit 0, no FAIL.
+  - `x16_travel`: 4 FAILs in the run of eight (the planted save was lost on the reload: step 3 began at hour 27.14,
+    the control's clock, not 21.06: the known harness flake); alone on the same tree: exit 0; on main: exit 0.
+- **Not done / unverified**: frame time on the quay ride (not measurable to 0.2 ms beside other lanes' browsers:
+  the readers' cost is measured instead); the rest of the `x2_*` list (110 files; x2_haul only); `g3_trackprint`
+  (line A fails on main, beta 0580 #1); no still (nothing drawn changes); no README line (nothing a player can
+  see). Nothing boots with a non-zero origin yet: the fine cells, the buckets and the rasters still assume (0, 0).
+- **Next for lane A**: 16.3a2 (the chunk table as a Map on absolute keys, the fine clamps), then 16.3a3.
+
 ## 2026-12-07 20:55 — beta 0578 (2.4 cab) closed: the truck is not dead in powder, three stale scenarios made true again (G4) — 41802ae
 
 Lane A. Triage: reports 0575-0579. 0575 (3.3b dig), 0576 (traffic v12 queue), 0577 (semis walker gap), 0579 (traffic
