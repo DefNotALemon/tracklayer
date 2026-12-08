@@ -44,8 +44,8 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
    same float as `x + HALF`, so nothing about it moves. 16.3b moves WO (a multiple of 2048 m) in a streamed land.
    The fine 25 cm cells keep absolute indices and take only their bounds from WO (16.3a2, "The chunk table").
    The hash buckets (obstacles, yards, pine cells) are absolute too and know no origin (16.3a3a, "the buckets' keys").
-   NOT yet through here (16.3a3b, c): the trail, minimap, chart and weather rasters, the prop scatter, the Map's clamps,
-   the tlx files. */
+   The rasters are pictures of the window (16.3a3b, "the window's rasters"): they index by gU / gV.
+   NOT yet through here: the prop scatter (16.3b replaces it with per-chunk props) and the tlx files (16.3a3c). */
 const WO = { x: 0, z: 0 };
 /* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
    YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
@@ -1053,7 +1053,17 @@ function fillCell(arr, i, j, ix, iz) {
   const o = (j * S + i) * 4;
   arr[o] = groundAt(x, z) + d; arr[o + 1] = packOf(d, f); arr[o + 2] = f; arr[o + 3] = bioAt(x, z) === 1 ? 1 + iceThin(x, z) : 0;
 }
-const farU = { uPatch: { value: new THREE.Vector4(-1e6, -1e6, -1e6, -1e6) }, uTrail: { value: null } };
+/* ---- the window's rasters (16.3a3b). Five pictures hold one pixel per so-many metres of the SQUARE, not of the
+   world: the trail texture (trailData, TR px, read by the far terrain's shader and by routeGroom / the route search),
+   the minimap's source (mapBg + mapTrail, MB px, M2SRC px a metre), the chart (ctRaster's paper, the contour and
+   route grids in grid units, ctX / ctZ in chart units), the weather radar's field and the melt overlay. A pixel's
+   column is gU(x) / step and its place is col * step - HALF + WO.x, so each of them is a picture of wherever the
+   window is; the views that show "the whole map" (radar, Map app zoomed out, the plotter) centre on WO, and the Map's
+   pan and marker clamps are the window's edges until 16.5 gives the Map the region's extent. None of them is redrawn
+   when WO changes: 16.3b's move must call rasterOrigin() (the shader's uniform) and rebuild or shift the rest
+   (buildMapBg, mapTrail, trailData, CT via ctBuild, the melt overlay); the Nordkinn's WO never moves. */
+const farU = { uPatch: { value: new THREE.Vector4(-1e6, -1e6, -1e6, -1e6) }, uTrail: { value: null }, uWO: { value: new THREE.Vector2(0, 0) } };
+function rasterOrigin() { farU.uWO.value.set(WO.x, WO.z); }
 function recenter(px, pz, force) {
   const rs = GFX.recStep;
   let cx = Math.round(((px + HALF) / CELL - PHALF) / rs) * rs, cz = Math.round(((pz + HALF) / CELL - PHALF) / rs) * rs;
@@ -1106,7 +1116,7 @@ function flushTrail() {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j0, TR, j1 - j0 + 1, gl.RGBA, gl.UNSIGNED_BYTE, trailData.subarray(j0 * TR * 4, (j1 + 1) * TR * 4));
 }
 function markTrail(x, z, faint) {
-  const tx = clamp(((x + HALF) / (WORLD / TR)) | 0, 0, TR - 1), tz = clamp(((z + HALF) / (WORLD / TR)) | 0, 0, TR - 1), o = (tz * TR + tx) * 4;
+  const tx = clamp((gU(x) / (WORLD / TR)) | 0, 0, TR - 1), tz = clamp((gV(z) / (WORLD / TR)) | 0, 0, TR - 1), o = (tz * TR + tx) * 4;
   const v = faint ? 170 : 255;
   if (trailData[o] < v) { trailData[o] = v; trailDirty = true; if (tz < trR0) trR0 = tz; if (tz > trR1) trR1 = tz; if (tz < trD0) trD0 = tz; if (tz > trD1) trD1 = tz; }
 }
@@ -1222,7 +1232,7 @@ function buildFar() {
     // wind-driven idea at a coarser scale (swells ~90 m, drift ridges ~30 m along a wandering north-westerly,
     // ~10 m ripples close in) tilts the per-pixel normal only on snow-covered fell, fading out by ~3 km so it
     // never shimmers in the haze; the lee sides pick up a faint cold blue. Shading only: geometry and physics untouched.
-    sh.fragmentShader = "uniform vec3 uTint; uniform sampler2D uTrail; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchF; varying vec2 vWxz; varying float vBare; varying float vOpen; varying float vRockS; varying float vLake;\n" + LAKE_GLSL +
+    sh.fragmentShader = "uniform vec3 uTint; uniform sampler2D uTrail; uniform vec2 uWO; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchF; varying vec2 vWxz; varying float vBare; varying float vOpen; varying float vRockS; varying float vLake;\n" + LAKE_GLSL +
       snowFieldGLSL() +
       sh.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       float fdSh = 1.0;
@@ -1264,7 +1274,7 @@ function buildFar() {
       // triangles into ragged scree patches (fdRock also keeps the drift relief and sky sheen off the rock)
       float fdRock = 1.0 - smoothstep(0.15, 0.45, vRockS + (fdN(vWxz * 0.07) * 0.6 + fdN(vWxz * 0.2) * 0.4 - 0.5) * 1.1);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.26, 0.28), fdRock);
-      float tr = texture2D(uTrail, (vWxz + ${HALF}.0) / ${WORLD}.0).r;
+      float tr = texture2D(uTrail, (vWxz - uWO + ${HALF}.0) / ${WORLD}.0).r;
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76,0.82,0.9), tr);
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86,0.89,0.93), uWet * 0.7);
       float en = fract(sin(dot(floor(vWxz / 9.0), vec2(41.31,17.83))) * 43758.5453);
@@ -4287,7 +4297,7 @@ const M2SRC = MB / WORLD, M2DISP = MS / MZOOM;
 function buildMapBg() {
   const g = mapBg.getContext("2d"), img = g.createImageData(MB, MB), st = WORLD / MB;
   for (let j = 0; j < MB; j++) for (let i = 0; i < MB; i++) {
-    const x = (i + 0.5) * st - HALF, z = (j + 0.5) * st - HALF;
+    const x = (i + 0.5) * st - HALF + WO.x, z = (j + 0.5) * st - HALF + WO.z;
     const h = groundAt(x, z), b = bioAt(x, z), o = (j * MB + i) * 4;
     // hillshade from a sun in the north-west, so ridges and gullies read as relief
     const hx = (groundAt(x + st, z) - groundAt(x - st, z)) / (2 * st), hz = (groundAt(x, z + st) - groundAt(x, z - st)) / (2 * st);
@@ -4314,9 +4324,9 @@ function drawMap() {
   mctx.save();
   const ang = P.yaw + Math.PI;                                          // heading-up
   mctx.translate(R, R); mctx.rotate(ang); mctx.scale(k, k);
-  mctx.translate(-(P.x + HALF) * M2SRC, -(P.z + HALF) * M2SRC);
+  mctx.translate(-gU(P.x) * M2SRC, -gV(P.z) * M2SRC);
   mctx.drawImage(mapBg, 0, 0); if (MELT.ovOn && MELT.kq > 0) mctx.drawImage(MELT.ov, 0, 0, MB, MB); mctx.drawImage(mapTrail, 0, 0);
-  if (GS.groomJob) { const r = 2.6 / k; for (const p of GS.groomJob.pts) { mctx.fillStyle = p.done ? "#6fd08c" : "#ff8a3a"; mctx.beginPath(); mctx.arc((p.x + HALF) * M2SRC, (p.z + HALF) * M2SRC, r, 0, 6.283); mctx.fill(); } }
+  if (GS.groomJob) { const r = 2.6 / k; for (const p of GS.groomJob.pts) { mctx.fillStyle = p.done ? "#6fd08c" : "#ff8a3a"; mctx.beginPath(); mctx.arc(gU(p.x) * M2SRC, gV(p.z) * M2SRC, r, 0, 6.283); mctx.fill(); } }
   mctx.restore();
   // what's ahead: a soft cone up the middle
   const grd = mctx.createLinearGradient(R, R, R, 0);
@@ -4399,7 +4409,7 @@ function drawMap() {
   }
 }
 function markMap() {
-  const px = (P.x + HALF) * M2SRC, pz = (P.z + HALF) * M2SRC;
+  const px = gU(P.x) * M2SRC, pz = gV(P.z) * M2SRC;
   if (lastMark && Math.hypot(px - lastMark[0], pz - lastMark[1]) < 0.6) return;
   if (lastMark && P.gnd) { tctx.strokeStyle = "#ff5a1f"; tctx.lineWidth = 2.2; tctx.lineCap = "round"; tctx.beginPath(); tctx.moveTo(lastMark[0], lastMark[1]); tctx.lineTo(px, pz); tctx.stroke(); }
   lastMark = [px, pz];
@@ -4937,7 +4947,7 @@ function* meltSweep(kq) {
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const v = j * n + i, m0 = CT.rm0[v]; if (!m0 || kq <= 0) { CT.rm[v] = m0; continue; }
-      const g = j * rk * GN + i * rk, x = i * rk * GRES - HALF, z = j * rk * GRES - HALF;
+      const g = j * rk * GN + i * rk, x = gX(i * rk), z = gZ(j * rk);
       const m = meltMul(x, z), base = freshG[g];
       CT.rm[v] = bio[g] === 1 && m === 0 ? 0 : base >= 0.12 && base * m < 0.07 ? m0 * 3.5 : m < 0.5 ? m0 * 1.4 : m0;
     }
@@ -5012,9 +5022,9 @@ function* meltOverlay() {
   const N = 512, cv = MELT.ov || (MELT.ov = Object.assign(document.createElement("canvas"), { width: N, height: N })), g = cv.getContext("2d");
   const img = MELT.ovImg || (MELT.ovImg = g.createImageData(N, N)), D = img.data, st = WORLD / N;
   for (let j = 0; j < N; j++) {
-    const z = (j + 0.5) * st - HALF;
+    const z = (j + 0.5) * st - HALF + WO.z;
     for (let i = 0; i < N; i++) {
-      const x = (i + 0.5) * st - HALF, o = (j * N + i) * 4, b = bioAt(x, z);
+      const x = (i + 0.5) * st - HALF + WO.x, o = (j * N + i) * 4, b = bioAt(x, z);
       let r = 0, gg = 0, bl = 0, a = 0;
       if (b === 1 && isWater(x, z)) { r = 40; gg = 86; bl = 118; a = 220; }
       else if (b !== 3) {
@@ -5318,27 +5328,27 @@ function wxRadarTick(dt) {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); cv.style.width = W + "px"; cv.style.height = Hh + "px"; }
   const off = wxRadarOffset(), H = GS.hour + off, T = CAL.abs(H);
   // the view: the whole peninsula, centred, letterboxed to the box
-  const sz = WORLD * Math.max(1, Hh / W), sx = sz * W / Hh, x0 = -sx / 2, z0 = -sz / 2;
+  const sz = WORLD * Math.max(1, Hh / W), sx = sz * W / Hh, x0 = WO.x - sx / 2, z0 = WO.z - sz / 2;
   const g = cv.getContext("2d"), w2c0 = tabView(g, cv.width, cv.height, x0, z0, sx, sz);
   g.save(); g.scale(dpr, dpr); const w2c = (x, z) => { const [a, b] = w2c0(x, z); return [a / dpr, b / dpr]; };
   // the storm field
   const N = WXR.N, img = WXR.img || (WXR.img = document.createElement("canvas")); if (img.width !== N) img.width = img.height = N;
   const ig = img.getContext("2d"), id = WXR.buf || (WXR.buf = ig.createImageData(N, N)), px = id.data;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const x = -HALF + (i + 0.5) / N * WORLD, z = -HALF + (j + 0.5) / N * WORLD; let v = WX.at(x, z, H);
+    const x = WO.x - HALF + (i + 0.5) / N * WORLD, z = WO.z - HALF + (j + 0.5) / N * WORLD; let v = WX.at(x, z, H);
     const f = WX.f; if (v > 0.1 && f) { const u = x * f.dx + z * f.dz - f.v * (T - f.t0), w = -x * f.dz + z * f.dx; v *= 1 + 0.22 * wxrNoise(u / 900, w / 900) + 0.1 * wxrNoise(u / 330 + 17, w / 330); }
     const c = wxrColor(v), o = (j * N + i) * 4;
     if (c) { px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = c[3] * 255; } else px[o + 3] = 0;
   }
   ig.putImageData(id, 0, 0);
-  const [ax, ay] = w2c(-HALF, -HALF), [bx, by] = w2c(HALF, HALF);
+  const [ax, ay] = w2c(WO.x - HALF, WO.z - HALF), [bx, by] = w2c(WO.x + HALF, WO.z + HALF);
   g.imageSmoothingEnabled = true; g.drawImage(img, ax, ay, bx - ax, by - ay);
   // each front's peak line, as a weather-map front with triangles pointing the way it moves
   if (!(WX.force && H < WX.force.until)) {
     const D = Math.floor(T / 24);
     for (let d = D - 2; d <= D + 1; d++) for (const f of WX.dayFronts(d)) {
-      const c = f.v * (T - f.t0); if (f.s * sstep(13, 15, T) < 0.2 || Math.abs(c) > HALF * 1.5) continue;   // (no weather on a new game's first afternoon: WX.atT's grace)   // peak line: x*dx + z*dz = c
-      const mx = f.dx * c, mz = f.dz * c, tx = -f.dz, tz = f.dx, ext = WORLD * 0.75;
+      const c = f.v * (T - f.t0), cw = c - (WO.x * f.dx + WO.z * f.dz); if (f.s * sstep(13, 15, T) < 0.2 || Math.abs(cw) > HALF * 1.5) continue;   // (no weather on a new game's first afternoon: WX.atT's grace)   // peak line: x*dx + z*dz = c
+      const mx = WO.x + f.dx * cw, mz = WO.z + f.dz * cw, tx = -f.dz, tz = f.dx, ext = WORLD * 0.75;   /* the line's point nearest the window's middle */
       const [p0x, p0y] = w2c(mx - tx * ext, mz - tz * ext), [p1x, p1y] = w2c(mx + tx * ext, mz + tz * ext);
       g.save(); g.beginPath(); g.rect(ax, ay, bx - ax, by - ay); g.clip();
       g.strokeStyle = "rgba(40,30,120,.85)"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(p0x, p0y); g.lineTo(p1x, p1y); g.stroke();
@@ -6783,7 +6793,7 @@ function routeGroom(a, b) {
   let hit = 0;
   for (let i = 1; i < n; i++) {
     const t = i / n, x = lerp(a.x, b.x, t), z = lerp(a.z, b.z, t);
-    const tx = clamp(((x + HALF) / px) | 0, 0, TR - 1), tz = clamp(((z + HALF) / px) | 0, 0, TR - 1);
+    const tx = clamp((gU(x) / px) | 0, 0, TR - 1), tz = clamp((gV(z) / px) | 0, 0, TR - 1);
     let v = 0;
     for (let j = -2; j <= 2 && v < 70; j++) for (let k = -2; k <= 2 && v < 70; k++) {
       const sx = clamp(tx + k, 0, TR - 1), sz = clamp(tz + j, 0, TR - 1);
@@ -7634,7 +7644,7 @@ const CT_REF = 700, CT_KM = CT_REF * 1000 / WORLD, CT_INK = "#1f1a14", CT_PAPER 
 const CT_SANS = "'Barlow Semi Condensed', 'Arial Narrow', sans-serif", CT_SERIF = "'Barlow Semi Condensed', 'Arial Narrow', sans-serif", CT_SEA_INK = "#2e4b63";
 const CT_LEVELS = [], CT_WATER = [-27, -20, -14, -9, -5, 0];
 for (let h = 25; h <= 450; h += 25) CT_LEVELS.push(h);
-const ctX = v => (v + HALF) * CT_REF / WORLD;                     // world metres -> chart units (0..700)
+const ctX = x => gU(x) * CT_REF / WORLD, ctZ = z => gV(z) * CT_REF / WORLD;   // world metres -> chart units (0..700) across the window
 // marching squares: every crossing of every level through an n x n field, as loose segments in grid units
 function ctMarch(F, n, levels) {
   const out = levels.map(() => []), L = levels.length, bot = levels[0], top = levels[L - 1], q = new Float64Array(8);
@@ -7686,11 +7696,11 @@ function ctBuild() {
 }
 function ctNode(x, z) {                                           // nearest route node on dry land
   const n = CT.RN, st = WORLD / (n - 1);
-  const i0 = clamp(Math.round((x + HALF) / st), 0, n - 1), j0 = clamp(Math.round((z + HALF) / st), 0, n - 1);
+  const i0 = clamp(Math.round(gU(x) / st), 0, n - 1), j0 = clamp(Math.round(gV(z) / st), 0, n - 1);
   let best = j0 * n + i0, bd = 1e9;
   for (let r = 0; r <= 3 && bd === 1e9; r++) for (let j = j0 - r; j <= j0 + r; j++) for (let i = i0 - r; i <= i0 + r; i++) {
     if (i < 0 || j < 0 || i >= n || j >= n || !CT.rm[j * n + i]) continue;
-    const d = Math.hypot(i * st - HALF - x, j * st - HALF - z); if (d < bd) { bd = d; best = j * n + i; }
+    const d = Math.hypot(i * st - HALF + WO.x - x, j * st - HALF + WO.z - z); if (d < bd) { bd = d; best = j * n + i; }
   }
   return best;
 }
@@ -7739,7 +7749,7 @@ function ctPath(site) {
   const n = CT.RN, st = WORLD / (n - 1), end = ctNode(site.x, site.z);
   let P = [];
   const unreach = !(CT.dist[end] < Infinity);
-  if (!unreach) for (let v = end; v >= 0; v = CT.par[v]) P.push([(v % n) * st - HALF, ((v / n) | 0) * st - HALF]);
+  if (!unreach) for (let v = end; v >= 0; v = CT.par[v]) P.push([(v % n) * st - HALF + WO.x, ((v / n) | 0) * st - HALF + WO.z]);
   P.reverse();
   if (P.length < 2) P = [[depot.x, depot.z], [site.x, site.z]];
   P[0] = [depot.x, depot.z]; P[P.length - 1] = [site.x, site.z];
@@ -7766,9 +7776,9 @@ function ctRaster(g, S) {
   let seed = 0x2545F491;
   const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
   for (let py = 0; py < S; py++) {
-    const z = (py + 0.5) * k - HALF, j = clamp(Math.round((z + HALF) / GRES), 0, GN - 1), v = (py + 0.5) * ref, row = Math.floor(v / 3.1), sv = v - row * 3.1, off = (row & 1) * 1.55;
+    const z = (py + 0.5) * k - HALF + WO.z, j = clamp(Math.round(gV(z) / GRES), 0, GN - 1), v = (py + 0.5) * ref, row = Math.floor(v / 3.1), sv = v - row * 3.1, off = (row & 1) * 1.55;
     for (let px = 0; px < S; px++) {
-      const x = (px + 0.5) * k - HALF, i = clamp(Math.round((x + HALF) / GRES), 0, GN - 1), b = bio[j * GN + i], o = (py * S + px) * 4;
+      const x = (px + 0.5) * k - HALF + WO.x, i = clamp(Math.round(gU(x) / GRES), 0, GN - 1), b = bio[j * GN + i], o = (py * S + px) * 4;
       let r, gg, bb;
       if (b === 3) { const dp = clamp(-ground[j * GN + i] / 70, 0, 1); r = 46 - 9 * dp; gg = 75 - 11 * dp; bb = 99 - 10 * dp; }
       else if (b === 1) { r = 201; gg = 221; bb = 230; }
@@ -7822,7 +7832,7 @@ function ctSymbols(g, u, compact) {
     g.restore();
   }
   for (const t of TURBINES) {
-    const x = ctX(t.x), y = ctX(t.z);
+    const x = ctX(t.x), y = ctZ(t.z);
     g.save(); g.translate(x, y);
     g.globalAlpha = 0.85; g.fillStyle = CT_PAPER; g.beginPath(); g.arc(0, 0, u(3.9), 0, 6.2832); g.fill(); g.globalAlpha = 1;
     g.strokeStyle = CT_INK; g.lineWidth = u(0.9); g.lineCap = "round"; g.beginPath();
@@ -7832,8 +7842,8 @@ function ctSymbols(g, u, compact) {
   }
   for (const s of SITES) {
     if (s.x === undefined) continue;
-    const x = ctX(s.x), y = ctX(s.z);
-    if (s.type === "depot") { ctDot(g, x, y, u(3.3), CT_INK, u(2.4)); ctSquare(g, ctX(garageSite.x), ctX(garageSite.z), u(4), u(2)); }
+    const x = ctX(s.x), y = ctZ(s.z);
+    if (s.type === "depot") { ctDot(g, x, y, u(3.3), CT_INK, u(2.4)); ctSquare(g, ctX(garageSite.x), ctZ(garageSite.z), u(4), u(2)); }
     else if (s.type === "relay") {
       g.save(); g.translate(x, y); g.fillStyle = CT_PAPER; g.globalAlpha = 0.9; g.beginPath(); g.arc(0, 0, u(6.8), 0, 6.2832); g.fill(); g.globalAlpha = 1;
       g.strokeStyle = CT_INK; g.lineWidth = u(1); g.lineCap = "round"; g.beginPath();
@@ -7846,13 +7856,13 @@ function ctSymbols(g, u, compact) {
   }
   for (const v of LOOKOUTS) {                                   // aurora viewpoints: a survey triangle and an italic name
     if (v.x === undefined) continue;
-    const x = ctX(v.x), y = ctX(v.z);
+    const x = ctX(v.x), y = ctZ(v.z);
     g.fillStyle = CT_INK; g.beginPath(); g.moveTo(x, y - u(4.2)); g.lineTo(x - u(3.8), y + u(2.8)); g.lineTo(x + u(3.8), y + u(2.8)); g.closePath(); g.fill();
     if (!compact) ctText(g, v.name, x + u(6), y + u(3.5), `italic 500 ${u(11)}px ${CT_SERIF}`, "#3d3024", CT_PAPER, u(3), "left", "0px", true);
   }
   for (const s of SITES) {
     const L = CT_LBL[s.id]; if (!L || s.x === undefined) continue;
-    const x = ctX(s.x) + u(L.dx), y = ctX(s.z) + u(L.dy), wet = !!L.wet;
+    const x = ctX(s.x) + u(L.dx), y = ctZ(s.z) + u(L.dy), wet = !!L.wet;
     const f = L.key ? `600 ${u(11)}px ${CT_SANS}` : `600 ${u(10)}px ${CT_SANS}`;
     ctText(g, L.t, x, y, f, wet ? CT_PAPER : L.key ? "#2a2119" : "#5e4d3c", wet ? CT_SEA_INK : CT_PAPER, u(3), L.al, L.key ? "0.14em" : "0.12em", true);
     if (L.d && !compact) ctText(g, L.d, x, y + u(12.5), `italic 500 ${u(13)}px ${CT_SERIF}`, "#3d3024", CT_PAPER, u(3), L.al, "0px", true);
@@ -8404,9 +8414,9 @@ function tabDash(dt) {
   g.fillStyle = "#0d1822"; g.fillRect(0, 0, W, H);
   g.beginPath(); g.rect(0, top, W, H - top); g.clip();
   const cx = W / 2, cy = top + (H - top) * 0.66, span = 520, k = W / span, ang = P.yaw + Math.PI;
-  g.save(); g.translate(cx, cy); g.rotate(ang); g.scale(k / M2SRC, k / M2SRC); g.translate(-(P.x + HALF) * M2SRC, -(P.z + HALF) * M2SRC);
+  g.save(); g.translate(cx, cy); g.rotate(ang); g.scale(k / M2SRC, k / M2SRC); g.translate(-gU(P.x) * M2SRC, -gV(P.z) * M2SRC);
   g.drawImage(mapBg, 0, 0); if (MELT.ovOn && MELT.kq > 0) g.drawImage(MELT.ov, 0, 0, MB, MB); g.drawImage(mapTrail, 0, 0);
-  if (GS.groomJob) { const r = 2.4 * M2SRC / k; for (const p of GS.groomJob.pts) { g.fillStyle = p.done ? "#6fd08c" : "#ff8a3a"; g.beginPath(); g.arc((p.x + HALF) * M2SRC, (p.z + HALF) * M2SRC, r, 0, 6.283); g.fill(); } }
+  if (GS.groomJob) { const r = 2.4 * M2SRC / k; for (const p of GS.groomJob.pts) { g.fillStyle = p.done ? "#6fd08c" : "#ff8a3a"; g.beginPath(); g.arc(gU(p.x) * M2SRC, gV(p.z) * M2SRC, r, 0, 6.283); g.fill(); } }
   g.restore();
   const cA = Math.cos(ang), sA = Math.sin(ang), toS = (x, z) => { const dx = (x - P.x) * k, dz = (z - P.z) * k; return [cx + dx * cA - dz * sA, cy + dx * sA + dz * cA]; };
   const pin = (x, z, col, ring) => {
@@ -8637,7 +8647,7 @@ function tabPaper() {
 function tabView(g, W, H, x0, z0, sx, sz) {
   const p = tabPaper(), k = p ? p.width / WORLD : 1;
   g.fillStyle = "#2e4b63"; g.fillRect(0, 0, W, H);
-  if (p) { g.imageSmoothingEnabled = true; g.drawImage(p, (x0 + HALF) * k, (z0 + HALF) * k, sx * k, sz * k, 0, 0, W, H); }
+  if (p) { g.imageSmoothingEnabled = true; g.drawImage(p, gU(x0) * k, gV(z0) * k, sx * k, sz * k, 0, 0, W, H); }
   return (x, z) => [(x - x0) / sx * W, (z - z0) / sz * H];
 }
 /* where "you" are on the tablet's chart: the walker while on foot (P is then the vehicle you left), else the vehicle you're in */
@@ -8961,7 +8971,7 @@ TABLET.register({
     const box = cv.parentElement, dpr = Math.min(2, devicePixelRatio || 1), W = box.clientWidth, H = box.clientHeight; if (W < 40 || H < 40) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const c = this.cam, sz = clamp(c.s * (1 + 0.45 * this.bump), 160, WORLD * 0.98), sx = sz * W / H;
-    const cx = sx >= WORLD ? 0 : clamp(c.x, -HALF + sx / 2, HALF - sx / 2), cz = clamp(c.z, -HALF + sz / 2, HALF - sz / 2);
+    const cx = sx >= WORLD ? WO.x : clamp(c.x, WO.x - HALF + sx / 2, WO.x + HALF - sx / 2), cz = clamp(c.z, WO.z - HALF + sz / 2, WO.z + HALF - sz / 2);
     const g = cv.getContext("2d"), w0 = tabView(g, cv.width, cv.height, cx - sx / 2, cz - sz / 2, sx, sz), sc = H / sz * 10;
     g.save(); g.scale(dpr, dpr); const w2c = (x, z) => { const [a, b] = w0(x, z); return [a / dpr, b / dpr]; };
     const r = this.cur(), hot = new Set(), RV = pbEase(this.rv), pop = 0.55 + 0.45 * clamp(this.rv * 2.5, 0, 1);
@@ -9040,7 +9050,7 @@ TABLET.register({
         const r = this.cv.getBoundingClientRect(), relX = e.clientX - r.left, relY = e.clientY - r.top;
         if (relX >= 0 && relY >= 0 && relX <= r.width && relY <= r.height) {
           const { ox, oz, sx, sz, W, H } = this._mv;
-          WP.x = clamp(ox + relX / W * sx, -HALF, HALF); WP.z = clamp(oz + relY / H * sz, -HALF, HALF);
+          WP.x = clamp(ox + relX / W * sx, WO.x - HALF, WO.x + HALF); WP.z = clamp(oz + relY / H * sz, WO.z - HALF, WO.z + HALF);
           toast("Marker set. The compass points to it until you clear it, track a job, or a rescue comes in.", "info");
           this.syncHint();
         }
@@ -9072,8 +9082,8 @@ TABLET.register({
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px"; }
     const zoomedIn = this.span < MAP_SPAN_MAX * 0.9, sz = this.span, sx = sz * W / H;   // near MAP_SPAN_MAX: the whole peninsula, centred, no pan
     const me = tabMe();                                                            // you: the walker on foot, else the vehicle you're in
-    const cx = zoomedIn ? clamp(me.x + this.panX, -HALF + sx / 2, HALF - sx / 2) : 0, cz = zoomedIn ? clamp(me.z - sz * 0.05 + this.panZ, -HALF + sz / 2, HALF - sz / 2) : 0;
-    const ox = !zoomedIn && sx > WORLD ? -sx / 2 : cx - sx / 2, oz = cz - sz / 2;
+    const cx = zoomedIn ? clamp(me.x + this.panX, WO.x - HALF + sx / 2, WO.x + HALF - sx / 2) : WO.x, cz = zoomedIn ? clamp(me.z - sz * 0.05 + this.panZ, WO.z - HALF + sz / 2, WO.z + HALF - sz / 2) : WO.z;
+    const ox = !zoomedIn && sx > WORLD ? WO.x - sx / 2 : cx - sx / 2, oz = cz - sz / 2;
     this._mv = { ox, oz, sx, sz, W, H, zoomedIn };                                 // cached for the pointer handlers (world coords from a screen tap/drag)
     const g = cv.getContext("2d"), w2c0 = tabView(g, cv.width, cv.height, ox, oz, sx, sz), span = sz;
     g.save(); g.scale(dpr, dpr); const w2c = (x, z) => { const [a, b] = w2c0(x, z); return [a / dpr, b / dpr]; }, sc = H / span * 10;   // px per 10 m
@@ -9140,7 +9150,7 @@ function tabSarArea(g, w2c, p, pxm) {
 // still holds (ink), is melting out (orange, dashed) or is closed (red, crossed out at the far end)
 const ROUTE_COL = { open: "#2f5a46", melting: "#d0731f", closed: "#b8321f" };
 function tabMelt(g, w2c, sc) {
-  if (MELT.ov && MELT.ovOn) { const [x0, y0] = w2c(-HALF, -HALF), [x1, y1] = w2c(HALF, HALF); g.save(); g.imageSmoothingEnabled = true; g.globalAlpha = 0.9; g.drawImage(MELT.ov, x0, y0, x1 - x0, y1 - y0); g.restore(); }
+  if (MELT.ov && MELT.ovOn) { const [x0, y0] = w2c(WO.x - HALF, WO.z - HALF), [x1, y1] = w2c(WO.x + HALF, WO.z + HALF); g.save(); g.imageSmoothingEnabled = true; g.globalAlpha = 0.9; g.drawImage(MELT.ov, x0, y0, x1 - x0, y1 - y0); g.restore(); }
   for (const s of SITES) {
     const st = MELT.route[s.id], r = CT.routes[s.id]; if (!st || !r || (s.type === "home" && sc < 1.2)) continue;
     g.save(); g.strokeStyle = ROUTE_COL[st]; g.globalAlpha = st === "open" ? 0.55 : 0.9; g.lineWidth = st === "open" ? 1.4 : 2.2; g.setLineDash(st === "melting" ? [7, 5] : st === "closed" ? [2, 5] : []);
@@ -14783,8 +14793,8 @@ function updNpcs(dt) {
     stampAt(n.x, n.z, fx, fz);
     markTrail(n.x, n.z, true);
     if (!n.mark || Math.hypot(n.x - n.mark[0], n.z - n.mark[1]) > 4) {
-      const px = (n.x + HALF) * M2SRC, pz = (n.z + HALF) * M2SRC;
-      if (n.mark) { tctx.strokeStyle = n.colour; tctx.globalAlpha = 0.6; tctx.lineWidth = 1.8; tctx.beginPath(); tctx.moveTo((n.mark[0] + HALF) * M2SRC, (n.mark[1] + HALF) * M2SRC); tctx.lineTo(px, pz); tctx.stroke(); tctx.globalAlpha = 1; }
+      const px = gU(n.x) * M2SRC, pz = gV(n.z) * M2SRC;
+      if (n.mark) { tctx.strokeStyle = n.colour; tctx.globalAlpha = 0.6; tctx.lineWidth = 1.8; tctx.beginPath(); tctx.moveTo(gU(n.mark[0]) * M2SRC, gV(n.mark[1]) * M2SRC); tctx.lineTo(px, pz); tctx.stroke(); tctx.globalAlpha = 1; }
       n.mark = [n.x, n.z];
     }
     n.y = surf(n.x, n.z);
@@ -16864,7 +16874,7 @@ function helpCall() {
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   let to, from;
   if (sea) { const sh = nearestShore(P.x, P.z); HELP.shore = sh; const ix = Math.cos(sh[2]), iz = Math.sin(sh[2]); to = [sh[0] + ix * 9, sh[1] + iz * 9]; from = [to[0] + ix * speed * (eta - 7), to[1] + iz * speed * (eta - 7)]; }
-  else { to = [P.x - fx * 12, P.z - fz * 12]; from = null; for (let k = 0; k < 12 && !from; k++) { const a = Math.random() * 6.28, d = speed * (eta - 5), px = to[0] + Math.cos(a) * d, pz = to[1] + Math.sin(a) * d; if (!isSea(px, pz) && Math.abs(px) < HALF - 100 && Math.abs(pz) < HALF - 100) from = [px, pz]; } if (!from) from = [to[0] + 60, to[1] + 60]; }
+  else { to = [P.x - fx * 12, P.z - fz * 12]; from = null; for (let k = 0; k < 12 && !from; k++) { const a = Math.random() * 6.28, d = speed * (eta - 5), px = to[0] + Math.cos(a) * d, pz = to[1] + Math.sin(a) * d; if (!isSea(px, pz) && inWorld(px, pz, 100)) from = [px, pz]; } if (!from) from = [to[0] + 60, to[1] + 60]; }
   if (isSea(from[0], from[1]) || outWorld(from[0], from[1], 80)) {      // never start them in the water or off the map
     const sh = nearestShore(to[0], to[1]); from = [sh[0] + Math.cos(sh[2]) * 25, sh[1] + Math.sin(sh[2]) * 25];
   }
