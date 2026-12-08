@@ -22,6 +22,59 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-08 12:19 — 16.3b2a where the window boots and where it may go: the proving ground's square starts round its landing, the land has an edge the window stops at, the trigger's question is answered (nothing in play asks it yet); script v337 (G4) — 8697d60
+
+Lane A. Triage: report 0597 (4.1b gritter, weekpay, statements re-run on v335: all hold; its one finding is the
+known load flake of `x4_gritter` with twelve other Chromes running, no FAIL lines captured, nothing to fix). No
+BLOCKER or BUG, so the pass took the next unticked slice, 16.3b2, and split it in two in EXPANSION.md: 16.3b2a
+(this) and 16.3b2b (the trigger in play with the staged strip, and the far line). Why the split: the boot origin
+moves every proving-ground test's window and wants to land alone, and a trigger without the staged strip would be
+a half-second freeze in play.
+
+**Built** (tracklayer.js, block comment "where the window boots and where it may go"; tlx-boats.js v15):
+- `windowHome()` at the top of `boot()`: a streamed land's `WO` is the 2048 m chunk nearest its landing, clamped to
+  the land. The proving ground boots at (-2048, 0); its landing, (-2870, -8), is 822 m from the window's middle
+  (it was 2.7 km, 1.2 km from the west edge). The shader's origin and the sea's plane are set after `buildFar`.
+- `RG.extent` means half the land's side round (0, 0): the proving ground's is 8192 (16 km), the Nordkinn's `HALF`.
+  `windowLim()`; `windowMove(dcx, dcz, any)` refuses a move past it (`any` is the tests' own, so x16_window's far
+  jumps still try the mover's arithmetic anywhere).
+- `windowWant(x, z)`: decision 3's trigger as a question. `WIN.edge` 1536, `WIN.hold` for tests.
+- `api.world.extent`, `.stream`, `.onWindow(fn)`; `windowMove` calls the listeners last. The boat kind fills its
+  sea again and drops the jetties' distance fields.
+- The rock, log, birch and boulder scatters add `WO` (+ 0 at home), so the proving ground's rocks stand in the
+  window as booted.
+
+**Numbers** (`x16_home.mjs`, 32 checks, all ok): the Nordkinn's fingerprint, limit 0, nothing wanted, refusals;
+the proving ground canonical as booted at (-2048, 0) (0 values differ), 0 of 6,513 obstacles outside the window;
+refused past the west and south limits five ways, canonical in the south-west corner; a point walked 7.5 km east
+and back: 3 moves each way at 374-616 ms a move (one call each, headless, twelve other Chromes running), the
+ground under it identical across every move and at 151 places on the return; the sea's fill 100,941 -> 166,477 ->
+100,941 cells with the jetty's end on it throughout; 62 m ridden from the landing, no page error.
+Stills looked at (`tlloop/a163b2a/s1/`): the landing and the fell 700 m from the new east edge: whole snow, no
+hole, seam or sea plane showing.
+
+**Tests changed**: `x16_window.mjs` asserts the new boot origin, then moves the window to (0, 0) by hand and holds
+it there for its tours (they are written round (0, 0)); its `__mv` passes `any`.
+
+**Gate** (two `gate.sh` runs side by side, twelve other lanes' Chromes alive): smoke and x1_save exit 0, fails 0,
+page errors none in both; exit 0, fails 0 for x16_home (run alone first), x16_window, x16_proving, x16_landing,
+x16_boats, x16_fine, x16_origin, x16_rasters, x16_tlxedge, x16_buckets, x16_region, x16_ways, x16_words, x16_audit,
+x16_sysaudit, x16_machines, x16_travel, x16_carry2, x16_carryblade, x16_carryboat, x16_leave, x16_leave_bonds,
+x16_loadretry, x16_longway, x16_monday, x16_books, x16_awaylamp, x16_awayrecord, x16_awayroads, x16_awaytrails.
+x16_carry failed one line in the gate on the harness flake (seven scripts `ERR_CONNECTION_RESET` on its second
+reload) and passed alone, 42 ok, page errors none. Not run: the `*_beta` scenarios and the milestones outside 16.
+The rebase before landing pulled two playtest reports only (0598, 0599), no code.
+
+**What a player loses until 16.3b2b**: 2 km of the proving ground's fell to the east (the loaded square ends at
+x 2048). Only the mod menu's Travel page reaches that land.
+
+**Found, not fixed here**: three chunk moves fit east of the landing in a 16 km land, not four: 16.3b2b's assert
+is rewritten to 7.5 km and three moves. A toast in the proving ground says "The garage sells warmer kit" (there
+is no garage there): for 16.5's words regression. `soundRecords` still reads "off the land" as the loaded
+square: 16.3b3, with the parked records.
+
+**Next**: 16.3b2b, the trigger in play and the staged strip (`x16_stream.mjs`).
+
 ## 2026-12-08 11:15 — 16.3b1 the window moves, by hand: windowMove slides the loaded square a chunk at a time and the land is the same land (no change in play); script v336 (G4) — 1f0760d
 
 Lane A. Triage: reports 0594 (4.2 plow customers after the origin refactor: holds), 0595 (the 0592 #3 fix: fixed;
