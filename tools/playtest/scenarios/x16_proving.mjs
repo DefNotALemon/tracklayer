@@ -47,7 +47,7 @@ const a = await J(`({ rg: RG.id, region: TLX.region(), saved: TLX.regionSaved(),
 console.log("1", JSON.stringify(a));
 ok(a.rg === "proving" && a.region === "proving" && a.saved === "proving" && a.apiId === "proving" && a.started, "1 it is the proving ground on the booted row, on TLX and on the api's world, and the game is running");
 ok(a.ids.length === 2 && a.ids.indexOf("nordkinn") >= 0 && a.ids.indexOf("proving") >= 0, "1 the table has two rows (" + a.ids.join(", ") + ")");
-ok(Object.values(a.build).every(v => v === false) && a.stream === false, "1 its row wants none of the Nordkinn's builders (" + Object.keys(a.build).join(", ") + ")");
+ok(Object.values(a.build).every(v => v === false) && a.stream === true, "1 its row wants none of the Nordkinn's builders (" + Object.keys(a.build).join(", ") + ") and is streamed (since 16.3b1: its window may move)");
 ok(a.cash === 4321 && a.delivered === 2, "1 the rider's cash and deliveries came along");
 
 // 2: the land

@@ -49,6 +49,8 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
    their fine-cell sums `(x + world.half) / world.cell` are absolute indices and stay.
    NOT yet through here: the prop scatter (16.3b replaces it with per-chunk props). */
 const WO = { x: 0, z: 0 };
+// the moving window (16.3b1, block comment "the window moves"): its step, how often it has moved, the last move's cost, the ground edits to lay again
+const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null };
 /* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
    YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
    floor((x + HALF) / size), absolute like a fine cell's index: they never move with WO, so a moved window leaves every
@@ -153,7 +155,7 @@ const REGIONS = {
      lakes, and none of the Nordkinn's builders. Its one place is the landing. Never offered in normal play: the only
      way in is a save whose x.region says "proving" (the harness; 16.2 adds the mod menu's Travel page). */
   proving: {
-    id: "proving", name: "The proving ground", lat: 62, stream: false, extent: HALF, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
+    id: "proving", name: "The proving ground", lat: 62, stream: true /* its window may move (16.3b1: windowMove; nothing in play moves it yet) */, extent: HALF, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
     land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
@@ -215,7 +217,9 @@ function landingSpot(sx, sz, R) {
    in 19 s (the old shelf up the fell was 3.3 in a hundred, just inside what the track holds). Every ground node within
    r0 of (cx, cz) is set to h, blended back to the fell's own shape by r1; the sea's nodes are left alone. Called from
    a region's sites function, which runs after genWorld and before anything is built or the far terrain is baked. */
-function benchGround(cx, cz, h, r0, r1) {
+function benchGround(cx, cz, h, r0, r1) { const e = { cx, cz, h, r0, r1 }; WIN.edits.push(e); benchApply(e); }
+function benchApply(e) {
+  const cx = e.cx, cz = e.cz, h = e.h, r0 = e.r0, r1 = e.r1;
   const i0 = Math.max(0, Math.floor(gU(cx - r1) / GRES)), i1 = Math.min(GN - 1, Math.ceil(gU(cx + r1) / GRES)), j0 = Math.max(0, Math.floor(gV(cz - r1) / GRES)), j1 = Math.min(GN - 1, Math.ceil(gV(cz + r1) / GRES));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const k = j * GN + i, w = 1 - sstep(r0, r1, Math.hypot(gX(i) - cx, gZ(j) - cz));
@@ -351,16 +355,33 @@ const isSea = (x, z) => bioAt(x, z) === 3;
 function genWorld() {
   const landF = RG.land, baseH = RG.base, LAKES = RG.lakes, WD = RG.woods;   // the booted region's own (16.1a); the Nordkinn's are the functions of these names
   lakeId.fill(0); lakeT.fill(0);   // (16.3a1) the loop below only writes a lake's nodes: a second run from another origin must not keep the first one's
-  for (let j = 0; j < LGN; j++) for (let i = 0; i < LGN; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF + WO.x, j * LGRES - HALF + WO.z); landG[k + 1] = LF.lobe; }
+  genLand(0, LGN - 1, 0, LGN - 1);
   for (const L of LAKES) {
     let lv = baseH(L.x, L.z);
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; lv = Math.min(lv, baseH(L.x + Math.cos(a) * L.r * 1.1, L.z + Math.sin(a) * L.r * 1.1)); }
     L.lv = lv - 2; L.ok = lv > 14;                                     // a lake that would sit in the sea is skipped
   }
-  for (let j = 0; j < GN; j++) {
+  genGround(0, GN - 1, 0, GN - 1);
+  genSnow(0, GN - 1, 0, GN - 1);
+}
+/* genWorld's three passes, each over a rectangle of its grid's nodes (inclusive; 16.3b1). genWorld runs each over the
+   whole square, in the order and with the arithmetic it always had (the Nordkinn's fingerprint holds); windowMove runs
+   them over the strip a moved window uncovers. genLand: the coast field on its 16 m grid. genGround: height, sea, lake
+   ice (it clears the node's lake bytes itself). genSnow: the winter snowpack and the birch wood, from the node's height
+   and the slope to its four neighbours (one-sided at the square's edge, which is why a node that was on an edge, or
+   comes to lie on one, is done again after a move); a node it marked as wood before is open fell again until it says
+   otherwise, so a second run over the same nodes gives what the first gave. */
+function genLand(i0, i1, j0, j1) {
+  const landF = RG.land;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF + WO.x, j * LGRES - HALF + WO.z); landG[k + 1] = LF.lobe; }
+}
+function genGround(i0, i1, j0, j1) {
+  const baseH = RG.base, LAKES = RG.lakes;
+  for (let j = j0; j <= j1; j++) {
     const z = gZ(j);
-    for (let i = 0; i < GN; i++) {
+    for (let i = i0; i <= i1; i++) {
       const x = gX(i);
+      lakeId[j * GN + i] = 0; lakeT[j * GN + i] = 0;
       let h = baseH(x, z), b = 0;
       if (h < SEA) b = 3;
       else for (let li = 0; li < LAKES.length; li++) {
@@ -379,10 +400,14 @@ function genWorld() {
       ground[j * GN + i] = h; bio[j * GN + i] = b;
     }
   }
-  for (let j = 0; j < GN; j++) {
+}
+function genSnow(a0, a1, b0, b1) {
+  const WD = RG.woods;
+  for (let j = b0; j <= b1; j++) {
     const z = gZ(j);
-    for (let i = 0; i < GN; i++) {
+    for (let i = a0; i <= a1; i++) {
       const x = gX(i), k = j * GN + i;
+      if (bio[k] === 2) bio[k] = 0;
       const i0 = Math.max(0, i - 1), i1 = Math.min(GN - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(GN - 1, j + 1);
       const gx = (ground[j * GN + i1] - ground[j * GN + i0]) / ((i1 - i0) * GRES);
       const gz = (ground[j1 * GN + i] - ground[j0 * GN + i]) / ((j1 - j0) * GRES);
@@ -1184,9 +1209,114 @@ function farMeshY(x, z) {
   if ((i + j) & 1) return fz >= fx ? a + (d - c) * fx + (c - a) * fz : a + (b - a) * fx + (d - b) * fz;   // split a-d
   return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);    // split b-c
 }
-function buildFar() {
-  const step = 2, n = (GN - 1) / step + 1;   // 8 m far-terrain grid
-  const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), mlt = new Float32Array(n * n * 3), mlT = new Float32Array(n * n);
+/* ---------------- the window moves (16.3b1) ----------------
+   In a streamed land (a row with stream: true; the Nordkinn's is false for good) the loaded square is a window over a
+   bigger land, and windowMove(dcx, dcz) slides it by whole chunks of WIN.step = 2048 m. World coordinates do not
+   change: only WO does, and everything that is a picture of the square is brought along.
+   What a move does, in this order:
+   1 the five node arrays and the coast grid are shifted (gridShift: the part of the square both windows hold keeps its
+     bytes) and the uncovered strip is generated by genWorld's own passes (genLand, genGround, genSnow);
+   2 so that the result does not depend on the way the window came, it is made the same, to the bit, as genWorld() run
+     afresh at the new origin followed by the land's ground edits: (a) a node on the square's east or south edge has its
+     own height (landAt's clamp there), so the line the old edge lay on and the line the new one lies on are generated
+     again; (b) a node's snow reads the slope to its neighbours, one-sided on an edge, so genSnow also runs one node
+     round everything regenerated and along all eight old and new edge lines; (c) a ground edit (WIN.edits: the
+     landing's bench, recorded by benchGround) that touches any of that is taken back to raw ground over its whole
+     rectangle and laid again;
+   3 the melt's thresholds are built again if they had been built, the far terrain's vertices are refilled in place
+     (farFill) and the sea's plane is centred under the window;
+   4 the window's rasters (block comment above rasterOrigin): the trail texture and the minimap's trail are shifted,
+     the minimap's relief, the chart's contours and route grid are rebuilt, the chart's paper and routes are dropped to
+     be redrawn when next shown, and a melt under way is swept again.
+   Left where they are, being absolute: the fine snow's chunks and their trenches, the track print, the obstacle, yard
+   and pine buckets, every site, vehicle and saved place.
+   NOT yet (16.3b2, 16.3b3): nothing in play calls this (the test and a later slice's trigger do); it is done in one
+   call (half a second to a second for one chunk in the headless test: the staged strip of decision 3 is 16.3b2); the tlx files' own grids
+   (the boat kind's sea fill) are not told; a land with lakes (a lake's level and its cells are the window's at boot);
+   the land beyond the window's edge is not drawn, so the sea's plane shows there; fine chunks and vehicles left
+   outside the window stay as they are. Returns what it did, or false where the land is not streamed. */
+function gridShift(a, n, c, di, dj) {            // a: n x n nodes of c values; new (i, j) takes old (i + di, j + dj) where the old square had one
+  const w = n * c, i0 = Math.max(0, -di), i1 = Math.min(n, n - di);
+  if (i1 <= i0) return;
+  for (let q = 0; q < n; q++) {
+    const j = dj >= 0 ? q : n - 1 - q, sj = j + dj;
+    if (sj < 0 || sj >= n) continue;
+    a.copyWithin(j * w + i0 * c, sj * w + (i0 + di) * c, sj * w + (i1 + di) * c);
+  }
+}
+function gridClear(a, n, c, di, dj) {            // zero what gridShift left stale: the nodes with no old value
+  const w = n * c;
+  for (let j = 0; j < n; j++) {
+    const sj = j + dj;
+    if (sj < 0 || sj >= n) { a.fill(0, j * w, (j + 1) * w); continue; }
+    if (di > 0) a.fill(0, j * w + Math.max(0, n - di) * c, (j + 1) * w); else if (di < 0) a.fill(0, j * w, j * w + Math.min(n, -di) * c);
+  }
+}
+function windowMove(dcx, dcz) {
+  dcx = Math.round(dcx) || 0; dcz = Math.round(dcz) || 0;
+  if (!RG.stream || (!dcx && !dcz)) return false;
+  const t0 = performance.now(), N1 = GN - 1, di = dcx * WIN.step / GRES, dj = dcz * WIN.step / GRES;
+  for (const a of [ground, freshG, bio, lakeId, lakeT]) gridShift(a, GN, 1, di, dj);
+  gridShift(landG, LGN, 2, di * GRES / LGRES, dj * GRES / LGRES);
+  WO.x += dcx * WIN.step; WO.z += dcz * WIN.step;
+  // the strips no old node covers, on each grid (rectangles of new indices, inclusive)
+  const strips = (n, d, e) => {
+    const R = [];
+    if (Math.abs(d) >= n || Math.abs(e) >= n) return [[0, n - 1, 0, n - 1]];
+    if (d > 0) R.push([n - d, n - 1, 0, n - 1]); else if (d < 0) R.push([0, -d - 1, 0, n - 1]);
+    if (e > 0) R.push([0, n - 1, n - e, n - 1]); else if (e < 0) R.push([0, n - 1, 0, -e - 1]);
+    return R;
+  };
+  for (const r of strips(LGN, di * GRES / LGRES, dj * GRES / LGRES)) genLand(r[0], r[1], r[2], r[3]);
+  const dirty = strips(GN, di, dj), snow = [], whole = dirty.length === 1 && dirty[0][1] - dirty[0][0] === N1 && dirty[0][3] - dirty[0][2] === N1;
+  const col = i => { if (i >= 0 && i <= N1) return [i, i, 0, N1]; }, row = j => { if (j >= 0 && j <= N1) return [0, N1, j, j]; };
+  const hit = (a, b) => a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
+  const grow = r => [Math.max(0, r[0] - 1), Math.min(N1, r[1] + 1), Math.max(0, r[2] - 1), Math.min(N1, r[3] + 1)];
+  if (!whole) {
+    if (di) { for (const r of [col(N1 - di), col(N1)]) if (r) dirty.push(r); for (const r of [col(-di), col(0)]) if (r) snow.push(r); }
+    if (dj) { for (const r of [row(N1 - dj), row(N1)]) if (r) dirty.push(r); for (const r of [row(-dj), row(0)]) if (r) snow.push(r); }
+  }
+  // a ground edit that touches anything done again is itself done again, whole (and may touch another: until it settles)
+  const redo = [];
+  for (let more = true; more;) {
+    more = false;
+    for (const e of WIN.edits) {
+      if (redo.includes(e)) continue;
+      const r = [Math.floor(gU(e.cx - e.r1) / GRES), Math.ceil(gU(e.cx + e.r1) / GRES), Math.floor(gV(e.cz - e.r1) / GRES), Math.ceil(gV(e.cz + e.r1) / GRES)];
+      if (r[1] < 0 || r[3] < 0 || r[0] > N1 || r[2] > N1) continue;
+      const c = [Math.max(0, r[0]), Math.min(N1, r[1]), Math.max(0, r[2]), Math.min(N1, r[3])], g = grow(c);
+      if (!whole && !dirty.some(d => hit(grow(d), g)) && !snow.some(s => hit(s, g))) continue;
+      redo.push(e); if (!whole) dirty.push(c); more = true;
+    }
+  }
+  let nodes = 0;
+  for (const r of dirty) { genGround(r[0], r[1], r[2], r[3]); nodes += (r[1] - r[0] + 1) * (r[3] - r[2] + 1); }
+  for (const r of dirty) { const g = grow(r); genSnow(g[0], g[1], g[2], g[3]); }
+  for (const r of snow) genSnow(r[0], r[1], r[2], r[3]);
+  for (const e of redo) benchApply(e);
+  // the pictures of the square
+  if (MELT.grid) { MELT.grid = false; MELT.gridG = null; for (const _ of meltGridG(false)); }
+  if (far) {
+    const G = far.geometry, A = G.attributes;
+    farFill(A.position.array, A.color.array, A.aMelt.array, A.aMeltT.array);
+    for (const k of ["position", "color", "aMelt", "aMeltT"]) { A[k].updateRange.offset = 0; A[k].updateRange.count = -1; A[k].needsUpdate = true; }
+    G.computeVertexNormals(); G.computeBoundingSphere(); if (G.boundingBox) G.computeBoundingBox();
+  }
+  if (sea) { sea.position.x = WO.x; sea.position.z = WO.z; }
+  rasterOrigin();
+  { const k = TR / WORLD * WIN.step; gridShift(trailData, TR, 4, dcx * k, dcz * k); gridClear(trailData, TR, 4, dcx * k, dcz * k); trR0 = 0; trR1 = TR - 1; trD0 = TR; trD1 = -1; trFull = true; trailDirty = true; trailTex.needsUpdate = true; }
+  { const k = MB / WORLD * WIN.step, t = WIN.tmp || (WIN.tmp = Object.assign(document.createElement("canvas"), { width: MB, height: MB })), g = t.getContext("2d");
+    g.clearRect(0, 0, MB, MB); g.drawImage(mapTrail, 0, 0); tctx.clearRect(0, 0, MB, MB); tctx.drawImage(t, -dcx * k, -dcz * k); }
+  if (ready || CT.ready) { buildMapBg(); ctBuild(); }
+  CT.rm0 = null; CT.routes = {}; CT.baseKey = ""; CT.gen = (CT.gen || 0) + 1;
+  if (MELT.kq > 0) { MELT.route = {}; MELT.ovOn = false; MELT.sweep = meltSweep(MELT.kq); }
+  MELT.moved = true;
+  WIN.n++; WIN.ms = performance.now() - t0;
+  return { x: WO.x, z: WO.z, nodes, ms: WIN.ms };
+}
+// the far terrain's vertices from the window's arrays: buildFar's fill, and a moved window's refill in place
+function farFill(pos, col, mlt, mlT) {
+  const step = 2, n = (GN - 1) / step + 1;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const gi = i * step, gj = j * step, k = gj * GN + gi, v = j * n + i;
     const d = freshG[k], b = bio[k];
@@ -1202,6 +1332,11 @@ function buildFar() {
     else if (b === 2) { r = 0.86; g = 0.85; bl = 0.86; }
     col[v * 3] = r; col[v * 3 + 1] = g; col[v * 3 + 2] = bl;
   }
+}
+function buildFar() {
+  const step = 2, n = (GN - 1) / step + 1;   // 8 m far-terrain grid
+  const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), mlt = new Float32Array(n * n * 3), mlT = new Float32Array(n * n);
+  farFill(pos, col, mlt, mlT);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
