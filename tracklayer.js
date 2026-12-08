@@ -42,7 +42,8 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
    north edge (divide by the grid's step for an index), gX / gZ a 4 m node's place, inWorld / outWorld the edge tests
    (m = a margin inside the edge). The Nordkinn is not streamed: its WO is (0, 0) for good, and `x - 0 + HALF` is the
    same float as `x + HALF`, so nothing about it moves. 16.3b moves WO (a multiple of 2048 m) in a streamed land.
-   NOT yet through here (16.3a2, 16.3a3): the fine 25 cm cells and their chunk table, the obstacle / yard / pine
+   The fine 25 cm cells keep absolute indices and take only their bounds from WO (16.3a2, "The chunk table").
+   NOT yet through here (16.3a3): the obstacle / yard / pine
    buckets, the trail, minimap, chart and weather rasters, the prop scatter, the Map's clamps, the tlx files. */
 const WO = { x: 0, z: 0 };
 function gU(x) { return x - WO.x + HALF; }
@@ -391,8 +392,34 @@ function genWorld() {
 }
 
 /* ---------------- deformable snow (sparse chunks of 32x32 cells) ---------------- */
-const CH = 32, CPR = FN / CH;
-const chunks = new Array(CPR * CPR);
+const CH = 32;
+/* The chunk table (16.3a2). A fine cell's index is ABSOLUTE: ix = round((x + HALF) / CELL) in every land and for every
+   origin, and a chunk's cx = ix >> 5 with it (both may be negative, or past the old 1024, in a land bigger than the
+   Nordkinn), so a window that moves leaves every live chunk, trench and print where it is. The table is a Map keyed by
+   the pair, ckey(cx, cz): 15 bits each after an offset, so a key stays a small integer (cx, cz within +-16384 chunks =
+   +-131 km of the Nordkinn's north-west corner; a land wider than that needs a wider key). chunkOf(cx, cz) and
+   cellChunk(ix, iz) read it (cellChunk remembers its last lookup: surf's four reads, a stamp's row of cells and the
+   patch's fill ask for the same chunk again and again, and a Map's miss costs more than an empty array slot did);
+   getChunk makes a chunk, chunkPut / chunkDrop are the only writers (never chunks.set / .delete by hand). What IS the window's: the bounds a fine index is clamped to,
+   fX0() .. fX1() / fZ0() .. fZ1() (the square's first and last cell on each axis), fClX / fClZ (clamp) and fIn(ix, iz).
+   On the Nordkinn WO is (0, 0) and they are 0 .. FN - 1 as they were written by hand before. WO must be a whole
+   number of cells (it is a multiple of 2048 m in a streamed land): the bounds are WO * FPM with no rounding, because
+   depthAt is the hottest reader after sampleG. */
+const CKO = 16384, CKW = 32768, FPM = 1 / CELL;
+const chunks = new Map();
+function ckey(cx, cz) { return (cz + CKO) * CKW + cx + CKO; }
+function chunkOf(cx, cz) { return chunks.get((cz + CKO) * CKW + cx + CKO); }
+let CKL_k = -1, CKL_c;                                             // the last pair cellChunk looked up, and what it found (a miss too)
+function cellChunk(ix, iz) { const k = ((iz >> 5) + CKO) * CKW + (ix >> 5) + CKO; if (k === CKL_k) return CKL_c; CKL_k = k; return CKL_c = chunks.get(k); }
+function chunkPut(c) { chunks.set(c.key, c); CKL_k = -1; }           // the only two writers of the table: they forget the last lookup
+function chunkDrop(c) { chunks.delete(c.key); CKL_k = -1; }
+function fX0() { return WO.x * FPM; }
+function fZ0() { return WO.z * FPM; }
+function fX1() { return WO.x * FPM + FN - 1; }
+function fZ1() { return WO.z * FPM + FN - 1; }
+function fClX(ix) { const a = WO.x * FPM; return ix < a ? a : ix > a + FN - 1 ? a + FN - 1 : ix; }
+function fClZ(iz) { const a = WO.z * FPM; return iz < a ? a : iz > a + FN - 1 ? a + FN - 1 : iz; }
+function fIn(ix, iz) { const a = WO.x * FPM, b = WO.z * FPM; return ix >= a && iz >= b && ix < a + FN && iz < b + FN; }
 const activeChunks = []; let refillIdx = 0, gameClock = 0;
 // the winter snowpack at a fine cell, before any melt
 function freshBase(ix, iz) {
@@ -444,7 +471,7 @@ const YARDS = [], DRIFTS = [], YARD_K = 0.85, YARD_FALL = 6, LANE_FALL = 2.5, ya
 // YARDS bucketed on a 64 m grid, so a chunk only tests the plows near it (the roads, tlx-roads.js, add thousands of legs)
 const YBK = new Map(), YBK_S = 64, ybk = (i, j) => j * 1000 + i;
 function yardOf(cx, cz) {
-  const key = cz * CPR + cx;
+  const key = ckey(cx, cz);
   let a = yardCache.get(key);
   if (a !== undefined) return a;
   a = null;
@@ -497,13 +524,13 @@ function plowRefresh(legs, keep) {
   const keys = new Set(), S = CH * CELL;
   for (const Y of legs) {
     const R = Y.r + Y.f, xa = Math.min(Y.x, Y.x2) - R, xb = Math.max(Y.x, Y.x2) + R, za = Math.min(Y.z, Y.z2) - R, zb = Math.max(Y.z, Y.z2) + R;
-    for (let cz = Math.max(0, Math.floor((za + HALF) / S)); cz <= Math.min(CPR - 1, Math.floor((zb + HALF) / S)); cz++)
-      for (let cx = Math.max(0, Math.floor((xa + HALF) / S)); cx <= Math.min(CPR - 1, Math.floor((xb + HALF) / S)); cx++) keys.add(cz * CPR + cx);
+    for (let cz = Math.max(fZ0() >> 5, Math.floor((za + HALF) / S)); cz <= Math.min(fZ1() >> 5, Math.floor((zb + HALF) / S)); cz++)
+      for (let cx = Math.max(fX0() >> 5, Math.floor((xa + HALF) / S)); cx <= Math.min(fX1() >> 5, Math.floor((xb + HALF) / S)); cx++) keys.add(ckey(cx, cz));
   }
   for (const key of keys) {
     yardCache.delete(key);
-    const c = chunks[key]; if (!c) continue;
-    const cx = key % CPR, cz = (key - cx) / CPR, y = yardOf(cx, cz);
+    const c = chunks.get(key); if (!c) continue;
+    const cx = c.cx, cz = c.cz, y = yardOf(cx, cz);
     if (y) c.y = y; else delete c.y;
     if (y) for (let k = 0; k < CH * CH; k++) { const tg = c.f[k] * (1 - YARD_K * y[k]), d0 = c.d[k]; if (d0 > tg + 0.003 && !(keep && c.g && c.g[k] === 2)) { c.d[k] = tg; writeCell(cx * CH + (k & 31), cz * CH + (k >> 5), d0, tg, c.f[k]); } }
   }
@@ -515,9 +542,9 @@ function addPlow(Y) {
   for (let j = Math.floor((za + HALF) / YBK_S); j <= Math.floor((zb + HALF) / YBK_S); j++) for (let i = Math.floor((xa + HALF) / YBK_S); i <= Math.floor((xb + HALF) / YBK_S); i++) { const k = ybk(i, j); let b = YBK.get(k); if (!b) YBK.set(k, b = []); b.push(Y); }
   for (let cz = Math.floor((za + HALF) / (CH * CELL)); cz <= Math.floor((zb + HALF) / (CH * CELL)); cz++)
     for (let cx = Math.floor((xa + HALF) / (CH * CELL)); cx <= Math.floor((xb + HALF) / (CH * CELL)); cx++) {
-      if (cx < 0 || cz < 0 || cx >= CPR || cz >= CPR) continue;
-      yardCache.delete(cz * CPR + cx);
-      const c = chunks[cz * CPR + cx];
+      if (cx < (fX0() >> 5) || cz < (fZ0() >> 5) || cx > (fX1() >> 5) || cz > (fZ1() >> 5)) continue;
+      yardCache.delete(ckey(cx, cz));
+      const c = chunkOf(cx, cz);
       if (!c) continue;
       const y = c.y = yardOf(cx, cz);                                // a chunk already loaded gets plowed now
       if (y) for (let k = 0; k < CH * CH; k++) { const tg = c.f[k] * (1 - YARD_K * y[k]), d0 = c.d[k]; if (d0 > tg) { c.d[k] = tg; writeCell(cx * CH + (k & 31), cz * CH + (k >> 5), d0, tg, c.f[k]); } }
@@ -526,7 +553,7 @@ function addPlow(Y) {
 // 0..1, how plowed the ground here is
 function yardAt(x, z) {
   if (!YARDS.length) return 0;
-  const ix = clamp(Math.round((x + HALF) / CELL), 0, FN - 1), iz = clamp(Math.round((z + HALF) / CELL), 0, FN - 1), a = yardOf(ix >> 5, iz >> 5);
+  const ix = fClX(Math.round((x + HALF) / CELL)), iz = fClZ(Math.round((z + HALF) / CELL)), a = yardOf(ix >> 5, iz >> 5);
   return a ? a[(iz & 31) * CH + (ix & 31)] : 0;
 }
 // the depth a cell settles back to under snowfall: the snowpack, or the plowed level in a yard
@@ -535,8 +562,8 @@ function restCell(ix, iz) {
   return y ? f * (1 - YARD_K * y[(iz & 31) * CH + (ix & 31)]) : f;
 }
 function getChunk(cx, cz) {
-  const key = cz * CPR + cx;
-  let c = chunks[key];
+  const key = ckey(cx, cz);
+  let c = chunks.get(key);
   if (!c) {
     c = { d: new Float32Array(CH * CH), f: new Float32Array(CH * CH), b: new Float32Array(CH * CH) };
     const melt = MELT.kq > 0, y = YARDS.length ? yardOf(cx, cz) : null;
@@ -545,18 +572,18 @@ function getChunk(cx, cz) {
       c.b[j * CH + i] = b; c.f[j * CH + i] = v; c.d[j * CH + i] = y ? v * (1 - YARD_K * y[j * CH + i]) : v;
     }
     if (y) c.y = y;
-    chunks[key] = c; c.key = key; c.cx = cx; c.cz = cz; c.t = gameClock; c.mk = MELT.kq; activeChunks.push(c);
+    c.key = key; chunkPut(c); c.cx = cx; c.cz = cz; c.t = gameClock; c.mk = MELT.kq; activeChunks.push(c);
   }
   return c;
 }
 function depthAt(ix, iz) {
-  ix = clamp(ix, 0, FN - 1); iz = clamp(iz, 0, FN - 1);
-  const c = chunks[(iz >> 5) * CPR + (ix >> 5)];
+  ix = fClX(ix); iz = fClZ(iz);
+  const c = cellChunk(ix, iz);
   return c ? c.d[(iz & 31) * CH + (ix & 31)] : restCell(ix, iz);
 }
 function freshAt(ix, iz) {
-  ix = clamp(ix, 0, FN - 1); iz = clamp(iz, 0, FN - 1);
-  const c = chunks[(iz >> 5) * CPR + (ix >> 5)];
+  ix = fClX(ix); iz = fClZ(iz);
+  const c = cellChunk(ix, iz);
   return c ? c.f[(iz & 31) * CH + (ix & 31)] : freshCell(ix, iz);
 }
 function surf(x, z) {
@@ -751,7 +778,7 @@ function flushPrint() {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, j0, S, j1 - j0 + 1, gl.RGBA, gl.FLOAT, prData.subarray(j0 * S * 4, (j1 + 1) * S * 4));
 }
 function fillPrint(arr, i, j, ix, iz) {
-  const c = chunks[(iz >> 5) * CPR + (ix >> 5)], o = (j * S + i) * 4;
+  const c = cellChunk(ix, iz), o = (j * S + i) * 4;
   if (c && c.p) { const k = ((iz & 31) * CH + (ix & 31)) * 4; arr[o] = c.p[k]; arr[o + 1] = c.p[k + 1]; arr[o + 2] = c.p[k + 2]; arr[o + 3] = c.p[k + 3]; }
   else arr[o] = arr[o + 1] = arr[o + 2] = arr[o + 3] = 0;
 }
@@ -776,7 +803,7 @@ function fadePrint(c, k, ix, iz, m) {
 }
 // the print one cell holds, for tests and anything that wants to read a track: null where there is none
 function printAt(x, z) {
-  const ix = clamp(Math.round((x + HALF) / CELL), 0, FN - 1), iz = clamp(Math.round((z + HALF) / CELL), 0, FN - 1), c = chunks[(iz >> 5) * CPR + (ix >> 5)];
+  const ix = fClX(Math.round((x + HALF) / CELL)), iz = fClZ(Math.round((z + HALF) / CELL)), c = cellChunk(ix, iz);
   if (!c || !c.p) return null;
   const k = ((iz & 31) * CH + (ix & 31)) * 4, L = Math.hypot(c.p[k + 2], c.p[k + 3]); if (L < 0.02) return null;
   const ty = Math.floor((c.p[k + 1] + 2) / 4);
@@ -1009,7 +1036,7 @@ scene.add(patchMesh);
 function packOf(d, f) { return f > 0.01 ? clamp((f - d) / (f * 0.7), 0, 1) : 0; }
 function fillCell(arr, i, j, ix, iz) {
   const x = ix * CELL - HALF, z = iz * CELL - HALF;
-  const c = chunks[(iz >> 5) * CPR + (ix >> 5)];
+  const c = cellChunk(ix, iz);
   let d, f;
   if (c) { const k = (iz & 31) * CH + (ix & 31); d = c.d[k]; f = c.f[k]; } else { f = freshCell(ix, iz); d = restCell(ix, iz); }
   const o = (j * S + i) * 4;
@@ -1019,7 +1046,7 @@ const farU = { uPatch: { value: new THREE.Vector4(-1e6, -1e6, -1e6, -1e6) }, uTr
 function recenter(px, pz, force) {
   const rs = GFX.recStep;
   let cx = Math.round(((px + HALF) / CELL - PHALF) / rs) * rs, cz = Math.round(((pz + HALF) / CELL - PHALF) / rs) * rs;
-  cx = clamp(cx, 0, FN - S); cz = clamp(cz, 0, FN - S);
+  cx = clamp(cx, fX0(), fX1() + 1 - S); cz = clamp(cz, fZ0(), fZ1() + 1 - S);
   if (!force && cx === pox && cz === poz) return;
   const src = pdata, dst = pdata2, dx = cx - pox, dz = cz - poz;
   for (let j = 0; j < S; j++) {
@@ -3018,9 +3045,9 @@ function stamp(fx, fz, lx, lz, carve) {
       if (ms >= M.min) { const Lm = 0.04 + 0.96 * Math.min(1, ms); pkq += 16; pdx = fx * Lm; pdz = fz * Lm; psl = 0; }
     }
   }
-  for (let iz = Math.max(0, z0); iz <= Math.min(FN - 1, z1); iz++) {
+  for (let iz = Math.max(fZ0(), z0); iz <= Math.min(fZ1(), z1); iz++) {
     const wz = iz * CELL - HALF - P.z;
-    for (let ix = Math.max(0, x0); ix <= Math.min(FN - 1, x1); ix++) {
+    for (let ix = Math.max(fX0(), x0); ix <= Math.min(fX1(), x1); ix++) {
       const wx = ix * CELL - HALF - P.x, pl = wx * fx + wz * fz;
       if (pl < -2.3 || pl > 2.05) continue;
       const pa = Math.abs(wx * lx + wz * lz);
@@ -3055,9 +3082,9 @@ function stamp(fx, fz, lx, lz, carve) {
 // the same soft-profile packing the player's track does, for anything else on the snow
 function stampAt(x, z, fx, fz) {
   const lx = fz, lz = -fx, R = 1.6;
-  for (let iz = Math.max(0, Math.floor((z - R + HALF) / CELL)); iz <= Math.min(FN - 1, Math.ceil((z + R + HALF) / CELL)); iz++) {
+  for (let iz = Math.max(fZ0(), Math.floor((z - R + HALF) / CELL)); iz <= Math.min(fZ1(), Math.ceil((z + R + HALF) / CELL)); iz++) {
     const wz = iz * CELL - HALF - z;
-    for (let ix = Math.max(0, Math.floor((x - R + HALF) / CELL)); ix <= Math.min(FN - 1, Math.ceil((x + R + HALF) / CELL)); ix++) {
+    for (let ix = Math.max(fX0(), Math.floor((x - R + HALF) / CELL)); ix <= Math.min(fX1(), Math.ceil((x + R + HALF) / CELL)); ix++) {
       const wx = ix * CELL - HALF - x, pl = wx * fx + wz * fz;
       if (pl < -1.1 || pl > 0.8) continue;
       const pa = Math.abs(wx * lx + wz * lz);
@@ -3073,9 +3100,9 @@ function stampAt(x, z, fx, fz) {
 // Only ever presses down: a rut you drive along is firmer than the powder either side, and so is the way back.
 function pressSnow(x, z, r, k) {
   const R = r + CELL * 0.6;
-  for (let iz = Math.max(0, Math.floor((z - R + HALF) / CELL)); iz <= Math.min(FN - 1, Math.ceil((z + R + HALF) / CELL)); iz++) {
+  for (let iz = Math.max(fZ0(), Math.floor((z - R + HALF) / CELL)); iz <= Math.min(fZ1(), Math.ceil((z + R + HALF) / CELL)); iz++) {
     const wz = iz * CELL - HALF - z;
-    for (let ix = Math.max(0, Math.floor((x - R + HALF) / CELL)); ix <= Math.min(FN - 1, Math.ceil((x + R + HALF) / CELL)); ix++) {
+    for (let ix = Math.max(fX0(), Math.floor((x - R + HALF) / CELL)); ix <= Math.min(fX1(), Math.ceil((x + R + HALF) / CELL)); ix++) {
       const wx = ix * CELL - HALF - x, w = 1 - sstep(r * 0.6, r + CELL * 0.5, Math.hypot(wx, wz));
       if (w < 0.05) continue;
       const c = getChunk(ix >> 5, iz >> 5), kk = (iz & 31) * CH + (ix & 31), f = c.f[kk], d0 = c.d[kk];
@@ -3091,9 +3118,9 @@ function pressSnow(x, z, r, k) {
    snowfall eases them back at a third of the rate. Cells are not saved: a reload starts every cell at its target. */
 function bladeSnow(ax, az, bx, bz, leave) {
   const R = CELL * 0.75, ux = bx - ax, uz = bz - az, uu = ux * ux + uz * uz, A = CELL * CELL; let vol = 0;
-  for (let iz = Math.max(0, Math.floor((Math.min(az, bz) - R + HALF) / CELL)); iz <= Math.min(FN - 1, Math.ceil((Math.max(az, bz) + R + HALF) / CELL)); iz++) {
+  for (let iz = Math.max(fZ0(), Math.floor((Math.min(az, bz) - R + HALF) / CELL)); iz <= Math.min(fZ1(), Math.ceil((Math.max(az, bz) + R + HALF) / CELL)); iz++) {
     const wz = iz * CELL - HALF - az;
-    for (let ix = Math.max(0, Math.floor((Math.min(ax, bx) - R + HALF) / CELL)); ix <= Math.min(FN - 1, Math.ceil((Math.max(ax, bx) + R + HALF) / CELL)); ix++) {
+    for (let ix = Math.max(fX0(), Math.floor((Math.min(ax, bx) - R + HALF) / CELL)); ix <= Math.min(fX1(), Math.ceil((Math.max(ax, bx) + R + HALF) / CELL)); ix++) {
       const wx = ix * CELL - HALF - ax, t = uu > 0 ? clamp((wx * ux + wz * uz) / uu, 0, 1) : 0;
       if (Math.hypot(wx - ux * t, wz - uz * t) > R) continue;
       const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), f = c.f[k], d0 = c.d[k], tg = f * leave;
@@ -3106,8 +3133,8 @@ function bladeSnow(ax, az, bx, bz, leave) {
 }
 function heapSnow(x, z, r, vol, cap) {
   const A = CELL * CELL, cells = []; let left = vol;
-  for (let iz = Math.max(0, Math.floor((z - r + HALF) / CELL)); iz <= Math.min(FN - 1, Math.ceil((z + r + HALF) / CELL)); iz++)
-    for (let ix = Math.max(0, Math.floor((x - r + HALF) / CELL)); ix <= Math.min(FN - 1, Math.ceil((x + r + HALF) / CELL)); ix++) {
+  for (let iz = Math.max(fZ0(), Math.floor((z - r + HALF) / CELL)); iz <= Math.min(fZ1(), Math.ceil((z + r + HALF) / CELL)); iz++)
+    for (let ix = Math.max(fX0(), Math.floor((x - r + HALF) / CELL)); ix <= Math.min(fX1(), Math.ceil((x + r + HALF) / CELL)); ix++) {
       const wx = ix * CELL - HALF, wz = iz * CELL - HALF;
       if (Math.hypot(wx - x, wz - z) <= r && !isSea(wx, wz)) cells.push(ix, iz);
     }
@@ -3134,7 +3161,7 @@ function crater(x, z, amt) {
   const R = 1.8, RR = R + 0.5;
   for (let iz = Math.floor((z - RR + HALF) / CELL); iz <= Math.ceil((z + RR + HALF) / CELL); iz++)
     for (let ix = Math.floor((x - RR + HALF) / CELL); ix <= Math.ceil((x + RR + HALF) / CELL); ix++) {
-      if (ix < 0 || iz < 0 || ix >= FN || iz >= FN) continue;
+      if (!fIn(ix, iz)) continue;
       const r = Math.hypot(ix * CELL - HALF - x, iz * CELL - HALF - z); if (r > RR) continue;
       const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), f = c.f[k], d0 = c.d[k];
       const d = r < R ? Math.max(f * 0.12, d0 - amt * (0.4 + 0.6 * (1 - r / R))) : d0 + amt * 0.3 * (1 - (r - R) / 0.5);
@@ -3210,9 +3237,9 @@ const WARMX = [];                          // H1c: fns (x, z) -> 0..1, how much 
 // the groomer: a flat pan levels ruts and berms, the comb leaves it set hard
 function groomStamp(x, z, fx, fz, w) {
   const lx = fz, lz = -fx, hw = w / 2, R = hw + 0.4;
-  for (let iz = Math.max(0, Math.floor((z - R + HALF) / CELL)); iz <= Math.min(FN - 1, Math.ceil((z + R + HALF) / CELL)); iz++) {
+  for (let iz = Math.max(fZ0(), Math.floor((z - R + HALF) / CELL)); iz <= Math.min(fZ1(), Math.ceil((z + R + HALF) / CELL)); iz++) {
     const wz = iz * CELL - HALF - z;
-    for (let ix = Math.max(0, Math.floor((x - R + HALF) / CELL)); ix <= Math.min(FN - 1, Math.ceil((x + R + HALF) / CELL)); ix++) {
+    for (let ix = Math.max(fX0(), Math.floor((x - R + HALF) / CELL)); ix <= Math.min(fX1(), Math.ceil((x + R + HALF) / CELL)); ix++) {
       const wx = ix * CELL - HALF - x, pl = wx * fx + wz * fz;
       if (pl < -0.55 || pl > 0.55) continue;
       const pa = Math.abs(wx * lx + wz * lz);
@@ -3568,7 +3595,7 @@ function updWobble(dt) {
 function pile(x, z, R, amt) {
   for (let iz = Math.floor((z - R + HALF) / CELL); iz <= Math.ceil((z + R + HALF) / CELL); iz++)
     for (let ix = Math.floor((x - R + HALF) / CELL); ix <= Math.ceil((x + R + HALF) / CELL); ix++) {
-      if (ix < 0 || iz < 0 || ix >= FN || iz >= FN) continue;
+      if (!fIn(ix, iz)) continue;
       const r = Math.hypot(ix * CELL - HALF - x, iz * CELL - HALF - z); if (r > R) continue;
       const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), d0 = c.d[k];
       const t = r / R, bump = amt * (r < 0.5 ? 0.4 : 1) * (1 - t * t) * (0.7 + Math.random() * 0.6);
@@ -5018,7 +5045,7 @@ function iceBreak(x, z) {
   // the snow and the patch over the hole
   const R = 12;
   for (let cz = Math.floor((z - R + HALF) / (CH * CELL)); cz <= Math.floor((z + R + HALF) / (CH * CELL)); cz++)
-    for (let cx = Math.floor((x - R + HALF) / (CH * CELL)); cx <= Math.floor((x + R + HALF) / (CH * CELL)); cx++) { const c = chunks[cz * CPR + cx]; if (c) rescaleChunk(c); }
+    for (let cx = Math.floor((x - R + HALF) / (CH * CELL)); cx <= Math.floor((x + R + HALF) / (CH * CELL)); cx++) { const c = chunkOf(cx, cz); if (c) rescaleChunk(c); }
   const r0 = clamp(Math.floor((z - R + HALF) / CELL) - poz, 0, S), r1 = clamp(Math.ceil((z + R + HALF) / CELL) - poz, 0, S);
   if (r1 > r0) patchRows(r0, r1);
   whump(0.9);
@@ -5043,7 +5070,7 @@ function meltBoot() {
 }
 function meltRefreeze() {
   meltSeason(); meltStep(0); MELT.sweep = null; MELT.crack = 0;
-  for (const c of activeChunks) chunks[c.key] = undefined;
+  for (const c of activeChunks) chunkDrop(c);
   activeChunks.length = 0; refillIdx = 0;
   trailData.fill(0); trailTex.needsUpdate = true; trR0 = TR; trR1 = -1; trD0 = TR; trD1 = -1; trFull = false; tctx.clearRect(0, 0, MB, MB);
   for (const L of LKS) if (L && L.mesh) L.mesh.visible = false;
@@ -6723,7 +6750,7 @@ function refill() {
     }
     if (c.pm) mudFade(c, dtc);
     const far = Math.abs((c.cx + 0.5) * CH * CELL - HALF - P.x) > 12 || Math.abs((c.cz + 0.5) * CH * CELL - HALF - P.z) > 12;
-    if (done && far && !(c.p && gameClock - c.pt < (c.pm ? PRT.mud.hold : PRT.keep))) { chunks[c.key] = undefined; activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); }
+    if (done && far && !(c.p && gameClock - c.pt < (c.pm ? PRT.mud.hold : PRT.keep))) { chunkDrop(c); activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); }
     else refillIdx++;
   }
 }
@@ -16181,7 +16208,7 @@ function xcGroove(x, z, fx, fz) {
   const lx = fz, lz = -fx;
   for (const sd of [-0.11, 0.11]) {
     const ix = Math.round((x + lx * sd + HALF) / CELL), iz = Math.round((z + lz * sd + HALF) / CELL);
-    if (ix < 0 || iz < 0 || ix >= FN || iz >= FN) continue;
+    if (!fIn(ix, iz)) continue;
     const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), f = c.f[k], d0 = c.d[k];
     const tg = Math.max(f * 0.4, d0 - 0.09);
     if (tg < d0 - 0.002) { c.d[k] = tg; writeCell(ix, iz, d0, tg, f); }
@@ -16196,9 +16223,9 @@ function xcGroove(x, z, fx, fz) {
    other track, so it saves and melts with them; the minimap shows it as a faint trail. */
 function footPath(x, z, fx, fz) {
   const lx = fz, lz = -fx, R = 0.55;
-  for (let iz = Math.max(0, Math.floor((z - R + HALF) / CELL)); iz <= Math.min(FN - 1, Math.ceil((z + R + HALF) / CELL)); iz++) {
+  for (let iz = Math.max(fZ0(), Math.floor((z - R + HALF) / CELL)); iz <= Math.min(fZ1(), Math.ceil((z + R + HALF) / CELL)); iz++) {
     const wz = iz * CELL - HALF - z;
-    for (let ix = Math.max(0, Math.floor((x - R + HALF) / CELL)); ix <= Math.min(FN - 1, Math.ceil((x + R + HALF) / CELL)); ix++) {
+    for (let ix = Math.max(fX0(), Math.floor((x - R + HALF) / CELL)); ix <= Math.min(fX1(), Math.ceil((x + R + HALF) / CELL)); ix++) {
       const wx = ix * CELL - HALF - x, pl = wx * fx + wz * fz;
       if (Math.abs(pl) > 0.3) continue;
       const w = 1 - sstep(0.16, 0.42, Math.abs(wx * lx + wz * lz));
@@ -16215,7 +16242,7 @@ function footPath(x, z, fx, fz) {
 // a boot driven into the snow: the cell under it punched down hard
 function bootHole(x, z) {
   const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL);
-  if (ix < 0 || iz < 0 || ix >= FN || iz >= FN) return;
+  if (!fIn(ix, iz)) return;
   const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), f = c.f[k], d0 = c.d[k];
   if (f < 0.04) return;
   const tg = Math.max(f * 0.22, Math.min(d0, f * 0.5) - 0.06);

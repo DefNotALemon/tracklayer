@@ -50,8 +50,8 @@ await ev(`(() => {
       sledRoot.visible = sv; window.camOv = co;
       const inView = pts.filter(p => Math.abs(p[0]) < 0.97 && Math.abs(p[1]) < 0.97).length;
       return { inView, on64: +amp(A, 0.064).toFixed(2), off64: +amp(B, 0.064).toFixed(2), on50: +amp(A, 0.05).toFixed(2), meanOn: +mean(A).toFixed(1), meanOff: +mean(B).toFixed(1) }; },
-    cell(x, z) { const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL), c = chunks[(iz >> 5) * CPR + (ix >> 5)], k = ((iz & 31) * CH + (ix & 31)) * 4, o = ((iz - poz) * S + ix - pox) * 4; return { chunk: c && c.p ? [c.p[k], c.p[k + 1], c.p[k + 2], c.p[k + 3]] : null, tex: [prData[o], prData[o + 1], prData[o + 2], prData[o + 3]] }; },
-    age(x, z, secs) { const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL), c = chunks[(iz >> 5) * CPR + (ix >> 5)]; if (!c) return false; c.t = gameClock - secs; return true; }
+    cell(x, z) { const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL), c = cellChunk(ix, iz), k = ((iz & 31) * CH + (ix & 31)) * 4, o = ((iz - poz) * S + ix - pox) * 4; return { chunk: c && c.p ? [c.p[k], c.p[k + 1], c.p[k + 2], c.p[k + 3]] : null, tex: [prData[o], prData[o + 1], prData[o + 2], prData[o + 3]] }; },
+    age(x, z, secs) { const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL), c = cellChunk(ix, iz); if (!c) return false; c.t = gameClock - secs; return true; }
   };
   (function loop() { requestAnimationFrame(loop); const M = window.__mp, pn = M.pin; if (!pn) return; P.yaw = pn.yaw; P.yr = 0; CRASH.cool = 1; BOG.immune = 9; BOG.on = false; GS.warmth = 100;
     const L = M.path[M.path.length - 1]; if (!L || Math.hypot(P.x - L[0], P.z - L[1]) > 0.2) M.path.push([P.x, P.z]); })();

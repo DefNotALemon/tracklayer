@@ -37,7 +37,7 @@ const POINTS = `(() => {
   // live snow is left out of the compare: chunks are made wherever anything presses snow (traffic, skiers, animals), a
   // different set each run, and one made before the pines stood has no tree wells in it. With the table's entries set
   // aside every read goes through the stateless path (the snowpack, the wells, the plowed yards) and is the same each run.
-  const hid = activeChunks.slice(); for (const c of hid) chunks[c.key] = undefined;
+  const hid = activeChunks.slice(), isMap = chunks instanceof Map; for (const c of hid) { if (isMap) chunkDrop(c); else chunks[c.key] = undefined; }
   try {
   while (n < N) {
     const x = (r() * 2 - 1) * 4094, z = (r() * 2 - 1) * 4094;
@@ -46,7 +46,7 @@ const POINTS = `(() => {
     o.ground[n] = groundAt(x, z); o.bio[n] = bioAt(x, z); o.land[n] = landAt(x, z); o.wlv[n] = w === null ? -999 : w; o.far[n] = farMeshY(x, z);
     o.yard[n] = yardAt(x, z); o.depth[n] = depthAt(ix, iz); o.fresh[n] = freshAt(ix, iz); o.surf[n] = surf(x, z); n++;
   }
-  } finally { for (const c of hid) chunks[c.key] = c; }
+  } finally { for (const c of hid) { if (isMap) chunkPut(c); else chunks[c.key] = c; } }
   const out = { n, skipped, nan: 0 };
   for (const k in o) { out[k] = __h32(o[k]); for (let i = 0; i < N; i++) if (!(o[k][i] === o[k][i])) out.nan++; }
   out.chunks = activeChunks.length; out.hour = +GS.hour.toFixed(3); out.wells = WELLS_ON; out.obs = obGrid.size; out.kq = MELT.kq; out.felled = typeof felled === "undefined" ? -1 : felled.length; out.storm = +(GS.storm || 0).toFixed(3);

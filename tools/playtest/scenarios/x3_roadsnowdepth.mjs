@@ -30,8 +30,8 @@ ok(mono, "depth rises with the stretch's snow at every spot (monotone)");
 ok(endsOk, "plowed road sits well under the snowpack; a fully drifted one is back to the snowpack");
 // a chunk loaded fresh at snow 1 starts at the snowpack (not plowed)
 const s = spots[0];
-const live = await J(`(() => { TLXR.setSnow("${s.id}", 1, ${s.i}); const cx = ${s.ix} >> 5, cz = ${s.iz} >> 5, key = cz * CPR + cx; const c = chunks[key];
-  if (c) { chunks[key] = undefined; const j = activeChunks.indexOf(c); if (j >= 0) activeChunks.splice(j, 1); }
+const live = await J(`(() => { TLXR.setSnow("${s.id}", 1, ${s.i}); const cx = ${s.ix} >> 5, cz = ${s.iz} >> 5, c = chunkOf(cx, cz);
+  if (c) { chunkDrop(c); const j = activeChunks.indexOf(c); if (j >= 0) activeChunks.splice(j, 1); }
   getChunk(cx, cz); return { d: +depthAt(${s.ix}, ${s.iz}).toFixed(3), f: +freshCell(${s.ix}, ${s.iz}).toFixed(3) }; })()`);
 console.log("live chunk at snow 1:", JSON.stringify(live));
 ok(live.d > 0.95 * live.f, "a road chunk loaded at snow 1 is full depth (" + live.d + " of " + live.f + ")");

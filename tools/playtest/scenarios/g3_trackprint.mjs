@@ -168,7 +168,7 @@ if (want("D")) {
 // ---------- E. it lasts, and snowfall takes it
 if (want("E") && want("A")) {
   const X = SP.x + 14;
-  const tex = `(() => { const ix = Math.round((${X} + HALF) / CELL), iz = Math.round((${zA} + HALF) / CELL), c = chunks[(iz >> 5) * CPR + (ix >> 5)], k = ((iz & 31) * CH + (ix & 31)) * 4, o = ((iz - poz) * S + ix - pox) * 4; return { chunk: c && c.p ? [c.p[k], c.p[k + 1], c.p[k + 2], c.p[k + 3]] : null, tex: [prData[o], prData[o + 1], prData[o + 2], prData[o + 3]], d: depthAt(ix, iz) }; })()`;
+  const tex = `(() => { const ix = Math.round((${X} + HALF) / CELL), iz = Math.round((${zA} + HALF) / CELL), c = cellChunk(ix, iz), k = ((iz & 31) * CH + (ix & 31)) * 4, o = ((iz - poz) * S + ix - pox) * 4; return { chunk: c && c.p ? [c.p[k], c.p[k + 1], c.p[k + 2], c.p[k + 3]] : null, tex: [prData[o], prData[o + 1], prData[o + 2], prData[o + 3]], d: depthAt(ix, iz) }; })()`;
   const e0 = await J(tex);
   await ev(`P.x = ${SP.x} + 400; P.z = ${SP.z} + 30; P.vx = P.vz = 0; recenter(P.x, P.z, true); true`); await sleep(1500);
   await ev(`__pr.place(0, 20); __pr.pin = null; true`); await sleep(800);
@@ -177,7 +177,7 @@ if (want("E") && want("A")) {
   ok(same(e0.chunk, e0.tex) && same(e1.chunk, e1.tex) && near(e0.chunk, e1.chunk) && Math.hypot(e1.chunk[2], e1.chunk[3]) > 0.85, "E the print is still there after the snow patch went 400 m away and came back, and the texture holds what the chunk holds");
   // twenty minutes of snowfall settling, in one step
   const before = await J(`printAt(${X}, ${zA})`);
-  await ev(`(() => { const ix = Math.round((${X} + HALF) / CELL), iz = Math.round((${zA} + HALF) / CELL), c = chunks[(iz >> 5) * CPR + (ix >> 5)]; c.t = gameClock - 1200; return true; })()`);
+  await ev(`(() => { const ix = Math.round((${X} + HALF) / CELL), iz = Math.round((${zA} + HALF) / CELL), c = cellChunk(ix, iz); c.t = gameClock - 1200; return true; })()`);
   let after = before; for (let i = 0; i < 40; i++) { await sleep(250); after = await J(`printAt(${X}, ${zA})`); if (!after || after.crisp < before.crisp - 0.3) break; }
   const e2 = await J(tex);
   console.log("E snowfall", JSON.stringify(before), JSON.stringify(after), "depth", e0.d.toFixed(3), "->", e2.d.toFixed(3));
