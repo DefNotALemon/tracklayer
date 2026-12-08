@@ -43,9 +43,20 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
    (m = a margin inside the edge). The Nordkinn is not streamed: its WO is (0, 0) for good, and `x - 0 + HALF` is the
    same float as `x + HALF`, so nothing about it moves. 16.3b moves WO (a multiple of 2048 m) in a streamed land.
    The fine 25 cm cells keep absolute indices and take only their bounds from WO (16.3a2, "The chunk table").
-   NOT yet through here (16.3a3): the obstacle / yard / pine
-   buckets, the trail, minimap, chart and weather rasters, the prop scatter, the Map's clamps, the tlx files. */
+   The hash buckets (obstacles, yards, pine cells) are absolute too and know no origin (16.3a3a, "the buckets' keys").
+   NOT yet through here (16.3a3b, c): the trail, minimap, chart and weather rasters, the prop scatter, the Map's clamps,
+   the tlx files. */
 const WO = { x: 0, z: 0 };
+/* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
+   YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
+   floor((x + HALF) / size), absolute like a fine cell's index: they never move with WO, so a moved window leaves every
+   bucket where it is. The key of (i, j) is j * BKW + i. The old strides were the Nordkinn's own widths (514, 1000, 16):
+   a column under 0 or past the width read as a column of the row beside it, harmless only because nothing stood outside
+   the square. BKW = 32768 gives every pair with -16384 <= i, j < 16384 its own key, and the key stays a small integer
+   (inside +-2^30): 262 km each way in 16 m buckets, further in the others. A land wider than that needs a
+   wider key. `j * OBW + i` at the readers' loops is unchanged text (OBW is BKW); a place's own bucket is obKey(x, z),
+   a pine cell's pineKey(x, z). */
+const BKW = 32768;
 function gU(x) { return x - WO.x + HALF; }
 function gV(z) { return z - WO.z + HALF; }
 function gX(i) { return i * GRES - HALF + WO.x; }
@@ -469,7 +480,7 @@ function freshCell(ix, iz) { const d = freshBase(ix, iz); return MELT.kq > 0 && 
    sheds, lamps), so the walk from the quay to a house or the garage stays on hard pack the whole way. */
 const YARDS = [], DRIFTS = [], YARD_K = 0.85, YARD_FALL = 6, LANE_FALL = 2.5, yardCache = new Map();
 // YARDS bucketed on a 64 m grid, so a chunk only tests the plows near it (the roads, tlx-roads.js, add thousands of legs)
-const YBK = new Map(), YBK_S = 64, ybk = (i, j) => j * 1000 + i;
+const YBK = new Map(), YBK_S = 64, ybk = (i, j) => j * BKW + i;
 function yardOf(cx, cz) {
   const key = ckey(cx, cz);
   let a = yardCache.get(key);
@@ -1117,10 +1128,11 @@ function fishUse() { return !!FISH && !vehUse() && FISH.ctx(); }
    never names a button the screen does not show. */
 function vehHolds() { return !FOOT.on && !!(VEH.cur && VEH.cur.useHolds && VEH.cur.useHolds()); }
 function pillGarage() { return TC.on && !TABLET.open && GS.near === garageSite && !vehHolds(); }
-const obGrid = new Map(); const OBC = 16, OBW = WORLD / OBC + 2;
-function addOb(o) { const k = Math.floor((o.z + HALF) / OBC) * OBW + Math.floor((o.x + HALF) / OBC); let a = obGrid.get(k); if (!a) obGrid.set(k, a = []); a.push(o); }
+const obGrid = new Map(); const OBC = 16, OBW = BKW;
+function obKey(x, z) { return Math.floor((z + HALF) / OBC) * OBW + Math.floor((x + HALF) / OBC); }
+function addOb(o) { const k = obKey(o.x, o.z); let a = obGrid.get(k); if (!a) obGrid.set(k, a = []); a.push(o); }
 // take one back out (a parked car that drove off, 3.4b2b); true if it was there
-function dropOb(o) { const a = obGrid.get(Math.floor((o.z + HALF) / OBC) * OBW + Math.floor((o.x + HALF) / OBC)), k = a ? a.indexOf(o) : -1; if (k >= 0) a.splice(k, 1); return k >= 0; }
+function dropOb(o) { const a = obGrid.get(obKey(o.x, o.z)), k = a ? a.indexOf(o) : -1; if (k >= 0) a.splice(k, 1); return k >= 0; }
 
 function mergeGeos(list) {
   let n = 0; for (const g of list) n += g.attributes.position.count;
@@ -1346,6 +1358,7 @@ function pineGeosLo() {
    pockets (the Stabbursdalen idea), a scatter of them through the birch, and a few lone pines out
    on the sheltered southern slopes. Split into 512 m cells so the GPU can skip the ones off-screen. */
 const PINE_CELL = 512;
+function pineKey(x, z) { return Math.floor((z + HALF) / PINE_CELL) * BKW + Math.floor((x + HALF) / PINE_CELL); }
 function pineGeos() {
   const green = [0.10, 0.20, 0.15], snowC = [0.92, 0.95, 1.0];
   const caps = [], parts = [paint(new THREE.CylinderGeometry(0.16, 0.24, 2.2, 6).translate(0, 1.1, 0), () => [0.33, 0.2, 0.13])];
@@ -1411,8 +1424,8 @@ function buildPines(birch) {
     taken.add(Math.floor(x / 3) * 8192 + Math.floor(z / 3));
     pines.push([x, z, 0.7 + rnd() * 0.65]);
   }
-  const [trunkGeo, capGeo] = pineGeos(), [trunkLo, capLo] = pineGeosLo(), cells = new Map(), NC = Math.ceil(WORLD / PINE_CELL);
-  for (const t of pines) { const k = Math.floor((t[1] + HALF) / PINE_CELL) * NC + Math.floor((t[0] + HALF) / PINE_CELL); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(t); }
+  const [trunkGeo, capGeo] = pineGeos(), [trunkLo, capLo] = pineGeosLo(), cells = new Map();
+  for (const t of pines) { const k = pineKey(t[0], t[1]); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(t); }
   const share = (g, cx, cz, r) => { const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, 0, cz), r); c.boundingBox = null; return c; };
   const trunkMat = breezeMat(), capMat = breezeMat(true);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -1520,12 +1533,12 @@ function buildProps() {
   // at all. They used to be one 25k-instance mesh drawn at every distance: ~18M triangles a frame, nearly all of them
   // lost in the fog, and the main reason phones crawled. rnd() is still called per tree in the original order, so the
   // yaws, tints and the rocks placed after this land exactly where they always did.
-  const NC = Math.ceil(WORLD / PINE_CELL), byCell = new Map(), trunkMat = breezeMat(), capMat = breezeMat(true);
+  const byCell = new Map(), trunkMat = breezeMat(), capMat = breezeMat(true);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   for (const [x, z, s] of trees) {
     const yaw = rnd() * 6.28, sy = s * (0.85 + rnd() * 0.35); q.setFromAxisAngle(up, yaw); sc.set(s, sy, s); p.set(x, groundAt(x, z) - 0.25, z);
     const v = 0.85 + rnd() * 0.25, g = v * (0.95 + rnd() * 0.1);
-    const k = Math.floor((z + HALF) / PINE_CELL) * NC + Math.floor((x + HALF) / PINE_CELL);
+    const k = pineKey(x, z);
     let cell = byCell.get(k); if (!cell) byCell.set(k, cell = { ci: birchCells.length + byCell.size, list: [] });
     cell.list.push({ x, z, y: p.y, m: m4.compose(p, q, sc).clone(), c: [v, g, v] });
     addOb({ x, z, r: 0.3 * s, top: 1e9, tree: cell.list.length - 1, cell: cell.ci, s, sy, yaw, y: p.y, snowy: true, wob: null });
@@ -3774,7 +3787,7 @@ function collide(fx, fz) {
     }
   }
   while (felled.length) {                                               // pull downed birches out of the obstacle grid
-    const o = felled.pop(), a = obGrid.get(Math.floor((o.z + HALF) / OBC) * OBW + Math.floor((o.x + HALF) / OBC));
+    const o = felled.pop(), a = obGrid.get(obKey(o.x, o.z));
     const k = a ? a.indexOf(o) : -1; if (k >= 0) a.splice(k, 1);
   }
   const lim = HALF - 24; P.x = clamp(P.x, WO.x - lim, WO.x + lim); P.z = clamp(P.z, WO.z - lim, WO.z + lim);
@@ -9391,7 +9404,7 @@ function unpark() {
   { const i = TAB_PROPS.indexOf(g.userData.tab); if (i >= 0) TAB_PROPS.splice(i, 1); }
   SCHOOL.parked = null;
   // and take its collision post back out of the grid
-  const p = SCHOOL.park, k = Math.floor((p.z + HALF) / OBC) * OBW + Math.floor((p.x + HALF) / OBC), a = obGrid.get(k);
+  const p = SCHOOL.park, k = obKey(p.x, p.z), a = obGrid.get(k);
   if (a) { const i = a.findIndex(o => o.parked); if (i >= 0) a.splice(i, 1); }
 }
 function schoolPut(x, z, yaw) {
@@ -15393,7 +15406,7 @@ function clearTree(o) {
   if (tm) { tm.setMatrixAt(o.tree, _clrM); tm.instanceMatrix.needsUpdate = true; }
   if (cm) { cm.setMatrixAt(o.tree, _clrM); cm.instanceMatrix.needsUpdate = true; }
   o.top = -Infinity; o.down = true; o.cleared = true; o.snowy = false;
-  const a = obGrid.get(Math.floor((o.z + HALF) / OBC) * OBW + Math.floor((o.x + HALF) / OBC)), k = a ? a.indexOf(o) : -1; if (k >= 0) a.splice(k, 1);
+  const a = obGrid.get(obKey(o.x, o.z)), k = a ? a.indexOf(o) : -1; if (k >= 0) a.splice(k, 1);
   return true;
 }
 // a tree that won't hold comes out by the roots
