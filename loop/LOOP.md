@@ -977,5 +977,12 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       treats it at once: by design since 6.1b, so assert on the saved record or drop the line); `x4_hud` "speed
       doesn't overlap the minimap (map left 0)": the minimap is not shown riding in third person any more (body
       class `tpv`), so the line measures a hidden element: test it on foot.
+- [ ] G4 9 / 3 (tests to settle, seen 8 Dec gating 16.3b1; both fail the same on a `git archive` of origin/main
+      at df7be0a): `x3_roadbed` "houses/boulders near the roads stand where they did (max ground change 1.875 m
+      over 687)" (limit 0.05 m; every run, main too: find which obstacle the road bed moved the ground under, or
+      whether the test's own raw height misses the lake basins); `x9_seasons` fails a different set of lines
+      each run under load (14 headless Chromes), on main as well ("compiles no shader program (88 -> 122)",
+      "25 April: mud season is on (0.00)", "a truck on that road gets 0% less grip"): it passed every line once
+      in three runs on the 16.3b1 tree; its steps read state after fixed sleeps: make them poll.
 
-Last triaged report: 593
+Last triaged report: 596

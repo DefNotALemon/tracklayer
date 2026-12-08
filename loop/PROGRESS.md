@@ -22,6 +22,61 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-08 11:15 — 16.3b1 the window moves, by hand: windowMove slides the loaded square a chunk at a time and the land is the same land (no change in play); script v336 (G4) — 1f0760d
+
+Lane A. Triage: reports 0594 (4.2 plow customers after the origin refactor: holds), 0595 (the 0592 #3 fix: fixed;
+its #3 is the `x5_wounds_break` E1 / F1 already in the backlog), 0596 (main sanity: holds). No BLOCKER or BUG, so
+the pass took the next unticked slice, 16.3b, and split it in three in EXPANSION.md: 16.3b1 the move itself (this),
+16.3b2 the trigger, the staged strip, the boot origin and the tlx grids, 16.3b3 props by chunk and what is let go.
+Last triaged 593 -> 596.
+
+- **Built** (tracklayer.js only; block comment "the window moves"): `genWorld` is three passes over a rectangle
+  (`genLand`, `genGround`, `genSnow`) and runs each over the whole square as before. `windowMove(dcx, dcz)`
+  (refuses unless the row says `stream: true`: the proving ground's does now, the Nordkinn's never will) shifts
+  `ground`, `freshG`, `bio`, `lakeId`, `lakeT`, `landG` (`gridShift`), generates the uncovered strip, then makes
+  the result independent of the way the window came: the old and new east / south edge lines are generated
+  again (`landAt` clamps there, so an edge node has its own height), `genSnow` runs one node round everything
+  regenerated and along every old and new edge line (its slope is one-sided on an edge), and a ground edit that
+  touches any of it (`WIN.edits`, recorded by `benchGround`: the landing's bench) is taken back to raw ground
+  and laid again. Then the melt's thresholds (if built), the far mesh refilled in place (`farFill`, buildFar's
+  loop as a function), the sea's plane, `rasterOrigin()`, the trail texture and the minimap's trail shifted,
+  `buildMapBg()`, `ctBuild()`, the chart's paper and routes dropped. Nothing in play calls it.
+- **Numbers** (`x16_window.mjs`, 52 checks; there is no "before": main has no move):
+  - the proving ground as booted against `genWorld()` + the edits: 0 of 21.5 M values differ (the compare finds
+    one height and one biome byte changed by hand).
+  - 17 moves (single chunks each way, diagonals, two chunks at once, a jump further than the square; the
+    landing's bench leaving the window and coming back; two test edits straddling an edge and lying on an old
+    edge line): after each, 0 values differ from the canonical world at that origin, 300 shared points read the
+    same ground / biome / snow / coast / far height (worst 0.0 m), 1,471-1,500 of 1,471-1,500 strip nodes are
+    the land's own height function, 0 of 4,000 far vertices wrong; back at (0, 0) the six arrays hash as booted.
+  - rasters: 2 trail marks -> 1 (the dropped one gone, the kept one at its new texel), the relief's shared part
+    100.00% the old picture 256 px west and byte for byte after out and back, the route grid 100% the old one
+    64 nodes west, 66,049 nodes reached by the route search on the new grid.
+  - played: 47 m ridden from the landing, the window moved west under the sled (385 ms), off the ground in 0 of
+    10 reads, 0.03 m from the surface at most, 34 m more ridden, the trench's 169 cells unchanged across the move.
+  - cost of one chunk in one call: median 779 ms, 385-1,107 ms headless with about ten other Chromes running
+    (1.05 M nodes). Far too long for a frame: 16.3b2 stages it.
+- **Stills** (`~/.hermes/cache/scratch/tlloop/a163b1/s1/`, looked at): the same fell from the same spot with the
+  window at home and a chunk east (the ridge line goes on further east, no hole, seam or dark patch); the ride
+  after the move under the sled (45 mph, snow dust, nothing out of place).
+- **Changed test**: `x16_proving` asserted the proving ground's row is not streamed; it is now (the design's own
+  line for 16.3b), and the line says so.
+- **Gate** (this tree): `smoke`, `x1_save`, `x16_window`, `x16_origin`, `x16_region`, `x16_proving`,
+  `x16_landing`, `x16_rasters`, `x16_fine`, `x16_buckets`, `x16_tlxedge`, `x16_ways`, `x16_boats`, `x16_words`,
+  `g3_roadfar`: each exit 0, fails 0, page-errors-none 1.
+  **Two lines failed, both fail the same on a `git archive` of main (df7be0a), neither is this slice's**:
+  `x3_roadbed: exit 1, fails 1` ("houses/boulders near the roads stand where they did (max ground change
+  1.875 m over 687)", the same numbers on main) and `x9_seasons` (all lines passed in the first of three runs
+  here, with a script-load flake; then 4 fails, then 1; on main 3 and 5 fails in two runs: it reads state after
+  fixed sleeps and breaks under load). Both written into LOOP.md's backlog as tests to settle. Landed with
+  those two failing as they do on main.
+- **Not done / unverified**: nothing a player can reach, so nothing was tried by hand, on a pad or a phone. A
+  move during a melt is covered only for the thresholds (not the lakes: no streamed land has one, and
+  `windowMove` does not rebuild a lake's cells). The tlx files' own grids (the boat kind's sea fill) are not
+  told of a move. Past the window's edge the sea's plane shows where land should.
+- **Next**: 16.3b2 (boot origin on the landing's chunk, the trigger at 1536 m, the strip staged at 4 ms a
+  frame, `api.world.onWindow`, the extent, the far line), design written in EXPANSION.md.
+
 ## 2026-12-08 10:15 — beta fix 0592 #3: "Poachers on the fell" switched off closes an open wound at once (it bled on); tlx-wounds v3, script v335 (G4) — b7cb794
 
 Lane A. Triage: report 0593 (16.3a3c: holds, no findings). The BUG the last pass left as this pass's first job,
