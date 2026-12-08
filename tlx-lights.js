@@ -362,12 +362,12 @@ function quaySpot() {
   return quayAt = best;
 }
 function mkRoute(W, a, b) {
-  const C = RUN.cell, n = Math.floor(2 * W.half / C), ix = v => clamp(Math.floor((v + W.half) / C), 0, n - 1), cx = i => (i + 0.5) * C - W.half;
-  const gi = ix(b.x), gj = ix(b.z), S0 = ix(a.z) * n + ix(a.x), G0 = gj * n + gi, NO = 1e9;
+  const C = RUN.cell, O = W.origin(), n = Math.floor(2 * W.half / C), ix = v => clamp(Math.floor((v - O.x + W.half) / C), 0, n - 1), iz = v => clamp(Math.floor((v - O.z + W.half) / C), 0, n - 1), cx = i => (i + 0.5) * C - W.half + O.x, cz = j => (j + 0.5) * C - W.half + O.z;   /* the grid is the loaded square's (16.3a3c) */
+  const gi = ix(b.x), gj = iz(b.z), S0 = iz(a.z) * n + ix(a.x), G0 = gj * n + gi, NO = 1e9;
   const cost = new Float32Array(n * n).fill(-1);
   const cc = k => {
     let c = cost[k]; if (c >= 0) return c;
-    const x = cx(k % n), z = cx((k / n) | 0);
+    const x = cx(k % n), z = cz((k / n) | 0);
     if (k === S0 || k === G0) c = 1;
     else if (W.isSea(x, z) || W.isSea(x + 13, z) || W.isSea(x - 13, z) || W.isSea(x, z + 13) || W.isSea(x, z - 13)) c = NO;
     else { const sl = W.slopeAt(x, z, 12); c = sl > 0.5 ? NO : 1 + (sl / 0.2) * (sl / 0.2) + (W.isWater(x, z) ? 6 : 0) + (W.bioAt(x, z) !== 0 ? 0.8 : 0) + (W.obNear(x, z, 10) ? 1.5 : 0); }
@@ -389,7 +389,7 @@ function mkRoute(W, a, b) {
     }
   }
   if (!found) return null;
-  let P = []; for (let k = G0; k >= 0; k = from[k]) P.push([cx(k % n), cx((k / n) | 0)]);
+  let P = []; for (let k = G0; k >= 0; k = from[k]) P.push([cx(k % n), cz((k / n) | 0)]);
   P.reverse(); P[0] = [a.x, a.z]; P[P.length - 1] = [b.x, b.z];
   for (let it = 0; it < 2; it++) { const Q = [P[0]]; for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1]; Q.push([p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]); } Q.push(P[P.length - 1]); P = Q; }
   // step it out evenly, and stop short of the light's own door
@@ -1323,7 +1323,7 @@ function placeSmall(m, W) {
   let best = null, bs = 1e9;
   for (let dx = -140; dx <= 140; dx += 10) for (let dz = -140; dz <= 140; dz += 10) {
     const x = m.seed[0] + dx, z = m.seed[1] + dz;
-    if (Math.abs(x) > W.half - 150 || Math.abs(z) > W.half - 150) continue;
+    if (W.outWorld(x, z, 150)) continue;
     if (W.bioAt(x, z) !== 0 || W.isWater(x, z) || W.groundAt(x, z) < 3) continue;
     let wet = false; for (const [ox, oz] of [[12, 0], [-12, 0], [0, 12], [0, -12]]) if (W.bioAt(x + ox, z + oz) !== 0 || W.isWater(x + ox, z + oz)) wet = true;
     if (wet || W.obNear(x, z, 9)) continue;

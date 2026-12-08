@@ -463,12 +463,12 @@ TLX.register({
     try {
       if (!window.TLXV || !window.TLXS || !window.TLXR) { G.err = "needs vehicles, semis and roads"; return; }
       const st = S(), W = a.world; if (!st.t || typeof st.t !== "object" || Array.isArray(st.t)) st.t = {};
-      const taken = new Set(), lim = W.half - 30;
+      const taken = new Set();
       for (const sp of RIG.spots) {
         const def = TRAILERS[sp.type], q = TLXS.TYPES[sp.type].tl, home = findBay(sp);
         if (home) W.addLane(home.lane, 2.6, 0.9); else G.miss.push(sp.id);
         let s = st.t[sp.id];
-        if (!s || typeof s !== "object" || ![s.x, s.z, s.yaw].every(NUM) || Math.abs(s.x) > lim || Math.abs(s.z) > lim) s = home ? { x: home.x, z: home.z, yaw: home.yaw, on: null, legs: 1 } : null;
+        if (!s || typeof s !== "object" || ![s.x, s.z, s.yaw].every(NUM) || W.outWorld(s.x, s.z, 30)) s = home ? { x: home.x, z: home.z, yaw: home.yaw, on: null, legs: 1 } : null;
         if (!s) { delete st.t[sp.id]; continue; }
         const h = typeof s.on === "string" || typeof s.on === "number" ? TLXV.pose(s.on) : null;
         if (!h || h.def.fifthZ == null || taken.has(s.on)) { s.on = null; s.legs = 1; } else { taken.add(s.on); s.legs = s.legs ? 1 : 0; }

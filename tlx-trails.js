@@ -94,8 +94,8 @@ TLX.option({ id: "skirescue", name: "Ski rescue calls", hint: "Now and then a sk
 TLX.option({ id: "skitrails", name: "Ski trails", hint: "Named ski trails you can take on in the Løyper app: keep the track set with the groomer and the villagers ski it and the løypelag pays you by use every Monday. Off = no trails, no skiers, no pay (the old grooming contracts stay).", sys: "trails" });
 
 /* ---------------- the router ---------------- */
-let GN = 0, HALFW = 0, CC = null, HH = null;
-const ci = (x) => Math.round((x + HALFW) / TR.step), cx = i => i * TR.step - HALFW;
+let GN = 0, HALFW = 0, OX = 0, OZ = 0 /* the loaded square's origin when the grid was laid (16.3a3c) */, CC = null, HH = null;
+const ci = (x) => Math.round((x - OX + HALFW) / TR.step), cj = (z) => Math.round((z - OZ + HALFW) / TR.step), cx = i => i * TR.step - HALFW + OX, cz = j => j * TR.step - HALFW + OZ;
 function bad(x, z) {
   if (W.isSea(x, z) || W.isWater(x, z)) return true;
   for (const L of W.LAKES) if (Math.hypot(L.x - x, L.z - z) < L.r + 25) return true;   // a lake is off limits whether it is frozen or not
@@ -106,7 +106,7 @@ const Inf = Infinity;
 function cellCost(i, j) {
   if (i < 2 || j < 2 || i >= GN - 2 || j >= GN - 2) return Inf;
   const k = j * GN + i, v = CC[k]; if (v === v) return v;
-  const x = cx(i), z = cx(j); let c = 0;
+  const x = cx(i), z = cz(j); let c = 0;
   if (bad(x, z) || bad(x + 13, z) || bad(x - 13, z) || bad(x, z + 13) || bad(x, z - 13)) c = Inf;
   else {
     const sl = W.slopeAt(x, z, 8); if (sl > 0.9) c = Inf; else if (sl > 0.3) c += (sl - 0.3) * 10;
@@ -122,7 +122,7 @@ function cellCost(i, j) {
   }
   return (CC[k] = c);
 }
-const hAt = (i, j) => { const k = j * GN + i, v = HH[k]; if (v === v) return v; return (HH[k] = W.groundAt(cx(i), cx(j))); };
+const hAt = (i, j) => { const k = j * GN + i, v = HH[k]; if (v === v) return v; return (HH[k] = W.groundAt(cx(i), cz(j))); };
 const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 // the cost of turning from heading a to heading b (in steps of 45 degrees: a trail wants long easy curves, not a staircase)
 const TURN = NB.map(([ax, az]) => NB.map(([bx, bz]) => { const c = (ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz)); return [0, 0.15, 0.5, 1.6, 3][Math.round(Math.acos(Math.max(-1, Math.min(1, c))) / (Math.PI / 4))]; }));
@@ -158,11 +158,11 @@ function astar(a, b, o = {}) {
 }
 // the end of a turløype: the nearest cell to the place (within 400 m) that is not on a steep summit or a boulder field
 function farCell(t) {
-  const i = ci(t.x), j = ci(t.z); let best = null, bd = Inf;
+  const i = ci(t.x), j = cj(t.z); let best = null, bd = Inf;
   for (let dj = -16; dj <= 16; dj++) for (let di = -16; di <= 16; di++) {
     const d = Math.hypot(di, dj); if (d > 16 || d >= bd) continue;
     const c = cellCost(i + di, j + dj); if (c > 1.5 || !roomy(i + di, j + dj)) continue;
-    if (d > 1.5 && W.slopeAt(cx(i + di), cx(j + dj), 25) > 0.07) continue;
+    if (d > 1.5 && W.slopeAt(cx(i + di), cz(j + dj), 25) > 0.07) continue;
     bd = d; best = { i: i + di, j: j + dj };
   }
   return best || nearestOk(t.x, t.z, 14, 2.2);
@@ -171,7 +171,7 @@ function farCell(t) {
 function roomy(i, j) { let n = 0; for (const [di, dj] of NB) if (cellCost(i + di, j + dj) < Inf) n++; return n >= 7; }
 // the nearest cell a trail may use to a place (r cells at most)
 function nearestOk(x, z, r = 12, maxC = 4) {
-  const i = ci(x), j = ci(z); let best = null, bd = Inf;
+  const i = ci(x), j = cj(z); let best = null, bd = Inf;
   for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
     const d = Math.hypot(di, dj); if (d > r || d >= bd) continue;
     const c = cellCost(i + di, j + dj); if (c <= maxC && roomy(i + di, j + dj)) { bd = d; best = { i: i + di, j: j + dj }; }
@@ -234,7 +234,7 @@ function nudge(p, closed) {
 // the cell path with its grid zig-zags relaxed out: each point eased toward the middle of its neighbours, a few dozen rounds, as long
 // as the line stays on land, off the buildings and no steeper than the cell path was
 function smooth(cells, closed) {
-  const raw = cells.map(c => [cx(c.i), cx(c.j)]);
+  const raw = cells.map(c => [cx(c.i), cz(c.j)]);
   let p = nudge(resample(raw, TR.step), closed); if (p.length < 4) return p;
   const lim = Math.max(TR.gradeMax, gradeOf(p)) + 0.003;
   if (closed) p[p.length - 1] = p[0].slice();
@@ -312,7 +312,7 @@ const cellPath = (a, b, o) => astar(a, b, o) || astar(a, b, Object.assign({}, o,
 // a loop of about `len` m that starts at `start` (a cell): a ring through the start, tried at a dozen headings and three sizes
 function loopRoute(start, len, avoidFrom) {
   const K = 7; let best = null;
-  const sx = cx(start.i), sz = cx(start.j);
+  const sx = cx(start.i), sz = cz(start.j);
   for (let ai = 0; ai < 12; ai++) for (const rm of [0.85, 1, 1.18]) {
     const a = ai / 12 * Math.PI * 2, R = len / (2 * Math.PI * 1.1) * rm, ccx = sx + Math.cos(a) * R, ccz = sz + Math.sin(a) * R, a0 = Math.atan2(sz - ccz, sx - ccx);
     const wp = [start]; let ok = true;
@@ -404,7 +404,7 @@ function bakedRoute(def) {
 }
 X.bakeJSON = () => JSON.stringify(Object.fromEntries(X.list.map(t => [t.id, pack(t.pts)])));
 function buildTrails() {
-  const size = W.size; GN = Math.ceil(size / TR.step) + 1; HALFW = W.half; CC = new Float32Array(GN * GN).fill(NaN); HH = new Float32Array(GN * GN).fill(NaN);
+  const size = W.size; GN = Math.ceil(size / TR.step) + 1; HALFW = W.half; { const o = W.origin(); OX = o.x; OZ = o.z; } CC = new Float32Array(GN * GN).fill(NaN); HH = new Float32Array(GN * GN).fill(NaN);
   X.list = []; X.diag = {};
   for (const def of DEFS) {
     const t0 = performance.now();
@@ -842,12 +842,12 @@ function trailJob(k) {
 }
 
 /* ---------------- the Map ---------------- */
-function paintMap(g, k, half) {
+function paintMap(g, k, half, M) {
   if (!X.ready) return;
   g.save(); g.lineCap = g.lineJoin = "round";
   const open = isOpen();
   for (const t of X.list) {
-    const path = () => { g.beginPath(); t.pts.forEach(([x, z], i) => { const px = (x + half) * k, pz = (z + half) * k; if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.stroke(); };
+    const path = () => { g.beginPath(); t.pts.forEach(([x, z], i) => { const px = M.u(x), pz = M.v(z); if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.stroke(); };
     g.setLineDash([]); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 2.6; path();
     g.strokeStyle = t.col; g.lineWidth = 1.5; g.setLineDash(t.st.taken && open ? [] : [4, 3]); path();
   }

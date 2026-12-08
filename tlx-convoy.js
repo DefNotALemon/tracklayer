@@ -535,10 +535,10 @@ function drawPlow(G, dt) {
   const hk = 0.55 + 1.6 * night; M.head.color.setRGB(hk, hk * 0.97, hk * 0.86); M.tail.color.setRGB(0.3 + 0.9 * night, 0.03, 0.025);
 }
 // the Map: a red dot at each lowered boom (tlx-roads.js paints the roads, then calls this)
-function paint(g, k, h) {
+function paint(g, k, h, M) {
   if (!C.on) return;
   for (const G of C.roads) if (G.st !== "open") for (const q of G.gates) {
-    const px = (q.x + h) * k, pz = (q.z + h) * k;
+    const px = M.u(q.x), pz = M.v(q.z);
     g.fillStyle = "#f4f3ee"; g.beginPath(); g.arc(px, pz, 3.4, 0, 6.283); g.fill();
     g.fillStyle = "#d8261c"; g.beginPath(); g.arc(px, pz, 2.4, 0, 6.283); g.fill();
   }

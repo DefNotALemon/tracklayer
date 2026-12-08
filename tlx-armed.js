@@ -122,7 +122,7 @@ function findSpot(def) {
     const slopeMax = pass ? 0.11 : 0.055, rim = pass ? 1.4 : 0.8;
     for (let k = 0; k < 1400; k++) {
       const r = def.r0 + (def.r1 - def.r0) * Math.sqrt(k / 1400) + R() * 5, an = R() * Math.PI * 2, x = a.x + Math.cos(an) * r, z = a.z + Math.sin(an) * r;
-      if (Math.abs(x) > w.half - 150 || Math.abs(z) > w.half - 150) continue;
+      if (w.outWorld(x, z, 150)) continue;
       if (w.isSea(x, z) || w.isWater(x, z) || w.obNear(x, z, 11) || w.slopeAt(x, z, 5) > slopeMax) continue;
       if (doors.some(d => Math.hypot(d.x - x, d.z - z) < 30)) continue;
       if (sitesAll().some(s => s.id !== a.id && Math.hypot(s.x - x, s.z - z) < 40)) continue;

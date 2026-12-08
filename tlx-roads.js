@@ -81,14 +81,14 @@ function place(id, W) {
 // ---- the grid: one cell per 16 m across the whole map, attributes read lazily and kept for every leg
 let G = null;
 function grid(W) {
-  const n = Math.ceil(W.size / ROADS.grid) + 1;
-  G = { n, h: new Float32Array(n * n).fill(NaN), f: new Int8Array(n * n).fill(-1), used: new Uint8Array(n * n), near: [] };
+  const n = Math.ceil(W.size / ROADS.grid) + 1, o = W.origin();   /* the grid is the loaded square's: its origin is kept with it (16.3a3c) */
+  G = { n, ox: o.x, oz: o.z, h: new Float32Array(n * n).fill(NaN), f: new Int8Array(n * n).fill(-1), used: new Uint8Array(n * n), near: [] };
 }
-const cx = (x, W) => Math.round((x + W.half) / ROADS.grid), wx = (i, W) => i * ROADS.grid - W.half;
+const cx = (x, W) => Math.round((x - G.ox + W.half) / ROADS.grid), cz = (z, W) => Math.round((z - G.oz + W.half) / ROADS.grid), wx = (i, W) => i * ROADS.grid - W.half + G.ox, wz = (j, W) => j * ROADS.grid - W.half + G.oz;
 // flags: 1 sea, 2 lake, 4 house/building near, 8 woods
 function cellF(k, W) {
   let f = G.f[k]; if (f >= 0) return f;
-  const x = wx(k % G.n, W), z = wx(Math.floor(k / G.n), W);
+  const x = wx(k % G.n, W), z = wz(Math.floor(k / G.n), W);
   f = 0;
   if (W.isSea(x, z)) f |= 1;
   else {
@@ -103,14 +103,14 @@ function cellF(k, W) {
   }
   G.f[k] = f; return f;
 }
-function cellH(k, W) { let h = G.h[k]; if (h !== h) h = G.h[k] = W.groundAt(wx(k % G.n, W), wx(Math.floor(k / G.n), W)); return h; }
+function cellH(k, W) { let h = G.h[k]; if (h !== h) h = G.h[k] = W.groundAt(wx(k % G.n, W), wz(Math.floor(k / G.n), W)); return h; }
 // 16 directions (the 8 neighbours and the knight's moves), so a climb can wind at 27 degrees as well as 45 and 90
 const MOVES = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]];
 // near a waypoint the search may touch the sea's edge
 const exempt = (x, z, r = 34) => G.near.some(p => Math.hypot(x - p.x, z - p.z) < r);   // a quay may sit right on the sea's edge
 
 function leg(a, b, W, soft) {
-  const N = G.n, s = cx(a.z, W) * N + cx(a.x, W), t = cx(b.z, W) * N + cx(b.x, W);
+  const N = G.n, s = cz(a.z, W) * N + cx(a.x, W), t = cz(b.z, W) * N + cx(b.x, W);
   const pad = Math.ceil(ROADS.pad / ROADS.grid);
   const i0 = Math.max(0, Math.min(s % N, t % N) - pad), i1 = Math.min(N - 1, Math.max(s % N, t % N) + pad);
   const j0 = Math.max(0, Math.min(Math.floor(s / N), Math.floor(t / N)) - pad), j1 = Math.min(N - 1, Math.max(Math.floor(s / N), Math.floor(t / N)) + pad);
@@ -126,7 +126,7 @@ function leg(a, b, W, soft) {
     for (const [di, dj] of MOVES) {
       const ni = ki + di, nj = kj + dj; if (ni < i0 || nj < j0 || ni > i1 || nj > j1) continue;
       const n = nj * N + ni; if (shut.has(n)) continue;
-      const x = wx(ni, W), z = wx(nj, W), ex = exempt(x, z), f = cellF(n, W);
+      const x = wx(ni, W), z = wz(nj, W), ex = exempt(x, z), f = cellF(n, W);
       if ((f & 1) && !ex) continue;                                   // no roads across the sea
       if ((f & 4) && !soft && n !== t) continue;                       // nor through anyone's house, turbine, shed or boulder
       if (!ex && (di && dj)) {                                        // no cutting a corner of the sea: the cells it passes over are land too
@@ -208,7 +208,7 @@ function lineOk(p, W) {
 // one leg of open road between two points: the A* path, rounded as far as it safely can be
 function roadLeg(a, b, W) {
   const cells = leg(a, b, W) || leg(a, b, W, true); if (!cells) return null;
-  const raw = cells.map(k => [wx(k % G.n, W), wx(Math.floor(k / G.n), W)]);
+  const raw = cells.map(k => [wx(k % G.n, W), wz(Math.floor(k / G.n), W)]);
   raw[0] = [a.x, a.z]; raw[raw.length - 1] = [b.x, b.z];
   // the roundest line that stays on land, off houses and no steeper than the search's own (rounding must not cut a
   // hairpin into a ramp); the bare cell path if none does
@@ -349,7 +349,7 @@ function build(W) {
       }
       if (!p.st) { if (i === 0) street(p, p.out); else if (i === stops.length - 1) street(p.in, p); else street(p.in, p.out); }
     }
-    for (const sg of segs) for (const [x, z] of sg.pts) G.used[cx(z, W) * G.n + cx(x, W)] = 1;   // later routes share this one's trunk
+    for (const sg of segs) for (const [x, z] of sg.pts) G.used[cz(z, W) * G.n + cx(x, W)] = 1;   // later routes share this one's trunk
     const pts = []; for (const sg of segs) { for (const q of sg.pts) { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.5) pts.push(q); } }
     if (pts.length < 2 || !segs.some(sg => !sg.street)) continue;
     let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
@@ -403,7 +403,7 @@ function build(W) {
 // leave on a pedestal go with the corridor. The far terrain is re-read after; the near snow patch is built after boot.
 function bed(W) {
   const T = W.terrain; if (!T) return;
-  const { ground, bio, res, n } = T, H = W.half, Rf = ROADS.bed, Rb = Rf + ROADS.bank;
+  const { ground, bio, res, n } = T, O = W.origin(), Hx = W.half - O.x, Hz = W.half - O.z /* a 4 m node's column is (x + Hx) / res: the square's origin taken off (16.3a3c) */, Rf = ROADS.bed, Rb = Rf + ROADS.bank;
   const best = new Map(), trees = new Map(), S = [];
   for (const rt of R.routes) for (const sg of rt.segs) {
     if (sg.street || sg.pts.length < 3) continue;
@@ -442,10 +442,10 @@ function bed(W) {
     }
     for (let i = 1; i < N; i++) {
       const [ax, az] = p[i - 1], [bx, bz] = p[i], ux = bx - ax, uz = bz - az, uu = ux * ux + uz * uz || 1;
-      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - Rb + H) / res)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + Rb + H) / res));
-      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - Rb + H) / res)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, bz) + Rb + H) / res));
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - Rb + Hx) / res)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + Rb + Hx) / res));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - Rb + Hz) / res)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, bz) + Rb + Hz) / res));
       for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
-        const x = ii * res - H, z = jj * res - H, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / uu));
+        const x = ii * res - Hx, z = jj * res - Hz, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / uu));
         const d = Math.hypot(x - ax - ux * t, z - az - uz * t); if (d > Rb) continue;
         const k = jj * n + ii, b = best.get(k); if (!b || d < b[0]) best.set(k, [d, h[i - 1] + (h[i] - h[i - 1]) * t]);
       }
@@ -455,7 +455,7 @@ function bed(W) {
   let moved = 0, deep = 0;
   for (const [k, [d, tg]] of best) {
     if (bio[k] === 1 || bio[k] === 3) continue;
-    const x = (k % n) * res - H, z = Math.floor(k / n) * res - H, g0 = ground[k], dh = tg - g0;
+    const x = (k % n) * res - Hx, z = Math.floor(k / n) * res - Hz, g0 = ground[k], dh = tg - g0;
     if (Math.abs(dh) < 0.02) continue;
     const bank = Math.min(ROADS.bank, 2 + Math.abs(dh) * 1.6);
     let w = d <= Rf ? 1 : d >= Rf + bank ? 0 : 1 - (d - Rf) / bank;
@@ -584,30 +584,30 @@ function paintMap(W) {
   const cv = W.map && W.map.canvas; if (!cv) return;
   const g = cv.getContext("2d"), k = W.map.scale;
   g.save(); g.lineCap = g.lineJoin = "round"; g.strokeStyle = "rgba(20,30,40,.35)"; g.lineWidth = 3.2;
-  for (const rt of R.routes) for (const sg of rt.segs) if (!(rt.closed && !sg.street)) line(g, sg.pts, k, W.half);
+  for (const rt of R.routes) for (const sg of rt.segs) if (!(rt.closed && !sg.street)) line(g, sg.pts, W.map);
   g.restore();
   R.mapBase = document.createElement("canvas"); R.mapBase.width = cv.width; R.mapBase.height = cv.height;
   R.mapBase.getContext("2d").drawImage(cv, 0, 0);
   paintRoads();
 }
-function line(g, pts, k, half) { g.beginPath(); pts.forEach(([x, z], i) => { const px = (x + half) * k, pz = (z + half) * k; if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.stroke(); }
+function line(g, pts, M) { g.beginPath(); pts.forEach(([x, z], i) => { const px = M.u(x), pz = M.v(z);   /* the canvas's own pixel for a place (16.3a3c) */ if (i) g.lineTo(px, pz); else g.moveTo(px, pz); }); g.stroke(); }
 function paintRoads() {
   const W = api && api.world, cv = W && W.map && W.map.canvas; if (!cv || !R.mapBase) return;
-  const g = cv.getContext("2d"), k = W.map.scale, h = W.half;
+  const g = cv.getContext("2d"), k = W.map.scale, h = W.half, M = W.map;
   g.save(); g.globalCompositeOperation = "copy"; g.drawImage(R.mapBase, 0, 0); g.restore();
   g.save(); g.lineCap = g.lineJoin = "round"; g.lineWidth = 1.7;
   for (const rt of R.routes) {
     for (const sg of rt.segs) {
-      if (rt.closed && !sg.street) { g.strokeStyle = ROADS.mapClosed; g.setLineDash([4, 3]); line(g, sg.pts, k, h); g.setLineDash([]); }
-      else if (sg.street || rt.closed) { g.strokeStyle = ROADS.mapCol; line(g, sg.pts, k, h); }
+      if (rt.closed && !sg.street) { g.strokeStyle = ROADS.mapClosed; g.setLineDash([4, 3]); line(g, sg.pts, M); g.setLineDash([]); }
+      else if (sg.street || rt.closed) { g.strokeStyle = ROADS.mapCol; line(g, sg.pts, M); }
     }
-    if (!rt.closed) for (const s of rt.seg) { g.strokeStyle = s.shut ? ROADS.mapSnow : ROADS.mapCol; for (const r of s.runs) line(g, r, k, h); }
+    if (!rt.closed) for (const s of rt.seg) { g.strokeStyle = s.shut ? ROADS.mapSnow : ROADS.mapCol; for (const r of s.runs) line(g, r, M); }
   }
   g.restore();
-  for (const f of R.paintX) { try { f(g, k, h); } catch (e) { /* a later system's marks never stop the roads being drawn */ } }
+  for (const f of R.paintX) { try { f(g, k, h, M); } catch (e) { /* a later system's marks never stop the roads being drawn */ } }
   R.paints = (R.paints || 0) + 1;
 }
-// 3.5c1: later systems draw their own marks over the roads (f(ctx, px per m, half the world)) and ask for a repaint when
+// 3.5c1: later systems draw their own marks over the roads (f(ctx, px per m, half the world, map): a place's pixel is map.u(x), map.v(z), never a sum with the half (16.3a3c)) and ask for a repaint when
 // what a trip meets has changed (the trip cache is keyed by R.paints)
 R.paintX = []; R.repaint = () => paintRoads();
 

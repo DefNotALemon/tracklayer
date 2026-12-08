@@ -667,7 +667,7 @@ R.drag = Fres; R.fx = Fx; R.gp = -GR * (gx * fx + gz * fz) / (1 + g2); R.vfA = v
   // water: the shore is a slope the truck drives down; deep enough and updGame calls it a dunking (startDrown, the rescue sled)
   if (wetN >= 2) { const spd = Math.hypot(vx, vz); P.sink = clamp(P.sink + 0.2 * dt, 0, 0.6); if (Math.random() < dt * spd * 2) api.emit(P.x + fx * 2.4, P.wl + 0.1, P.z + fz * 2.4, vx * 0.4 + (Math.random() - 0.5) * 3, 2 + Math.random() * 2, vz * 0.4 + (Math.random() - 0.5) * 3, 1.4, 1.1); }
   collide(R, dt, fx2, fz2);
-  const lim = HALF - 24; P.x = clamp(P.x, -lim, lim); P.z = clamp(P.z, -lim, lim);
+  P.x = api.world.clampX(P.x, 24); P.z = api.world.clampZ(P.z, 24);
   api.LOG.m += Math.hypot(vx, vz) * dt; P.odo += Math.abs(vf) * dt; P.dist += Math.hypot(vx, vz) * dt;
   // wheels turn with the ground speed under them (and spin up with the engine when they have no grip)
   const roll = vf / d.tyreR * dt; for (let i = 0; i < 4; i++) R.spin[i] += roll + (i < 2 && !(R.spinK > 0) ? 0 : R.spinK * 18 * dt);
@@ -1182,13 +1182,13 @@ function fuelNum(v, cap) { const f = typeof v === "number" || (typeof v === "str
    A NAME: every record of this land has its own uid, a non-empty string. The first holder of a name keeps it (and so
    whatever was said about that name: the truck you were in, the trailer's ball, a blade); a later one, or one with no name,
    is given the next number. The counter is never under a number a record already has, here or in another land.
-   A PLACE: a truck whose x or z is not a number, or off the land (the world is world.size across, centred on 0), stands on
+   A PLACE: a truck whose x or z is not a number, or off the land (the world is world.size across, centred on world.origin()), stands on
    the garage's forecourt as a bought one does; with no garage in this land, by the depot. A boat goes to the water her kind
    picks (cross.spot). A sled trailer standing free the same as a truck. A truck or a free trailer saved in deep water too
    (beta 0556 #1, `sunk` below). A sound record is left exactly as it was. */
 function soundRecords() {
-  const s = S(), w = api.world, lim = (w.size > 0 ? w.size : 8192) / 2, seen = new Set();
-  const offMap = v => typeof v !== "number" || !isFinite(v) || Math.abs(v) >= lim;   /* the edge itself is the sea's last cell (beta 0556 #1) */
+  const s = S(), w = api.world, lim = (w.size > 0 ? w.size : 8192) / 2, o = w.origin(), seen = new Set();
+  const offAx = (v, c) => typeof v !== "number" || !isFinite(v) || Math.abs(v - c) >= lim, offMap = (x, z) => offAx(x, o.x) || offAx(z, o.z);   /* off the loaded square, centred on its origin (16.3a3c) */   /* the edge itself is the sea's last cell (beta 0556 #1) */
   /* beta 0556 #1: IN THE WATER. A truck or a free sled trailer whose spot is water (the sea, or a lake the melt has opened)
      with the bed more than 30 cm under it could not be walked to. It goes back to the last sound ground it drove over (the
      record's `safe`, where the rescue would have set it) when that is dry land, else to the forecourt. One standing in the
@@ -1210,13 +1210,13 @@ function soundRecords() {
     const c = g || dep || { x: 0, z: 0 };
     return p || { x: c.x + 12, z: c.z, yaw: 0 };
   };
-  const wet = new Set(s.owned.filter(r => !KINDS[r.id] && !offMap(r.x) && !offMap(r.z) && sunk(r.x, r.z)));
-  const bad = s.owned.filter(r => offMap(r.x) || offMap(r.z) || wet.has(r));
+  const wet = new Set(s.owned.filter(r => !KINDS[r.id] && !offMap(r.x, r.z) && sunk(r.x, r.z)));
+  const bad = s.owned.filter(r => offMap(r.x, r.z) || wet.has(r));
   for (const r of bad) { r.x = r.z = 1e9; }                                       /* out of the way of each other's 7 m while the spots are dealt */
   for (const r of bad) {
     let p = null;
     const sf = wet.has(r) ? r.safe : null;                                        /* the last sound ground, if it is one and nothing stands on it */
-    if (sf && typeof sf === "object" && !offMap(sf.x) && !offMap(sf.z) && !w.isWater(sf.x, sf.z) && !s.owned.some(o => o !== r && Math.hypot(o.x - sf.x, o.z - sf.z) < 7)) p = { x: sf.x, z: sf.z, yaw: sf.yaw };
+    if (sf && typeof sf === "object" && !offMap(sf.x, sf.z) && !w.isWater(sf.x, sf.z) && !s.owned.some(o => o !== r && Math.hypot(o.x - sf.x, o.z - sf.z) < 7)) p = { x: sf.x, z: sf.z, yaw: sf.yaw };
     else if (KINDS[r.id]) { const K = KINDS[r.id].cross; try { p = K && K.spot ? K.spot() : null; } catch (e) { p = null; } if (p && ![p.x, p.z].every(Number.isFinite)) p = null; }
     else p = stand(byId(r.id));
     if (!p) { r.x = r.z = 0; continue; }
@@ -1225,7 +1225,7 @@ function soundRecords() {
   for (const r of s.owned) if (typeof r.yaw !== "number" || !isFinite(r.yaw)) r.yaw = 0;
   if (Array.isArray(s.haul)) s.haul = null;                                       /* a list is no trailer (it loaded as one at 0,0 that no save could hold) */
   const h = s.haul;
-  if (h && typeof h === "object" && (offMap(h.x) || offMap(h.z) || ((h.on == null || !rec(h.on)) && sunk(h.x, h.z)))) {
+  if (h && typeof h === "object" && (offMap(h.x, h.z) || ((h.on == null || !rec(h.on)) && sunk(h.x, h.z)))) {
     if (h.on != null && rec(h.on)) { const t = rec(h.on); h.x = t.x - Math.sin(t.yaw) * 6; h.z = t.z - Math.cos(t.yaw) * 6; h.yaw = t.yaw; }
     else { h.on = null; h.x = h.z = 1e9; const p = stand({ len: HAUL.L }); h.x = p.x; h.z = p.z; h.yaw = p.yaw; }
   }

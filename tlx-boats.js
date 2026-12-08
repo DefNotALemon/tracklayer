@@ -166,9 +166,9 @@ function dockPush(P, vx, vz) {
 const SEA_C = 16;
 let SEA = null;
 function seaFill(x0, z0) {
-  const w = api.world, H = w.half, N = Math.ceil(w.size / SEA_C), seen = new Uint8Array(N * N), q = new Int32Array(N * N);
-  const cell = (x, z) => { const i = Math.floor((x + H) / SEA_C), j = Math.floor((z + H) / SEA_C); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
-  const wet = k => { const i = k % N, j = (k / N) | 0; return w.isSea(-H + (i + 0.5) * SEA_C, -H + (j + 0.5) * SEA_C); };
+  const w = api.world, H = w.half, O = w.origin() /* the fill is of the square as it stands now (16.3a3c): a moved window fills again */, N = Math.ceil(w.size / SEA_C), seen = new Uint8Array(N * N), q = new Int32Array(N * N);
+  const cell = (x, z) => { const i = Math.floor((x - O.x + H) / SEA_C), j = Math.floor((z - O.z + H) / SEA_C); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; };
+  const wet = k => { const i = k % N, j = (k / N) | 0; return w.isSea(O.x - H + (i + 0.5) * SEA_C, O.z - H + (j + 0.5) * SEA_C); };
   const s = cell(x0, z0); if (s < 0) return null;
   let h = 0, t = 0; seen[s] = 1; q[t++] = s;
   while (h < t) {
@@ -463,7 +463,7 @@ function core(R, dt) {
   [vx, vz] = dockPush(P, vx, vz);
   [vx, vz] = yardPush(P, vx, vz);
   P.x += vx * dt; P.z += vz * dt;
-  const lim = w.half - 30; P.x = clamp(P.x, -lim, lim); P.z = clamp(P.z, -lim, lim);
+  P.x = w.clampX(P.x, 30); P.z = w.clampZ(P.z, 30);
   P.vx = vx; P.vz = vz; P.vy = 0; P.gnd = true; P.wet = false; P.sink = 0; P.airT = 0;
   // the hull on the water: heave, pitch and roll chase the swell on springs; squat and bow-up over the hump; slams at speed
   const spd = Math.hypot(vx, vz);

@@ -45,7 +45,9 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
    The fine 25 cm cells keep absolute indices and take only their bounds from WO (16.3a2, "The chunk table").
    The hash buckets (obstacles, yards, pine cells) are absolute too and know no origin (16.3a3a, "the buckets' keys").
    The rasters are pictures of the window (16.3a3b, "the window's rasters"): they index by gU / gV.
-   NOT yet through here: the prop scatter (16.3b replaces it with per-chunk props) and the tlx files (16.3a3c). */
+   The tlx files go through api.world (16.3a3c): inWorld / outWorld, origin(), gU / gV, clampX / clampZ, map.u / map.v;
+   their fine-cell sums `(x + world.half) / world.cell` are absolute indices and stay.
+   NOT yet through here: the prop scatter (16.3b replaces it with per-chunk props). */
 const WO = { x: 0, z: 0 };
 /* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
    YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
@@ -18680,12 +18682,12 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, gU, gV /* metres from the square's west / north edge (16.3a3c) */, clampX: (x, m) => clamp(x, WO.x - HALF + m, WO.x + HALF - m), clampZ: (z, m) => clamp(z, WO.z - HALF + m, WO.z + HALF - m) /* held m inside the square's edge */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
       // roads (3.1): routing round houses, the doors to plow to, trees cleared for the road, the chart under the Map app
-      laneRoute, townStreetNear, doors: KIT.doors, STATIONS, clearTree, map: { canvas: mapBg, scale: M2SRC },
+      laneRoute, townStreetNear, doors: KIT.doors, STATIONS, clearTree, map: { canvas: mapBg, scale: M2SRC, u: x => gU(x) * M2SRC, v: z => gV(z) * M2SRC /* a place's pixel on the canvas: a painter never does the sum itself (16.3a3c) */ },
       // road snow (3.2): re-read the plow map round legs whose Y.k changed (addLane returns its legs)
       replow: plowRefresh,
       // the plow blade (4.1a): cut a line of cells down, heap what came off beside it

@@ -93,7 +93,7 @@ const weekNow = () => Math.floor(api.CAL.dayIndex() / 7);
 function groundOk(x, z) { const w = W(); return !(w.isSea(x, z) || w.isWater(x, z)); }
 // is (x, z) a place a site may stand? returns { ry } (the way the door faces: toward the nearest village, where the track runs) or null
 function spotOk(x, z, others) {
-  const w = W(); if (Math.abs(x) > w.half - 320 || Math.abs(z) > w.half - 320) return null;
+  const w = W(); if (w.outWorld(x, z, 320)) return null;
   if (!groundOk(x, z) || w.obstaclesNear(x, z, 22).some(o => !o.raid) || w.slopeAt(x, z, 10) > 0.07) return null;       // (not counting a site's own colliders)
   const doors = w.doors || [];
   for (const d of doors) if (Math.hypot(d.x - x, d.z - z) < TUNE.minDoor) return null;
