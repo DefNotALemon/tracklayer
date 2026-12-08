@@ -22,6 +22,39 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-07 20:55 — beta 0578 (2.4 cab) closed: the truck is not dead in powder, three stale scenarios made true again (G4) — 41802ae
+
+Lane A. Triage: reports 0575-0579. 0575 (3.3b dig), 0576 (traffic v12 queue), 0577 (semis walker gap), 0579 (traffic
+v13 bend) found nothing. 0578 (2.4 cab rerun): #1 BUG "needs a look" looked at and closed as a test artifact, #2/#3
+test-setup fixed. Last triaged 574 -> 579. No game code changed, no script version.
+
+- **0578 #1 is not a game bug** (measured on main c7664a1, pickup, keyboard):
+  - The probe (`x2_cab_bogclear_probe_beta`) tapped Q with no pause and never checked the mount: the rider was still
+    on foot (`FOOT.on` true, `VEH.cur` set only because the nearest machine is current on foot). It then moved `P`
+    60 m away and held W, which walked the rider: "thr 0, no toast, position unchanged". With the mount checked the
+    same sequence reads thr 1 and the truck pulls away (1.4 m in 3 s, 36 cm of snow, 1.44 m/s and rising).
+  - `x2_cabjob_ctrl2`'s "open snow" was a fixed 60 m off the longest town lane. Since the street grid that spot has
+    0.61 m of fresh powder (the truck 0.51 m under the surface). There W gives thr 1, standing drag 13.9-17.8 kN
+    against 4.1 kN of grip, and the truck does what 3.1's notes say: "The wheels are digging in..." toast and the
+    WHEELS DIGGING IN line at 1.2 s of game time, bogged with "Stuck to the axles. Get out (Q), then press E beside it
+    to dig, or press N to reset." and the STUCK line at 3.2 s. S: "The wheels spin in reverse and dig in..." within
+    1.4 s. The scenario held each key 2.5 s and never read a toast.
+- **Scenarios** (all four exit 0, page errors none, after the change):
+  - `x2_cabjob_ctrl2`: spots are picked by the snow on them. No open 28 m line within 900 m of town has under 26 cm
+    on a new game, so the shallow spot is made (a 44 x 9 m strip set to 22 cm of loose powder, after the recenter:
+    far chunks are dropped and made again): W +2.2 m, S -3.3 m in 2.5 s. Deep spot (0.56-0.68 m): W 0.00 m, the
+    digging toast inside 2.5 s, bog + stuck line inside 6 s more, S sits and says the wheels spin. Each run prints
+    depth, fresh and the truck's own telemetry (push, grip, standing drag, tyre sinks).
+  - `x2_cabbreak2`: the bog is made on open powder 40 cm+ off every yard (beside the garage the plowed ground frees a
+    bogged truck at once, beta 0117 #2: as built); the truck is put back on the yard for the rolling step.
+  - `x2_cabmap_break`: the world's semitrailers in their bays (3.5b) are left out of the pin count: 20 of 20 ok.
+  - the probe stops with FAIL if the walker is not in the cab.
+- **Gate**: `smoke: exit 0, fails 0, page-errors-none 1`, `x1_save: exit 0, fails 0, page-errors-none 1`,
+  `x2_cabjob_ctrl2: exit 0, fails 0, page-errors-none 1`; x2_cabbreak2, x2_cabmap_break and the probe run alone, exit 0.
+- **Not done / for the tester**: 0578's "next" asked for the Nordtrekk 4x2 in powder: not run. Pad and touch were not
+  part of this (no input code involved; the pedal read 1 in the cab).
+- **Next for lane A**: milestone 16, the next unticked slice in its Status row.
+
 ## 2026-12-07 20:15 — beta fix 0574 #1/#3: a driver on a bend places a walker by the road, not the straight line; tlx-traffic v13 (G4) — d00adcd
 
 Lane A. Triage: report 0574 (3.4a traffic v11, walker on a bend / verge / oncoming lane): #1 BUG taken, #3 POLISH
