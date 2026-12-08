@@ -22,6 +22,54 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-08 04:05 — 16.3a3b the trail texture, the minimap, the chart, the radar and the melt overlay learn the grid's origin; the Map's clamps are the window's (no change in play); script v334 (G4) — 452b88a
+
+Lane A. Triage: reports 0588 (2.3 pickup rerun: holds, no findings), 0589 (4.1c3 used plow truck: holds; #1 a
+POLISH that needs a damaged save, listed in LOOP.md) and 0590 (16.3a3a buckets: holds, no findings). No BLOCKER or
+BUG. Last triaged 587 -> 590. So the pass took the next unticked slice, 16.3a3b, whole.
+
+- **Built** (tracklayer.js, block comment "the window's rasters"): the five pictures that hold a pixel per so-many
+  metres of the square index through `gU` / `gV` and place a pixel at `col * step - HALF + WO.x`: the trail texture
+  (`markTrail`, `routeGroom`, the far terrain's shader with a new `uWO` uniform, set by `rasterOrigin()`), the
+  minimap's source (`buildMapBg`, `drawMap`'s and the dash map's shift, the groom dots, `markMap`, the other riders'
+  lines), the chart (`ctX` + a new `ctZ`, `ctNode`, `ctPath`, `ctRaster`, `tabView`, the melt's route-grid walk),
+  the radar (field, box, view, which fronts are in reach and where their line is drawn) and the melt overlay. The
+  whole-map views centre on `WO`; the Map's pan and the tapped marker clamp to the window's edges; the last
+  hand-written edge test is `inWorld`. 40 texts on 39 lines, by a script that names each and asserts its count. No
+  tlx file changed. None of the five is REDRAWN on a move: that is 16.3b's, and the comment lists what it must call.
+- **Before -> after** (`x16_rasters.mjs`, 30 checks, 38 with `X16_BASE`; before = a `git archive` of main e6f4dc5):
+  - the relief rebuilt (1024 px), the chart's paper, the trail texture after 8,000 seeded marks and a packed line
+    (9,203 texels), `routeGroom`, the route search at all 66,049 nodes (46,723 reached), `ctNode` at 3,000 points,
+    the line to every place (1,788 points), the radar's field, the melt's route grid and overlay (66,676 px) and
+    route states (3 melting): the same hashes on main (two runs) and on this tree (three runs).
+  - the numbers handed to the canvas by `drawMap`, the dash map, `markMap`, the radar and the Map app at five
+    zooms and pans: main's, call for call.
+  - origin at (2048, -2048) inside one call: chart middle (350, 350), trail texel (1024, 1024), route node 33,024,
+    Map centred on the window and stopped at 6144 / -6144 / -2048 / 2048, marker held at (6144, 2048), radar
+    sampled over x -1991 .. 6087, the front 6.0 km from the window drawn and the one 6.0 km from the Nordkinn's
+    middle not; `genWorld` + `buildMapBg` there is the Nordkinn's relief moved 256 px (99.42% of the overlap).
+  - cost, best of 7: 150 `drawMap` 4.6 / 3.7 ms against main's 3.8; 1 M `markTrail` 12.9 / 10.7 against 10.1; 300 k
+    `ctNode` 88.9 / 64.2 against 81.7. No difference to be seen through the scatter.
+- **Gate** (this tree, v334): `smoke: exit 0, fails 0, page-errors-none 1`, `x1_save: exit 0, fails 0,
+  page-errors-none 1`, `x16_rasters`, `x16_origin`, `x16_fine`, `x16_buckets`, `x16_region`, `g3_mapchart`,
+  `g3_mapchart_wp`, `g2_wxradar`, `g2_jobs`: each exit 0, fails 0, page-errors-none 1.
+  **`x16_proving: exit 1, fails 1` in the gate**: "9 reloaded: still the proving ground", with the harness's
+  "script(s) failed to load ... ERR_CONNECTION_RESET -> giving up" above it (the known flake: the run's own file
+  server dropped four tlx scripts twice). Run alone on the same tree: exit 0, 44 ok, page errors none. Landed on
+  that run.
+- **Looked at** (five stills, `~/.hermes/cache/scratch/tlloop/a163a3b/look_sheet.jpg`): the Map app whole and
+  zoomed in, the radar, the on-foot minimap and the ride all draw as before. The far snow's trail tint is not
+  picked out in the still (the shader's sum with the origin at 0 is the same sum; its two programs have the
+  uniform and no shader error is logged).
+- **Found**: (1) a marker tapped on the Map lands short of the finger when the tablet is drawn scaled (0.67-0.74 at
+  1280 x 720): the tap's screen pixels are divided by the chart's unscaled width. A base-game defect, not this
+  slice's; LOOP.md backlog, with the fix. (2) tlx-roads paints road snow into the minimap's canvas through
+  `api.world.map` with `W.half`: a raster in a tlx file, written into 16.3a3c.
+- **Not done / unverified**: the minimap and Map canvases are not compared pixel for pixel with main's (riders, the
+  clock and painted road snow differ between two runs of main); what is handed to the canvas and each source
+  raster's bytes are. The melt overlay and the chart's paper are not rebuilt at a moved origin.
+- **Next**: 16.3a3c (the tlx files: 38 lines in 11 files, and `api.world.map`), then 16.3b.
+
 ## 2026-12-07 23:50 — 16.3a3a the buckets that sort obstacles, yards and trees by place get keys that hold outside the Nordkinn's square (no change in play); script v333 (G4) — 99c2106
 
 Lane A. Triage: reports 0586 (3.2a road snow rerun: holds; #5 a POLISH on the test's own order, listed in LOOP.md)

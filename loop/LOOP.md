@@ -946,9 +946,19 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       stretch at snow 0 / 0.5 / 1 without resetting it between runs (the third started at 0.23 m, not 0.5+, and
       went further than the second): reset the stretch's snow before each run and assert the depth at the start.
 
+- [ ] G3 (found 8 Dec by lane A writing `x16_rasters.mjs`; FIX, a defect, not a feature): a marker tapped on the
+      Map app lands where the finger is at every window size. Now: the tap's screen pixels (`getBoundingClientRect`)
+      are divided by the chart's unscaled width (`box.clientWidth`, `_mv.W`), so with the tablet drawn scaled (0.67
+      to 0.74 at 1280 x 720 headless) a tap in the middle of the chart sets the marker 0.37 of the way across, and
+      a drag pans by the same factor too little. Fix at `endDrag` and the drag's `dxp / W`: divide by `r.width` /
+      `r.height`. Test: tap the chart's middle with the view centred on a known place, at two window sizes.
+- [ ] G4 4.1c3 (POLISH, beta 0589 #1, damaged or hand-edited saves only): a used plow truck paid for and then
+      `GS.lic.freight = false` is still handed over: `MKTV.blocked` / `payWhy` test the licence only under
+      `isBig(item)` (the tractor); use the row's own `lic` (`byId(item).lic && !hasLic(...)`). The game never takes
+      a licence away, so no player reaches this.
 - [ ] G4 16 (tests to settle, lane A, seen 7 Dec gating 16.3a3a): `x16_region` line "scene children in the usual
       range" counted 1495 once in a gate of ten scenarios (limit 1500 .. 1750) and 1620 / 1619 alone on the same
       tree, 1612 on main: find what is not yet in the scene when the count is taken under load (a lazy build?)
       and make the test wait for it, rather than widening the range.
 
-Last triaged report: 587
+Last triaged report: 590
