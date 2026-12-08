@@ -1207,6 +1207,8 @@ function init(a) {
   api = a; T = a.THREE;
   const D = siteDock(a.world.depot.x, a.world.depot.z, []);
   if (D) { D.site = a.world.depot; D.name = a.world.has && !a.world.has("quay") ? "jetty" : "quay jetty"; DOCKS.push(D); buildDock(D); siteVillageDocks(); }
+  /* 16.3b2a: a moved window fills the sea again from the first jetty's end (the fill is a picture of the loaded square); each jetty's distance field with it */
+  if (a.world.onWindow) a.world.onWindow(() => { if (!DOCKS[0]) return; const e = dockEnd(DOCKS[0]); SEA = seaFill(e.x, e.z); for (const d of DOCKS) d.sd = null; });
   if (D && yardHere()) try { BY = siteYard(D); if (BY) buildYard(BY); } catch (e) { console.error("TLX boatyard", e); BY = null; }
   if (a.footx && !a.footx.includes(YPROV)) a.footx.push(YPROV);
   a.veh.floor = floorAt;

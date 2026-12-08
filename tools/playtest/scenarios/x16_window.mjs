@@ -61,7 +61,7 @@ const KIT = `(() => {
     const x0 = Math.max(o0.x, n1.x) - HALF + M, x1 = Math.min(o0.x, n1.x) + HALF - M, z0 = Math.max(o0.z, n1.z) - HALF + M, z1 = Math.min(o0.z, n1.z) + HALF - M;
     const pts = [], r = __rnd(1631 + dcx * 7 + dcz * 13);
     if (x1 > x0 && z1 > z0) for (let i = 0; i < 300; i++) pts.push([x0 + (x1 - x0) * r(), z0 + (z1 - z0) * r()]);
-    const before = __read(pts), res = windowMove(dcx, dcz), after = __read(pts);
+    const before = __read(pts), res = windowMove(dcx, dcz, true) /* true: the mover's arithmetic anywhere, past the extent too (16.3b2a) */, after = __read(pts);
     let worst = 0, bioDiff = 0;
     for (let i = 0; i < pts.length; i++) { const a = before[i], b = after[i]; for (const q of [0, 2, 3, 4]) worst = Math.max(worst, Math.abs(a[q] - b[q])); if (a[1] !== b[1]) bioDiff++; if (!(b[0] === b[0])) worst = 1e9; }
     // nodes only the new window holds: the land's own height function (off the edit rectangles, off the east and south edge)
@@ -105,11 +105,14 @@ await ev("WX.at = () => 0; GS.storm = 0; GS.warmth = 100; true");
 
 // 1: streamed, and canonical as booted
 const p0 = await J(FP);
-ok(p0.rg === "proving" && p0.stream === true && p0.wo[0] === 0 && p0.wo[1] === 0 && p0.moves === 0 && errors.length === 0, "1 the proving ground boots streamed, its window at (0, 0), no page error" + errs());
+ok(p0.rg === "proving" && p0.stream === true && p0.wo[0] === -2048 && p0.wo[1] === 0 && p0.moves === 0 && errors.length === 0, "1 the proving ground boots streamed, its window on the landing's chunk (-2048, 0) (16.3b2a), no page error" + errs());
+// this test's tours are written round (0, 0): the window is taken there by hand and held (x16_home.mjs is the boot origin's own test)
+const toMid = await J("(() => { WIN.hold = true; const r = windowMove(1, 0); return { r: !!r, wo: [WO.x, WO.z] }; })()");
+ok(toMid.r && toMid.wo[0] === 0 && toMid.wo[1] === 0, "1 moved by hand to (0, 0) for the tours");
 ok(p0.edits === 1, `1 one ground edit on record: the landing's bench (${p0.edits})`);
 const S0 = await ev("__hash()");
 const c0 = await J("__canon()");
-ok(c0.sum === 0, `1 as booted the arrays are genWorld afresh + the edits, value for value (diff ${c0.diff.join("/")}${c0.sum ? " at " + JSON.stringify(c0.where) : ""})`);
+ok(c0.sum === 0, `1 at (0, 0) the arrays are genWorld afresh + the edits, value for value (diff ${c0.diff.join("/")}${c0.sum ? " at " + JSON.stringify(c0.where) : ""})`);
 ok(await ev("__hash()") === S0, "1 and the compare put every array back");
 const mut = await J(`(() => { const k = 700 * GN + 900, g = ground[k], b = bio[k + 1]; ground[k] += 0.5; bio[k + 1] = b === 3 ? 0 : 3; const c = __canon(); ground[k] = g; bio[k + 1] = b; return c.diff; })()`);
 ok(mut[0] === 1 && mut[2] === 1 && mut[1] === 0, `1 the compare has teeth: one height and one biome byte changed by hand are the two it finds (${mut.join("/")})`);

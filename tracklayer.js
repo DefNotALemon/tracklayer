@@ -50,7 +50,8 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
    NOT yet through here: the prop scatter (16.3b replaces it with per-chunk props). */
 const WO = { x: 0, z: 0 };
 // the moving window (16.3b1, block comment "the window moves"): its step, how often it has moved, the last move's cost, the ground edits to lay again
-const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null };
+// (16.3b2a) edge: how far from the window's middle a rider is before the window should follow; hold: a test's switch that keeps it where it is; fns: who is told of a move (api.world.onWindow)
+const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null, edge: 1536, hold: false, fns: [] };
 /* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
    YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
    floor((x + HALF) / size), absolute like a fine cell's index: they never move with WO, so a moved window leaves every
@@ -155,7 +156,7 @@ const REGIONS = {
      lakes, and none of the Nordkinn's builders. Its one place is the landing. Never offered in normal play: the only
      way in is a save whose x.region says "proving" (the harness; 16.2 adds the mod menu's Travel page). */
   proving: {
-    id: "proving", name: "The proving ground", lat: 62, stream: true /* its window may move (16.3b1: windowMove; nothing in play moves it yet) */, extent: HALF, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
+    id: "proving", name: "The proving ground", lat: 62, stream: true /* its window may move (16.3b1: windowMove; nothing in play moves it yet) */, extent: 8192 /* the land is 16 km a side round (0, 0): the window's edges never pass it (16.3b2a, windowLim) */, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
     land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
@@ -1252,9 +1253,35 @@ function gridClear(a, n, c, di, dj) {            // zero what gridShift left sta
     if (di > 0) a.fill(0, j * w + Math.max(0, n - di) * c, (j + 1) * w); else if (di < 0) a.fill(0, j * w, j * w + Math.min(n, -di) * c);
   }
 }
-function windowMove(dcx, dcz) {
+/* ---- where the window boots and where it may go (16.3b2a) ----
+   A land's extent is half its side, round (0, 0): the Nordkinn's is HALF (the land IS the square), the proving
+   ground's 8192. The window's edges never pass it, so WO stays within windowLim() of the middle on each axis, in whole
+   chunks. windowHome() (boot, before genWorld) puts a streamed land's window on the chunk nearest its landing: the
+   proving ground's landing is at x -2707, so its window boots at (-2048, 0), not round a middle 2.7 km inland with
+   the rider 1.4 km from the west edge. windowMove refuses a move past the extent (its third argument, the tests'
+   own, lets the mover's arithmetic be tried anywhere: the land function has no edge).
+   windowWant(x, z) is decision 3's trigger as a question: a rider more than WIN.edge (1536 m) from the window's middle
+   on an axis wants the window one chunk that way, unless the extent forbids it; null when nothing is wanted. After
+   the move the rider is 512 m the other side of the middle, so it does not ask back. NOTHING IN PLAY ASKS IT YET:
+   a move is still one call of half a second or more, and the trigger lands with the staged strip (16.3b2b).
+   Who is told: api.world.onWindow(fn) is called with ({ x, z }, dcx, dcz) after every move (the boat kind fills its sea again). */
+function windowLim() { return Math.max(0, Math.floor((RG.extent - HALF) / WIN.step)) * WIN.step; }
+function windowHome() {
+  if (!RG.stream) return false;
+  const L = windowLim(), s = WIN.step;
+  WO.x = clamp(Math.round(RG.landing.x / s) * s, -L, L) || 0; WO.z = clamp(Math.round(RG.landing.z / s) * s, -L, L) || 0;
+  return true;
+}
+function windowWant(x, z) {
+  if (!RG.stream || WIN.hold) return null;
+  const L = windowLim(), s = WIN.step, ax = (d, o) => { const c = d > WIN.edge ? 1 : d < -WIN.edge ? -1 : 0; return c && Math.abs(o + c * s) <= L ? c : 0; };
+  const cx = ax(x - WO.x, WO.x), cz = ax(z - WO.z, WO.z);
+  return cx || cz ? [cx, cz] : null;
+}
+function windowMove(dcx, dcz, any) {
   dcx = Math.round(dcx) || 0; dcz = Math.round(dcz) || 0;
   if (!RG.stream || (!dcx && !dcz)) return false;
+  if (!any) { const L = windowLim(); if (Math.abs(WO.x + dcx * WIN.step) > L || Math.abs(WO.z + dcz * WIN.step) > L) return false; }   /* past the land's extent (16.3b2a) */
   const t0 = performance.now(), N1 = GN - 1, di = dcx * WIN.step / GRES, dj = dcz * WIN.step / GRES;
   for (const a of [ground, freshG, bio, lakeId, lakeT]) gridShift(a, GN, 1, di, dj);
   gridShift(landG, LGN, 2, di * GRES / LGRES, dj * GRES / LGRES);
@@ -1312,6 +1339,7 @@ function windowMove(dcx, dcz) {
   if (MELT.kq > 0) { MELT.route = {}; MELT.ovOn = false; MELT.sweep = meltSweep(MELT.kq); }
   MELT.moved = true;
   WIN.n++; WIN.ms = performance.now() - t0;
+  for (const f of WIN.fns) { try { f({ x: WO.x, z: WO.z }, dcx, dcz); } catch (e) { console.error("onWindow", e); } }   /* 16.3b2a: the tlx files' own pictures of the square */
   return { x: WO.x, z: WO.z, nodes, ms: WIN.ms };
 }
 // the far terrain's vertices from the window's arrays: buildFar's fill, and a moved window's refill in place
@@ -1664,7 +1692,7 @@ function buildProps() {
   // birch stands only in the sheltered south. A few stragglers reach up the valleys; the open fell has none.
   const trees = [], WD = RG.woods;                                      // a land with no woods (16.1b2c1) grows none
   for (let n = 0; WD && n < 900000 && trees.length < 26000; n++) {
-    const x = (rnd() * 2 - 1) * (HALF - 120), z = (rnd() * 2 - 1) * (HALF - 120);
+    const x = WO.x + (rnd() * 2 - 1) * (HALF - 120), z = WO.z + (rnd() * 2 - 1) * (HALF - 120);
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z); if (h > 175) continue;
     const s = Math.hypot(groundAt(x + 2, z) - groundAt(x - 2, z), groundAt(x, z + 2) - groundAt(x, z - 2)) / 4;
@@ -1711,7 +1739,7 @@ function buildProps() {
   rockGeo.computeVertexNormals();
   const rocks = [];
   for (let n = 0; n < 400000 && rocks.length < 6500; n++) {
-    const x = (rnd() * 2 - 1) * (HALF - 60), z = (rnd() * 2 - 1) * (HALF - 60);
+    const x = WO.x + (rnd() * 2 - 1) * (HALF - 60), z = WO.z + (rnd() * 2 - 1) * (HALF - 60);   /* round the window as it booted (16.3b2a; + 0 on the Nordkinn); per-chunk props are 16.3b3 */
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z), want = h > 160 ? 0.22 : h < 6 ? 0.45 : 0.03;
     if (rnd() > want || nearSite(x, z, 24)) continue;
@@ -1731,7 +1759,7 @@ function buildProps() {
   const logGeo = paint(new THREE.CylinderGeometry(0.34, 0.38, 1, 8).rotateZ(Math.PI / 2), (x, y, z, ny) => ny > 0.55 ? [0.9, 0.93, 0.98] : [0.28, 0.2, 0.15]);
   const logs = [];
   for (let n = 0; n < 300000 && logs.length < 360; n++) {
-    const x = (rnd() * 2 - 1) * (HALF - 100), z = (rnd() * 2 - 1) * (HALF - 100);
+    const x = WO.x + (rnd() * 2 - 1) * (HALF - 100), z = WO.z + (rnd() * 2 - 1) * (HALF - 100);
     if (bioAt(x, z) !== 2 || nearSite(x, z, 30)) continue;
     logs.push([x, z, 4 + rnd() * 5, rnd() * Math.PI]);
   }
@@ -3837,7 +3865,7 @@ function buildRockField() {
   };
   // clusters (boulder fields, a moraine tumble) then lone erratics; more on the slopes and the higher fell
   for (let n = 0; n < 900000 && list.length < 24000; n++) {
-    const x = (rnd() * 2 - 1) * (HALF - 80), z = (rnd() * 2 - 1) * (HALF - 80);
+    const x = WO.x + (rnd() * 2 - 1) * (HALF - 80), z = WO.z + (rnd() * 2 - 1) * (HALF - 80);
     if (!ok(x, z)) continue;
     const h = groundAt(x, z), sl = slopeAt(x, z, 6), want = 0.05 + 0.2 * sstep(15, 140, h) + 0.25 * sstep(0.12, 0.45, sl);
     if (rnd() > want * 0.5) continue;
@@ -18817,7 +18845,7 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, gU, gV /* metres from the square's west / north edge (16.3a3c) */, clampX: (x, m) => clamp(x, WO.x - HALF + m, WO.x + HALF - m), clampZ: (z, m) => clamp(z, WO.z - HALF + m, WO.z + HALF - m) /* held m inside the square's edge */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, extent: RG.extent /* half the land's side round (0, 0); the square's own half on the Nordkinn */, stream: !!RG.stream, onWindow: fn => { if (typeof fn === "function") WIN.fns.push(fn); } /* fn({ x, z }, dcx, dcz) after the loaded square has moved (16.3b2a) */, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, gU, gV /* metres from the square's west / north edge (16.3a3c) */, clampX: (x, m) => clamp(x, WO.x - HALF + m, WO.x + HALF - m), clampZ: (z, m) => clamp(z, WO.z - HALF + m, WO.z + HALF - m) /* held m inside the square's edge */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
@@ -19552,10 +19580,11 @@ addEventListener("keydown", e => {
 
 function boot() {
   RG = regionPeek();                                                     // the land this page is (16.1a); every call below that is a place's goes through its row
+  windowHome();                                                          // a streamed land's window boots on the chunk nearest its landing (16.3b2a); the Nordkinn's stays (0, 0)
   const B = RG.build, L0 = RG.landing;
   genWorld(); RG.sites(); if (B.quay) placeQuay(); if (B.stations) computeStations(); if (B.villages) computeFuelCabins(); meltBuild();
   P.x = L0.x; P.z = L0.z; P.yaw = L0.yaw; camState.yaw = L0.yaw;
-  buildFar(); buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); if (B.views) buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
+  buildFar(); if (WO.x || WO.z) { rasterOrigin(); if (sea) { sea.position.x = WO.x; sea.position.z = WO.z; } } buildProps(); buildSites(); if (B.schools) buildSchools(); if (B.re) buildRE(); if (B.views) buildViews(); if (B.town) { buildTown(); buildTownSigns(); } if (B.stations) buildStations(); buildFuelCabins(); buildDog(); buildTow(); load(); buildMapBg(); ctBuild(); buildLakeWater(); meltBoot();
   if (B.npcs) buildNpcs(); buildWalker(); buildWinchGear();
   if (B.fish) { buildFishShops(); initFishing(); } if (B.hospital) buildHospital(); if (B.lanes) buildLanes(); initExpansion(); landingJetty(); if (B.town) townRoads(); if (B.rocks) buildRockField();
   NPCS.forEach((n, i) => {                       // start them out on the map, not in your lap
