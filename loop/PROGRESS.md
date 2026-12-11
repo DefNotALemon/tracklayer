@@ -22,6 +22,48 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 10:20 — 0602 #1 the blade trip at a rock: the game does what 4.1b2b designed (60% of the speed kept, the rock met with the bumper); the break test asked for something else and is put right; no game change (G4) — d8cb2ba
+
+Lane A. Triage: reports 0602-0606 read. Last triaged report 601 -> 606. 0602 #1 is the BUG owed since the last
+entry (lane A's 4.1b2b / 4.1c1): taken, below. 0606 (3.5 semis rerun on v339) is all green with one POLISH
+(`x3_semis_shut_beta` takes over 7 minutes of wall time under load and reads as a hang in a 400 s timeout): left
+listed. 0603 and both 0605 are lane B's (lights), 0604 lane C's (ferry pier): left to them.
+
+**0602 #1, measured first.** The report could not decide between test and game and asked for the speed at the
+trip. `x4_plowtruck_break` 2a/2b now records it (a per-frame recorder takes the truck's speed on the first frame
+the blade is folded; `B.tripAt` is the speed it arrived with):
+- pickup with the Fjellskjær: 39.3 km/h at the rock, 23.6 km/h on the frame after: 60.1% kept;
+- plow truck: 42.1 km/h, 25.4 km/h after: 60.2% kept.
+So `BL.tripKeep` (0.6) is applied in full. The truck then stops because the rock, having passed under the folded
+blade, meets the bumper: the pickup rests 3.00 m from the rock's face (its front hull circle reaches 2.98 m, the
+blade 3.75 m), the plow truck 3.26 m (bumper 3.25 m, blade 5.00 m). That is the design as written in
+tlx-plow.js's block comment ("the thing passes under the folded blade to meet the bumper at what speed is left")
+and as `x4_bladetrip` section C has asserted since the slice landed. The break test
+asked for `s.z > 27 && s.v > 1` (the truck 2 m PAST a 0.8 m rock): it has failed on main since it was written (0239's own run) and was
+reported three times (0239 POLISH, 0509 POLISH "test only", 0602 BUG) without being changed.
+
+**Changed** (`tools/playtest/scenarios/x4_plowtruck_break.mjs` only; no game file, no `?v=` bump): the "went over
+the rock" line is replaced by two: the share of speed kept through the trip is between 50% and 64%, and the truck
+rests with the rock at its bumper (nearer than the blade's reach less 0.4 m, no nearer than the bumper less
+0.15 m, under 1 m/s). The bumper and the reach are read from the truck in hand (`R.def.circles`, `TLXV.hullOf`),
+so the plow truck is held to its own numbers, not the pickup's.
+
+**Before -> after**: x4_plowtruck_break exit 1, 2 FAIL (both "went over the rock") -> exit 0, 0 FAIL, 18 ok
+lines, page errors none.
+
+**Gate**: smoke, x1_save, x4_plowtruck_break, x4_bladetrip: each `exit 0, fails 0, page-errors-none 1`. No game
+file changed, so nothing else was run. After the rebase onto v341 (lane C's gangway): smoke, x1_save and
+x4_plowtruck_break again, the same three lines.
+
+**Not done, said plainly**: whether a 9.8 t truck SHOULD be stopped dead by a 0.7 m rock (0239's question) is a
+design question, not a defect: every vehicle in the game stops against a rock, and the trip was built to spare the
+truck the full stop at the blade, not the rock. Left as designed; if Lemon wants heavy trucks to shove small rocks
+aside that is a new slice. Only a centred hit was run (a rock the blade's end reaches and the bumper misses is
+x4_bladetrip_kinds's ground, not re-run here).
+
+**Next lane A pass**: read report 0607 (16.3b2b2 far line on v340; it arrived while this pass was gating and is
+NOT triaged), then 16.3b2b3 (the jump of more than a chunk), designed in EXPANSION.md.
+
 ## 2026-12-11 09:45 — 14.5a2b the gangway: walking up it to her door is going aboard, at both ports; tlx-ferry v3, script v341 (G4) — 1dbc95c
 
 Lane C. Reports 0602-0606 read (Last triaged report 601 -> 606): 0604 is on 14.5a2a (no BLOCKER, no BUG; three
