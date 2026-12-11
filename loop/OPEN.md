@@ -9,6 +9,11 @@ enough. Every session that works on Tracklayer reads this first and updates it l
 Audit of 25 Nov (from `loop/EXPANSION.md`, `loop/LOOP.md`, `loop/HOME.md`, `loop/REALISM.md`, `loop/NORTHERN-FRONT.md`,
 the cron list and the usage governor):
 
+## Art & world lane (Lemon, 11 Dec 2026, major directive; runs beside the build order below)
+"i want major directive agents to pick a lane with tracklayer and dial it in, artistically. i just want it to look good,
+and for the world to make sense". Lane B now owns this full time: `loop/REALISM.md` "Art & world lane", ranked list in
+`loop/ART.md` (written by W0). Open until Lemon says the game looks good and the world makes sense.
+
 ## Build order (Lemon, 27 Nov 2026: "i wanat the older asks done first")
 The chat builder (one at a time) takes the oldest open asks before any newer direction, oldest first:
 1. FIX (a defect, not a feature): get rid of the visible line 9-12 m out where the snow changes; no ring or band at any distance (26 Oct).

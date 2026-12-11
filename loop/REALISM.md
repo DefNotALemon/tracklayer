@@ -34,6 +34,43 @@ from a chat session. Log each slice in `loop/PROGRESS.md`. After a slice lands, 
 | R7 | The viewport, second pass: camera framing, HUD fit, what P1 left (reflections on wet road and ice, depth of field for stills, motion blur) | after R6 |
 | R8 | The nitpick round: a full audit of every still set against the bar, fixing the worst 30 | after R7 |
 
+## Art & world lane (lane B, Lemon 11 Dec 2026: major directive)
+
+Lemon: "i want major directive agents to pick a lane with tracklayer and dial it in, artistically. i just want it to
+look good, and for the world to make sense". Lane B (Fable cron, worktree `tracklayer-expansion-b`, branch
+`expansion-b`) owns this full time; the R/P table above is now its backlog, worked from the loop instead of waiting
+for a chat session. Two goals, equal weight:
+
+- **It looks good.** One coherent art direction (the bar below), the picture first, then whatever reads worst.
+- **The world makes sense.** Every road goes somewhere and joins honestly; every building faces a road or path and has
+  a reason to be there (a sign, a use, a yard, a door you can reach); towns sit where real Finnmark towns sit (harbour,
+  fjord shore, valley floor); nothing floats, sinks, clips, or stands in the sea or a road; scale is consistent
+  (doors, cars, people, sleds, trees against each other); vegetation follows altitude and exposure (birch and pine
+  low and sheltered, bare fell above the tree line, tideline rocks at the shore); lights, smoke, tracks and parked
+  things are where people live and work; signs name real places and point the right way; distances and travel times
+  feel right for the map.
+
+Pass order:
+1. **W0 (first pass): audit + art bible.** Tour the whole map with the harness (every town, the roads between, fell,
+   shore, forest, a jetty, a depot, interiors; day, dusk, night, storm pinned), from the rider's eye height and from
+   20-40 m up. Build contact sheets with `sheet.py`, LOOK at every one with vision, `imgstats.py` the sets. Write
+   `loop/ART.md`: (a) the art bible: palette (snow, sky, wood, paint, asphalt, light temperatures by time of day),
+   material rules, scale table, placement rules, what "good" is with reference stills; (b) the ranked defect list: every
+   thing that looks bad or makes no sense, each with a still name, where (coordinates), and how to measure "fixed".
+   Commit the scenario(s) as `tools/playtest/scenarios/w0_tour*.mjs` so every later pass can re-shoot the same views.
+   Stills live in `~/.hermes/cache/scratch/tlloop/art/` (never in the repo).
+2. **Every pass after:** take the top item of ART.md's ranked list (world-sense defects and look defects interleave by
+   how bad they read to a player in the first 10 minutes), fix it completely, re-shoot the same views before/after,
+   judge with vision AND imgstats, and only land if the after is better with nothing worse elsewhere in the tour. Tick
+   it in ART.md with the hash. Too big → split, land the first part. R3-R8 rows above are folded into the list.
+3. Every ~10 landed items, re-run the full W0 tour and re-rank (new defects, things other lanes landed).
+
+Rules for this lane: performance stays within the current budget (check fps on the Ultra and default presets before and
+after any material/mesh/post change; a fix that costs frames needs a cheaper path or a setting). Northern canon stays
+(Finnmark, real place names, winter first). Never undo Lemon's past art asks (roads RD1, no kerbs, no fences, UI size
+rules, rocks visible above snow) to make something look better. Distance bands / LOD pops (OPEN.md build order 1-2
+and the 1 Dec far-road snow) count as look defects and go to the top of the list if still open.
+
 ## The bar
 
 Where it was on 24 Nov (stills in `~/.hermes/cache/scratch/tlreal/base/`): every object is boxes and cylinders in
