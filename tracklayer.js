@@ -468,6 +468,18 @@ function fClX(ix) { const a = WO.x * FPM; return ix < a ? a : ix > a + FN - 1 ? 
 function fClZ(iz) { const a = WO.z * FPM; return iz < a ? a : iz > a + FN - 1 ? a + FN - 1 : iz; }
 function fIn(ix, iz) { const a = WO.x * FPM, b = WO.z * FPM; return ix >= a && iz >= b && ix < a + FN && iz < b + FN; }
 const activeChunks = []; let refillIdx = 0, gameClock = 0;
+/* ---- fine snow let go (16.3b3c) ----
+   A fine chunk lives until the snowfall has filled it back (refill drops it then: some thirty minutes for a deep
+   trench in still weather). On the Nordkinn that bounds the table by itself: the land is 8 km across. A streamed land
+   is not: a rider who keeps going leaves a line of live chunks behind for as long as the ride lasts, 12 KB each (and
+   as much again where there are prints). So in a streamed land a chunk whose middle is more than LETGO.r m from the
+   rider (the walker on foot, else the machine) is let go the next time refill comes round to it, whatever is pressed
+   into it: its trench, prints, mud and blade marks go with it, and the ground there reads as fresh snow again (the
+   README says so). Its plow map goes too (yardOf makes it again when asked). The orange line on the minimap and the
+   far terrain's tint are a picture of where you rode, not the trench: they fade by their own clock (fadeTrails) and
+   are left to it. Never at home: the Nordkinn's chunks live and die exactly as before. LETGO.on = false is a test's
+   switch (the same ride with nothing let go). */
+const LETGO = { on: true, r: 3000, n: 0, yc: 40000 };
 // the winter snowpack at a fine cell, before any melt
 function freshBase(ix, iz) {
   const x = ix * CELL - HALF, z = iz * CELL - HALF;
@@ -1378,6 +1390,7 @@ function windowCharts() {                                                // the 
 }
 function windowTell(dcx, dcz) {                                          // 16.3b2a: the tlx files' own pictures of the square
   propsSync();                                                           /* the rocks by chunk: the chunks left are dropped, the new ones queued (16.3b3a) */
+  if (yardCache.size > LETGO.yc) yardCache.clear();                       /* 16.3b3c: the plow maps asked for along the way (one per 8 m chunk the snow patch ever read, most of them null) are made again from YARDS when asked; a live chunk holds its own */
   for (const f of WIN.fns) { try { f({ x: WO.x, z: WO.z }, dcx, dcz); } catch (e) { console.error("onWindow", e); } }
 }
 /* ---- the trigger in play and the staged move (16.3b2b1) ----
@@ -7326,8 +7339,13 @@ function updSledEnv() {
 function refill() {
   const rate = lerp(1 / 360, 1 / 45, GS.storm);
   const n = Math.min(activeChunks.length, 30);
+  const lg = RG.stream && LETGO.on, lw = FOOT.on ? FOOT : P, lr2 = LETGO.r * LETGO.r;   /* fine snow let go (16.3b3c): a streamed land only */
   for (let m = 0; m < n; m++) {
-    if (refillIdx >= activeChunks.length) refillIdx = 0;
+    if (refillIdx >= activeChunks.length) { if (!activeChunks.length) break; refillIdx = 0; }
+    if (lg) {
+      const q = activeChunks[refillIdx], dx = (q.cx + 0.5) * CH * CELL - HALF - lw.x, dz = (q.cz + 0.5) * CH * CELL - HALF - lw.z;
+      if (dx * dx + dz * dz > lr2) { LETGO.n++; chunkDrop(q); yardCache.delete(q.key); activeChunks[refillIdx] = activeChunks[activeChunks.length - 1]; activeChunks.pop(); continue; }
+    }
     const c = activeChunks[refillIdx], dtc = gameClock - c.t; c.t = gameClock;
     const a = 1 - Math.exp(-rate * dtc), ag = 1 - Math.exp(-rate * dtc / 3); let done = true;
     for (let k = 0; k < CH * CH; k++) {

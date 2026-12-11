@@ -1188,12 +1188,17 @@ function fuelNum(v, cap) { const f = typeof v === "number" || (typeof v === "str
    (beta 0556 #1, `sunk` below). A sound record is left exactly as it was. */
 function soundRecords() {
   const s = S(), w = api.world, lim = (w.size > 0 ? w.size : 8192) / 2, o = w.origin(), seen = new Set();
-  const offAx = (v, c) => typeof v !== "number" || !isFinite(v) || Math.abs(v - c) >= lim, offMap = (x, z) => offAx(x, o.x) || offAx(z, o.z);   /* off the loaded square, centred on its origin (16.3a3c) */   /* the edge itself is the sea's last cell (beta 0556 #1) */
+  /* 16.3b3c: "off the land" reads the LAND, not the loaded square. In a streamed land the land is world.extent each way
+     round (0, 0) and the square is a window on it that boots at the landing: a truck parked 5 km out is on the land and
+     keeps its place (a record until the window covers it, 16.3b3b), where it used to be stood by the landing as "off the
+     map". Water is judged only under the window (inWin): outside it every read is the window's edge line, not the place. */
+  const ext = w.stream && w.extent > 0 ? w.extent : 0, inWin = (x, z) => Math.abs(x - o.x) < lim && Math.abs(z - o.z) < lim;
+  const offAx = (v, c) => typeof v !== "number" || !isFinite(v) || (ext ? Math.abs(v) >= ext : Math.abs(v - c) >= lim), offMap = (x, z) => offAx(x, o.x) || offAx(z, o.z);   /* at home: off the loaded square, centred on its origin (16.3a3c) */   /* the edge itself is the sea's last cell (beta 0556 #1) */
   /* beta 0556 #1: IN THE WATER. A truck or a free sled trailer whose spot is water (the sea, or a lake the melt has opened)
      with the bed more than 30 cm under it could not be walked to. It goes back to the last sound ground it drove over (the
      record's `safe`, where the rescue would have set it) when that is dry land, else to the forecourt. One standing in the
      shallows of a shore, or on a quay over the water, is left where it is. Boats belong there. */
-  const sunk = (x, z) => { const wl = w.wlvAt ? w.wlvAt(x, z) : (w.isWater(x, z) ? 0 : null); return wl !== null && w.groundAt(x, z) < wl - 0.3; };
+  const sunk = (x, z) => { if (!inWin(x, z)) return false; const wl = w.wlvAt ? w.wlvAt(x, z) : (w.isWater(x, z) ? 0 : null); return wl !== null && w.groundAt(x, z) < wl - 0.3; };
   /* a counter past nine digits is junk (0556 #2): the uids below are read to nine, so it would never be counted again */
   let top = typeof s.seq === "number" && isFinite(s.seq) && s.seq > 0 && s.seq < 1e9 ? Math.floor(s.seq) : 0;
   for (const r of s.owned.concat(far().map(f => f.r).filter(Boolean))) { const m = typeof r.uid === "string" ? /^v(\d{1,9})$/.exec(r.uid) : null; if (m) top = Math.max(top, +m[1]); }
@@ -1216,7 +1221,7 @@ function soundRecords() {
   for (const r of bad) {
     let p = null;
     const sf = wet.has(r) ? r.safe : null;                                        /* the last sound ground, if it is one and nothing stands on it */
-    if (sf && typeof sf === "object" && !offMap(sf.x, sf.z) && !w.isWater(sf.x, sf.z) && !s.owned.some(o => o !== r && Math.hypot(o.x - sf.x, o.z - sf.z) < 7)) p = { x: sf.x, z: sf.z, yaw: sf.yaw };
+    if (sf && typeof sf === "object" && !offMap(sf.x, sf.z) && inWin(sf.x, sf.z) && !w.isWater(sf.x, sf.z) && !s.owned.some(o => o !== r && Math.hypot(o.x - sf.x, o.z - sf.z) < 7)) p = { x: sf.x, z: sf.z, yaw: sf.yaw };
     else if (KINDS[r.id]) { const K = KINDS[r.id].cross; try { p = K && K.spot ? K.spot() : null; } catch (e) { p = null; } if (p && ![p.x, p.z].every(Number.isFinite)) p = null; }
     else p = stand(byId(r.id));
     if (!p) { r.x = r.z = 0; continue; }
