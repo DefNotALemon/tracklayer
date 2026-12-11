@@ -47,6 +47,10 @@
 // at a time (a stop that is part of the trip: st "unload", u of uT game hours on the saved trip); at the quay they
 // stand by the parked sled; stopped, they can be hailed with the use control. Block comment at UN.
 //
+// Slice 6.3c1: THE LENS (option `lenspolish`). A burning lamp soots its lens; past LENS.dockAt Kystverket docks the
+// stipend for the dim hours; you polish it at the foot of the stair / ladder, or a keeper does on the rounds. Saved
+// per lamp: soot (0-100) and dim (lamp hours' worth docked this week). Block comment at LENS.
+//
 // SAVED under x.sys.lights: { lamps: { id: { oil (L in the tank), store (L in full drums in the oil store), on,
 // lit / need (lamp hours burned / dark hours, this week), low, q (drums paid for and not yet at this light: at the
 // quay or aboard), kT (game hours since the keeper's last round), kDid (what that round did) } }, hT (game hour last stepped), last: [weekly statements] } (`quay`, 6.2a's one count for
@@ -74,6 +78,11 @@ const LIGHTS = {
 // keepers (6.3a). round: game hours between a keeper's rounds at work 1.0 (divided by their work, so 0.36 = 16.7 h);
 // lowH: a round pumps a drum in when the tank is under this many lamp hours; wage: base + per year, $ a week
 const KEEP = { round: 6, lowH: 14, wage: [45, 3.6], roundMax: 30 };
+/* the lens (6.3c1, option `lenspolish`). A burning lamp soots its lens: rate = points of soot (0-100) a lamp hour, so
+   an untended lens is at dockAt after 80 lamp hours (more than one tank at Slettnes) and black after 200. Past dockAt
+   Kystverket pays less for the hour: the share lost climbs in a line to `dock` at 100. askAt: the soot from which the
+   stair offers POLISH; keepAt: the soot a keeper's round wipes away; polT: game seconds up at the lantern by hand. */
+const LENS = { opt: "lenspolish", rate: 0.5, dockAt: 40, dock: 0.3, askAt: 15, keepAt: 30, polT: 8 };
 // the two smaller lights (6.2b). region: the world they stand in; seed: the headland (the spot is searched round it);
 // tank / burn / stipend / start / stockMax: this lamp's numbers; flash: [period s, [on at, for], ...]
 const SMALL = [
@@ -97,6 +106,11 @@ let api = null, stepT = 0, landN = 0, landT = 0, landAt = null, pinned = false;
 const lastAb = {};                                           // drums aboard per lamp at the last look (sync)
 const N = (lp, k) => (lp && lp[k] !== undefined ? lp[k] : LIGHTS[k]);   // this lamp's number, or the default
 const PUMP = { on: false, lamp: null, t: 0 };
+const POL = { on: false, lamp: null, t: 0 };                 // polishing the lens by hand (6.3c1)
+const lensOn = () => !!(TLX.on && TLX.on(LENS.opt));
+const lensK = soot => soot <= LENS.dockAt ? 1 : 1 - LENS.dock * (Math.min(100, soot) - LENS.dockAt) / (100 - LENS.dockAt);   // the share of an hour's stipend a lens this sooted earns
+const paidH = r => r.lit - (lensOn() ? Math.min(r.lit, +r.dim || 0) : 0);   // lamp hours Kystverket pays for
+const lensWord = r => r.soot < LENS.askAt ? "clear" : r.soot < LENS.dockAt ? `sooting up (${Math.round(r.soot)}%)` : `sooted (${Math.round(r.soot)}%), stipend docked ${Math.max(1, Math.round((1 - lensK(r.soot)) * 100))}%`;
 const S = () => TLX.state("lights");
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const hour = () => (api && api.GS ? +api.GS.hour || 0 : 0);
@@ -111,6 +125,7 @@ function rec(id) {
   r.oil = clamp(+r.oil || 0, 0, N(lp, "tank")); r.store = clamp(+r.store || 0, 0, LIGHTS.drum * 40); r.on = !!r.on && r.oil > 0; r.lit = Math.max(0, +r.lit || 0); r.need = Math.max(0, +r.need || 0);
   r.q = clamp(Math.floor(+r.q || 0), 0, 40);
   r.kT = isFinite(+r.kT) ? Math.max(0, +r.kT) : 1e3;
+  r.soot = clamp(+r.soot || 0, 0, 100); r.dim = clamp(+r.dim || 0, 0, r.lit);   /* 6.3c1: the lens, and the lamp hours' worth docked for it this week */
   return r;
 }
 // the sun over the lamp at game hour h, by the date OF THAT HOUR (16.2d3b1: api.sunEl takes today's date, so weeks caught
@@ -134,7 +149,16 @@ function burn(lp, r, t, dt) {
   r.need += dt;
   if (!r.on) return;
   const can = Math.min(dt, hoursLeft(r, lp)); r.oil -= can * N(lp, "burn"); r.lit += can;
+  if (can > 0 && lensOn()) {                                              // 6.3c1: the flame soots the lens, and a dim hour pays less
+    const s0 = r.soot; r.soot = Math.min(100, s0 + can * LENS.rate); r.dim += can * (1 - lensK((s0 + r.soot) / 2));
+    if (s0 < LENS.dockAt && r.soot >= LENS.dockAt) sooted(lp, r);
+  }
   if (r.oil <= 0.001) { r.oil = 0; r.on = false; wentOut(lp, r); }
+}
+function sooted(lp, r) {
+  if (keeperOf(lp) && keeperWork(lp) > 0) return;                         // the keeper's next round wipes it
+  try { tell({ app: "lights", kind: "warn", ttl: 9, title: `${lp.name}: the lens is sooted`, body: `Paraffin soot is dimming the lens, and Kystverket docks the stipend for a dim light: a little now, up to ${Math.round(LENS.dock * 100)}% for a black one. Climb the ${lp.up} in ${lp.where} and polish it.` }); } catch (e) { }
+  try { api.TABLET.refresh("lights"); } catch (e) { }
 }
 function wentOut(lp, r) {
   r.low = true; if (hush) hush.out[lp.id] = (hush.out[lp.id] || 0) + 1;
@@ -149,8 +173,8 @@ function tellLong(dh, act, was, q) {
   const days = Math.max(1, Math.round(dh / 24)), parts = []; let due = 0, bad = false;
   act.forEach(([lp, r], i) => {
     const lit = Math.round(r.lit - was[i][0]), need = Math.round(r.need - was[i][1]), o = q.out[lp.id] || 0;
-    due += r.lit * N(lp, "stipend"); if (!r.on) bad = true;
-    parts.push(`${lp.name} burned ${lit} of ${need} dark hours${o ? `, ran dry ${o === 1 ? "once" : o + " times"}` : ""}${!r.on ? " and is dark now" : hoursLeft(r, lp) < LIGHTS.lowH ? " and the tank is low" : ""}.`);
+    due += paidH(r) * N(lp, "stipend"); if (!r.on) bad = true;
+    parts.push(`${lp.name} burned ${lit} of ${need} dark hours${o ? `, ran dry ${o === 1 ? "once" : o + " times"}` : ""}${!r.on ? " and is dark now" : hoursLeft(r, lp) < LIGHTS.lowH ? " and the tank is low" : ""}.${lensOn() && r.soot >= LENS.dockAt ? ` Its lens is ${lensWord(r)}.` : ""}`);
   });
   const m = driverOf();
   if (m && (q.ord || q.land)) parts.push(`${String(m.name).split(" ")[0]} ${q.ord ? `ordered ${plural(q.ord, "drum")} on your account (${api.fmtCash(q.ord * LIGHTS.drumCost)})` : ""}${q.ord && q.land ? " and " : ""}${q.land ? `hauled ${plural(q.land, "drum")} out` : ""}.`);
@@ -1255,6 +1279,7 @@ function keeperRound(lp, r) {
     r.on = true; r.low = hoursLeft(r, lp) < LIGHTS.lowH; did.push("light");
     try { tell({ app: "lights", kind: "good", ttl: 8, title: `${lp.name} is lit again`, body: `${kFirst(lp)} climbed the ${lp.up} and lit the lamp.` }); } catch (e) { }
   }
+  if (lensOn() && r.soot >= LENS.keepAt) { r.soot = 0; did.push("polish"); }   // 6.3c1: up the stair with a rag while they are at it
   r.kDid = did.join("+");
   if (did.length) { try { api.TABLET.refresh("lights"); } catch (e) { } }
   return did;
@@ -1263,23 +1288,24 @@ function keeperRound(lp, r) {
 function keeperLine(lp, r) {
   const m = keeperOf(lp); if (!m) return ` No keeper: the lamp is yours to tend (the Staff app posts the job).`;
   const w = keeperWork(lp); if (!(w > 0)) return ` Keeper ${m.name} isn't working: wages are owed.`;
-  return ` Keeper ${m.name}: a round about every ${Math.round(roundH(w))} hours, pumps a drum in when the tank runs low and relights the lamp.`;
+  return ` Keeper ${m.name}: a round about every ${Math.round(roundH(w))} hours, pumps a drum in when the tank runs low and relights the lamp${lensOn() ? ", and keeps the lens polished" : ""}.`;
 }
 function welcome(lp, r) {
   try { api.TABLET.notify({ app: "lights", kind: "info", ttl: 11, title: `Kystverket · ${lp.name}`, body: `The lamp is yours to keep burning: ${api.fmtCash(N(lp, "stipend"))} for every hour it's lit, paid Mondays. ${lp.small ? "There's" : "The last keeper left"} about ${Math.round(hoursLeft(r, lp))} hours of paraffin in the tank.` }); } catch (e) { }
 }
 function monday(week) {
   const s = S(), own = mine(); if (!own.length) { s.mT = hour(); return; }
-  let pay = 0, lit = 0, need = 0;
-  for (const lp of own) { const r = rec(lp.id); lit += r.lit; need += r.need; pay += r.lit * N(lp, "stipend"); r.lit = 0; r.need = 0; }
-  pay = Math.round(pay); api.GS.cash += pay;
+  let pay = 0, lit = 0, need = 0, dock = 0;
+  for (const lp of own) { const r = rec(lp.id); lit += r.lit; need += r.need; pay += paidH(r) * N(lp, "stipend"); dock += (r.lit - paidH(r)) * N(lp, "stipend"); r.lit = 0; r.need = 0; r.dim = 0; }
+  pay = Math.round(pay); dock = Math.round(dock); api.GS.cash += pay;
   if (s.drv && typeof s.drv === "object") { s.drv.wkN = 0; s.drv.wkLate = 0; }
   const d = week && week.label || "", miss = Math.max(0, Math.round(need - lit));
   // 16.2d3b1: a statement that covers more than a week (the lamp's Monday waits while you are in another land) says how many days
   const hN = hour(), span = typeof s.mT === "number" && isFinite(s.mT) && hN > s.mT ? hN - s.mT : 0, days = span >= 240 ? Math.round(span / 24) : 0; s.mT = hN;
-  s.last.unshift(days ? { d, pay, lit: Math.round(lit), need: Math.round(need), days } : { d, pay, lit: Math.round(lit), need: Math.round(need) }); s.last = s.last.slice(0, 4);
+  const row = days ? { d, pay, lit: Math.round(lit), need: Math.round(need), days } : { d, pay, lit: Math.round(lit), need: Math.round(need) }; if (dock > 0) row.dock = dock;
+  s.last.unshift(row); s.last = s.last.slice(0, 4);
   api.save(); try { api.TABLET.refresh("lights"); } catch (e) { }
-  setTimeout(() => { try { api.TABLET.notify({ app: "lights", kind: miss > 2 ? "warn" : "good", title: `Kystverket · ${days ? days + " days" : "week"} to ${d}`, body: `Lamp stipend +${api.fmtCash(pay)} for ${Math.round(lit)} lamp hours${miss > 2 ? ` · dark for ${miss} hours it should have burned` : ""}`, ttl: 8 }); } catch (e) { } }, 7600);
+  setTimeout(() => { try { api.TABLET.notify({ app: "lights", kind: miss > 2 ? "warn" : "good", title: `Kystverket · ${days ? days + " days" : "week"} to ${d}`, body: `Lamp stipend +${api.fmtCash(pay)} for ${Math.round(lit)} lamp hours${miss > 2 ? ` · dark for ${miss} hours it should have burned` : ""}${dock > 0 ? ` · ${api.fmtCash(dock)} docked for a sooted lens` : ""}`, ttl: 8 }); } catch (e) { } }, 7600);
 }
 
 // ---- drums: ordered in the app, a claimed pickup at the quay, rolled into the store at the light ----
@@ -1339,7 +1365,7 @@ function lampHere() { const I = api.INT; if (!I.on || !I.cab) return null; const
 function startPump(lp) {
   const I = api.INT, P = TLX.prop;
   if (P && P.SW && P.SW.on) P.stopSweep(); if (P && P.DU && P.DU.cur >= 0) P.stopDust();
-  PUMP.on = true; PUMP.lamp = lp.id; PUMP.t = 0; I.slow = 0;
+  PUMP.on = true; PUMP.lamp = lp.id; PUMP.t = 0; I.slow = 0; if (POL.on) { POL.on = false; POL.t = 0; }
   api.FOOT.yaw = Math.atan2(lp.rack[0] - I.px, lp.rack[1] - I.pz);
 }
 function stopPump(msg) { if (!PUMP.on) return; PUMP.on = false; PUMP.t = 0; if (api.INT) api.INT.slow = 1; if (msg) api.toast(msg); }
@@ -1362,6 +1388,35 @@ function posePump() {
   U.arms[1].rotation.set(-0.55, 0, -0.12); U.fore[1].rotation.set(-0.5, 0, 0);
   U.torso.rotation.x = Math.max(U.torso.rotation.x, 0.12 + 0.05 * k);
 }
+/* 6.3c1: polishing the lens by hand. At the foot of the stair / ladder (where a dark lamp is lit) the use control
+   sends you up with a rag: LENS.polT game seconds with your hands on the rails, use again = come down with nothing
+   done, walking off stops it. Like LIGHT, the climb and the lantern room are not shown. */
+function startPolish(lp) {
+  const I = api.INT, P = TLX.prop;
+  if (P && P.SW && P.SW.on) P.stopSweep(); if (P && P.DU && P.DU.cur >= 0) P.stopDust();
+  stopPump();
+  POL.on = true; POL.lamp = lp.id; POL.t = 0; I.slow = 0;
+  api.FOOT.yaw = Math.atan2(lp.stair[0] - I.px, lp.stair[1] - I.pz);
+}
+function stopPolish(msg) { if (!POL.on) return; POL.on = false; POL.t = 0; if (api.INT) api.INT.slow = 1; if (msg) api.toast(msg); }
+function polTick(dt) {
+  const I = api.INT, lp = lampHere();
+  if (!lp || lp.id !== POL.lamp || !lensOn() || boxD(lp.stair, I.px, I.pz) > LIGHTS.reach + 0.4) { stopPolish(); return; }
+  I.slow = 0; POL.t += dt;
+  if (POL.t < LENS.polT) return;
+  const r = rec(lp.id), was = Math.round(r.soot); r.soot = 0;
+  stopPolish(); api.ui.ping("good"); api.save();
+  api.toast(`Up the ${lp.up} with a rag and a drop of spirit: the soot is off the lens (it was ${was}% sooted) and ${lp.name} ${r.on ? "shines at full strength" : "is ready to light"}.`, "good");
+  try { api.TABLET.refresh("lights"); } catch (e) { }
+}
+// both hands up on the rails, hand over hand, the trunk leaning in
+function posePolish() {
+  const g = api.FOOT.g; if (!g) return;
+  const U = g.userData, k = Math.sin(api.now() * Math.PI * 2 * 0.7);
+  U.arms[0].rotation.set(-1.75 + 0.22 * k, 0, 0.08); U.fore[0].rotation.set(-0.55 - 0.2 * k, 0, 0);
+  U.arms[1].rotation.set(-1.75 - 0.22 * k, 0, -0.08); U.fore[1].rotation.set(-0.55 + 0.2 * k, 0, 0);
+  U.torso.rotation.x = Math.max(U.torso.rotation.x, 0.08);
+}
 function light(lp) {
   const r = rec(lp.id); if (r.on || r.oil <= 0) return false;
   r.on = true; r.low = hoursLeft(r, lp) < LIGHTS.lowH; api.ui.ping("good"); api.save();
@@ -1374,12 +1429,14 @@ const PROV = {
     const lp = lampHere(); if (!lp) return hailUse();                      // out of doors: the oil driver within reach (6.3b2b)
     const I = api.INT, r = rec(lp.id), kh = api.keyHint, P = TLX.prop;
     if (PUMP.on) return { label: "STOP", hint: () => `Pumping ${Math.round(100 * PUMP.t / LIGHTS.pumpT)}% · ${kh("use", "stop")}`, act: () => stopPump("Stopped pumping.") };
+    if (POL.on) return { label: "STOP", hint: () => `Polishing the lens ${Math.round(100 * POL.t / LENS.polT)}% · ${kh("use", "come down")}`, act: () => stopPolish("Came down with the lens half done: nothing gained.") };
     if (P && ((P.SW && P.SW.on) || (P.DU && P.DU.cur >= 0))) return null;      // a sweep or a wipe under way: its STOP comes first
     const tank = `tank ${Math.round(r.oil)} of ${N(lp, "tank")} L`, st = r.store >= 1 ? `${plural(drumsOf(r.store), "full drum")} here` : "no full drum here";
     if (boxD(lp.stair, I.px, I.pz) < LIGHTS.reach && !r.on) {
       if (r.oil > 0) return { label: "LIGHT", hint: () => `${kh("use", "climb up and light the lamp")} · ${tank}`, act: () => light(lp) };
       return { label: "LAMP", hint: () => `The lamp is out and the tank is dry: ${r.store >= 1 ? "pump a drum in at the rack first" : "it needs a drum of paraffin from the quay (Lights app)"}`, act: () => api.toast(r.store >= 1 ? "Pump a drum into the tank at the rack first." : "The tank is dry and the oil store is empty: order a drum in the Lights app and haul it out.", "warn") };
     }
+    if (lensOn() && r.soot >= LENS.askAt && boxD(lp.stair, I.px, I.pz) < LIGHTS.reach) return { label: "POLISH", hint: () => `${kh("use", "climb up and polish the lens")} · lens ${lensWord(r)}`, act: () => startPolish(lp) };
     if (boxD(lp.rack, I.px, I.pz) < LIGHTS.reach) {
       if (r.store >= 1 && r.oil < N(lp, "tank") - 1) return { label: "PUMP", hint: () => `${kh("use", "pump a drum into the tank")} · ${tank} · ${st}`, act: () => startPump(lp) };
       if (r.store < 1 && (!r.on || hoursLeft(r, lp) < LIGHTS.lowH)) return { label: "OIL", hint: () => `${tank[0].toUpperCase() + tank.slice(1)} · ${st}: order drums in the Lights app`, act: () => api.toast("No full drum in the oil store. The Lights app orders them; they wait at the quay.", "warn") };
@@ -1410,17 +1467,18 @@ function render(el) {
       act: "lso", actLabel: q.so ? "STOP THE STANDING ORDER" : "START A STANDING ORDER" });
   }
   for (const lp of own) {
-    const r = rec(lp.id), st = stateOf(r), full = stock(lp) >= N(lp, "stockMax"), due = Math.round(r.lit * N(lp, "stipend")), nd = drumsOf(r.store);
-    h += U.tabCard({ tf: "lamp:" + lp.id, title: lp.name, chips: U.chip(st.chip, st.cls) + (r.on && hoursLeft(r, lp) < LIGHTS.lowH ? U.chip("OIL LOW", "due") : ""),
-      meta: `Tank ${Math.round(r.oil)} of ${N(lp, "tank")} L · ${r.oil > 0 ? `about ${Math.round(hoursLeft(r, lp))} lamp hours` : "dry"} · lamp ${st.word}${own.length > 1 ? ` · ${api.fmtCash(N(lp, "stipend"))} an hour lit` : ""}`,
-      note: `This week: ${Math.round(r.lit)} lamp hours of ${Math.round(r.need)} dark · stipend so far ${api.fmtCash(due)}. Oil store: ${nd ? `${plural(nd, "full drum")} (${Math.round(r.store)} L)` : "empty"}.${r.q ? ` ${plural(r.q, "drum")} paid for, ${drvAboard(lp) ? `${drvAboard(lp)} on ${dFirst()}'s sled${r.q > drvAboard(lp) ? ", the rest at the quay or aboard" : ""}` : "at the quay or aboard"}.` : ""}${keeperLine(lp, r)}`,
+    const r = rec(lp.id), st = stateOf(r), full = stock(lp) >= N(lp, "stockMax"), due = Math.round(paidH(r) * N(lp, "stipend")), nd = drumsOf(r.store), lens = lensOn(), dk = lens ? Math.round((r.lit - paidH(r)) * N(lp, "stipend")) : 0;
+    h += U.tabCard({ tf: "lamp:" + lp.id, title: lp.name, chips: U.chip(st.chip, st.cls) + (r.on && hoursLeft(r, lp) < LIGHTS.lowH ? U.chip("OIL LOW", "due") : "") + (lens && r.soot >= LENS.dockAt ? U.chip("LENS SOOTED", "due") : ""),
+      meta: `Tank ${Math.round(r.oil)} of ${N(lp, "tank")} L · ${r.oil > 0 ? `about ${Math.round(hoursLeft(r, lp))} lamp hours` : "dry"} · lamp ${st.word}${own.length > 1 ? ` · ${api.fmtCash(N(lp, "stipend"))} an hour lit` : ""}${lens ? ` · lens ${lensWord(r)}` : ""}`,
+      note: `This week: ${Math.round(r.lit)} lamp hours of ${Math.round(r.need)} dark · stipend so far ${api.fmtCash(due)}${dk > 0 ? ` (${api.fmtCash(dk)} docked for the lens)` : ""}. Oil store: ${nd ? `${plural(nd, "full drum")} (${Math.round(r.store)} L)` : "empty"}.${r.q ? ` ${plural(r.q, "drum")} paid for, ${drvAboard(lp) ? `${drvAboard(lp)} on ${dFirst()}'s sled${r.q > drvAboard(lp) ? ", the rest at the quay or aboard" : ""}` : "at the quay or aboard"}.` : ""}${keeperLine(lp, r)}`,
       warn: !r.on && keeperWork(lp) > 0 ? (r.oil > 0 || nd ? `The lamp is out. ${kFirst(lp)} will ${r.oil > 0 ? "light it" : "pump a drum in and light it"} on the next round, or do it yourself in ${lp.where}.` : `The lamp is out, the tank is dry and the oil store is empty. Order a drum and haul it out from the quay: ${kFirst(lp)} does the rest.`) : !r.on ? (r.oil > 0 ? `The lamp is out. There's oil in the tank: climb the ${lp.up} in ${lp.where} and light it.` : nd ? `The lamp is out and the tank is dry. Pump a drum into the tank at the rack in ${lp.where}, then climb up and light it.` : "The lamp is out, the tank is dry and the oil store is empty. Order a drum and haul it out from the quay.") : "",
       pay: api.fmtCash(LIGHTS.drumCost), act: "lord:" + lp.id, actLabel: "ORDER A DRUM", blocked: full || cash < LIGHTS.drumCost });
   }
-  if (s.last.length) h += U.sec("Stipend statements", "") + `<div class="tsml2">${s.last.map(q => `<div class="tsm2 tprow"><b>${U.esc(q.d)}</b><span>Stipend +${api.fmtCash(q.pay)} · ${q.lit} of ${q.need} dark hours lit${q.days ? ` · ${q.days | 0} days` : ""}</span>${q.need - q.lit > 2 ? U.chip("DARK " + (q.need - q.lit) + " H", "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
+  if (s.last.length) h += U.sec("Stipend statements", "") + `<div class="tsml2">${s.last.map(q => `<div class="tsm2 tprow"><b>${U.esc(q.d)}</b><span>Stipend +${api.fmtCash(q.pay)} · ${q.lit} of ${q.need} dark hours lit${q.days ? ` · ${q.days | 0} days` : ""}${q.dock > 0 ? ` · ${api.fmtCash(q.dock | 0)} docked for the lens` : ""}</span>${q.need - q.lit > 2 ? U.chip("DARK " + (q.need - q.lit) + " H", "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
   const days = lp => Math.round(N(lp, "tank") / N(lp, "burn") / 24);
   if (own.length === 1 && !own[0].small) h += `<p class="tnote2">The lamp burns ${LIGHTS.burn} L of paraffin an hour while the sun is down (a sun valve shuts it by day), so a full tank is about ${days(own[0])} days of polar night. A drum is ${LIGHTS.drum} L: it waits at the quay, rides out in a parcel slot, and is pumped into the tank by hand at the rack in the tower room. A lamp that runs dry stays out until someone climbs up and lights it.</p>`;
   else h += `<p class="tnote2">A lamp burns paraffin only while the sun is down (a sun valve shuts it by day): ${own.map(lp => `${lp.at} ${N(lp, "burn")} L an hour from a ${N(lp, "tank")} L tank, about ${days(lp)} days of polar night`).join("; ")}. A drum is ${LIGHTS.drum} L: it is ordered for one light, waits at the quay, rides out in a parcel slot, and is pumped into the tank by hand at the rack. A lamp that runs dry stays out until someone climbs up and lights it.</p>`;
+  if (lensOn()) h += `<p class="tnote2">A burning lamp soots its lens, about ${LENS.rate * 24 | 0} points in a day of polar night. Past ${LENS.dockAt}% Kystverket docks the stipend for a dim light, up to ${Math.round(LENS.dock * 100)}% for a black one, until someone climbs up and polishes it: you, at the foot of the stair or the ladder, or a keeper on the rounds.</p>`;
   el.innerHTML = `<div class="tapp">${h}</div>`;
   for (const b of el.querySelectorAll("[data-act^='lord:']")) b.addEventListener("click", () => order(b.dataset.act.slice(5)));
   for (const b of el.querySelectorAll("[data-act='lso']")) b.addEventListener("click", drvToggle);
@@ -1492,7 +1550,9 @@ function flashTick() {
   for (const m of SMALL) {
     const v = m.vis; if (!v) continue;
     const on = flashOn(m, t) && !out(m.id);
-    v.blink.visible = on; v.glow.visible = on && night > 0.05; if (v.glow.visible) v.glow.material.opacity = 0.35 + 0.65 * night;
+    const k = lensOn() && S().lamps[m.id] && owns(lampOf(m.id)) ? 1 - 0.55 * clamp(+S().lamps[m.id].soot || 0, 0, 100) / 100 : 1;   // 6.3c1: a sooted lens throws less light
+    v.blink.visible = on; v.glow.visible = on && night > 0.05; if (v.glow.visible) { v.glow.material.opacity = (0.35 + 0.65 * night) * k; const sc = 5 * (0.55 + 0.45 * k); v.glow.scale.set(sc, sc, 1); }
+    v.k = k;
   }
 }
 // the lantern hut: a bunk, a stove, two drums on the rack, the ladder up through the hatch to the lamp
@@ -1613,6 +1673,7 @@ if (TLX.staff && TLX.staff.addRole) {
   });
 }
 
+if (TLX.option) TLX.option({ id: LENS.opt, name: "Lens polishing", hint: "A burning lighthouse lamp slowly soots its lens. A sooted lens throws less light and Kystverket docks the stipend for it (up to 30%) until someone climbs up and polishes it: you, with the use control at the foot of the stair, or a keeper on the rounds. Off = lenses never soot." });
 TLX.register({
   id: "lights", v: 1,
   state0: () => ({ lamps: {}, hT: null, last: [] }),
@@ -1638,6 +1699,7 @@ TLX.register({
     if (!api || !api.started()) return;
     stepT += dt; if (stepT >= 1) { stepT = 0; if (!api.tutHidden()) { step(); sync(); dropTick(); } }
     if (PUMP.on) { pumpTick(dt); if (PUMP.on) posePump(); }
+    if (POL.on) { polTick(dt); if (POL.on) posePolish(); }
     flashTick();
     dsTick(dt);
   }
@@ -1655,5 +1717,7 @@ TLX.lights = { LIGHTS, LAMPS, rec, out, sunAt, long: () => lastLong, owns: id =>
   UN, unPlan: id => unPlan(lampOf(id)), unTot, unAt, hail, hailUse, SW, brakeAt,
   // 6.3b2d: pulling away and turning round
   GO, goPlan: (id, dir, a, yaw, b) => goPlan(route(lampOf(id)), dir, a, yaw, b),
+  // 6.3c1: the lens
+  LENS, POL, lensK, lensOn, paidH: id => paidH(rec(id)), startPolish: id => startPolish(lampOf(id)), stopPolish,
   SMALL, num: (id, k) => N(lampOf(id), k), flashOn, dropTick, small: id => { const lp = lampOf(id); return lp && lp.small || null; } };
 })();

@@ -249,6 +249,13 @@ the lamp never goes dark while there are drums in the store; a slack or miserabl
 and the lamp stands dark until they get to it. They don't order or haul the drums: that is still your ride out, and
 they tell you when the last drum has gone in. A keeper who is owed wages does nothing. The Lights app names each
 lamp's keeper and how often they go round; you can still pump and light by hand.
+A burning lamp slowly **soots its lens** (Settings > Options, "Lens polishing", on by default): about twelve points
+in a day of polar night. The Lights card shows it (clear, sooting up, sooted). Past 40% Kystverket docks the stipend
+for a dim light, a little at first and up to 30% for a black lens, and the Monday statement says what was docked; a
+small light's halo is visibly dimmer too. To polish it, stand at the foot of the stair (or the hut's ladder) and use
+the use control: about eight seconds up at the lantern (use again to come down with nothing done), and the lens is
+clear. A lamp that is out is lit first. A keeper wipes the lens on the rounds, so a light with a working keeper is
+never docked; one who is owed wages lets it soot.
 Once you own a light there is also one **oil driver's** job, on the oil run from the quay (Staff app; they interview
 in their own trade: ask about a whiteout on the fell; $70 a week and up, own sled). The driver takes the drums that
 are paid for and waiting at the quay, two a trip, out to whichever of your lights is lowest on oil, rolls them into

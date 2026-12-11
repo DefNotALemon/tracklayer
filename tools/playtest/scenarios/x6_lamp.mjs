@@ -78,6 +78,7 @@ await pass(48, 0.25); r = await Lr();
 const notes = await J(`window.__n`);
 ok(!r.on && r.oil === 0 && r.out && Math.abs(r.lit - 4) < 0.01 && r.need > r.lit + 4, `D: 10 L is 4 lamp hours: then the lamp is out (lit ${r.lit.toFixed(2)} h of ${r.need.toFixed(1)} dark)`);
 ok(notes.some(n => /oil low/.test(n)) && notes.some(n => /Slettnes fyr is dark/.test(n) && /haul a drum out/.test(n)), "D: a low-oil warning, then the alert that it's dark: " + notes.join(" || "));
+await sleep(600);   // a frame or two first: the blink is switched off by the next frame's site tick (under load the first sample came before it: 1 of 40)
 const fl = await flashes(), dbg = await J(`(() => { const s = SITES.find(q => q.type === "relay"); return { vis: s.blink.visible, beam: s.beam.intensity, out: TLX.lights.out("slettnes"), dead: !!GS.dead, card: !!SEASON.card, gc: gameClock }; })()`);
 console.log("D dbg", fl, JSON.stringify(dbg));
 ok(fl === 0 && dbg.beam === 0, "D: the tower no longer flashes");
@@ -138,6 +139,7 @@ r = await Lr(); const padHint = (await U()).hint;
 ok(r.on && !r.out, "G: Xbox L3 at the stair lights the lamp");
 await padOff(); await sleep(200);
 ok((await flashes()) > 0, "G: and the tower flashes again");
+await ev(`TLX.lights.rec("slettnes").soot = 0; true`);   // 6.3c1: with the lens clear (C and D's lamp hours sooted it past the POLISH offer; x6_lens.mjs is that test)
 await at(...STAIR); await sleep(250); s = await U();
 ok(s.use === "SWEEP", "G: lit: the stair has nothing more to offer (use " + s.use + ")");
 // touch
@@ -156,7 +158,7 @@ ok(s.use === "SWEEP" || s.use === "DUST", "G: with a full tank the rack offers n
 
 // ---- H: Monday
 await goAway();
-await ev(`(() => { const q = TLX.lights.rec("slettnes"); q.oil = 180; q.lit = 0; q.need = 0; q.on = true; TLX.state("lights").hT = GS.hour; return true; })()`);
+await ev(`(() => { const q = TLX.lights.rec("slettnes"); q.oil = 180; q.lit = 0; q.need = 0; q.on = true; q.soot = 0; q.dim = 0; TLX.state("lights").hT = GS.hour; return true; })()`);
 const pay = await J(`(() => { for (let t = 0; t < 48; t += 0.25) { GS.hour += 0.25; TLX.lights.step(); } TLX.state("lights").last = []; const c = GS.cash, q = TLX.lights.rec("slettnes"), lit = q.lit; TLX.lights.monday({ label: "Mon 8 Dec" }); return { got: GS.cash - c, lit, left: q.lit, need: q.need, last: TLX.state("lights").last }; })()`);
 ok(pay.lit > 12 && pay.got === Math.round(pay.lit * 12) && pay.left === 0 && pay.need === 0 && pay.last.length === 1 && pay.last[0].pay === pay.got && pay.last[0].d === "Mon 8 Dec", `H: Monday pays $12 x ${pay.lit.toFixed(1)} lamp hours = $${pay.got}, with a statement ${JSON.stringify(pay.last[0])}`);
 const wk = await ev(`(() => { let n = 0; for (let t = 0.125; t < 168; t += 0.25) if (TLX.lights.dark(GS.hour + t)) n += 0.25; return n; })()`);
