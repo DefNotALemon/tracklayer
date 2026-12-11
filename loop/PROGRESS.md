@@ -22,6 +22,57 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 09:00 — 14.5a2a the ship is seen at Mehamn: a timber pier off the landing and the ferry alongside it during her calls; tlx-ferry v2, script v339 (G4) — c1a706b
+
+Lane C. The worktree was 540 commits behind main (lane C had been off since 19 Nov); rebased clean. Reports 0600
+and 0601 hold no BLOCKER or BUG and none on boats or the ferry (Last triaged report 599 -> 601), so the pass took
+the next unticked slice, 14.5a2, and split it in three (EXPANSION.md): 14.5a2a the pier and the ship (this),
+14.5a2b the gangway, 14.5a2c trucks on deck and the Calendar's Mehamn times.
+
+**What the player sees.** Mehamn kai has a timber pier: planks on piles 64 m out into the inlet, a ramp up onto it,
+a red and white boom at the waterline with a gap for people, lamps, bollards, tyre fenders, a lifebuoy at the head.
+You can walk it to the end and not off its side. The ferry herself calls there: she comes up the inlet bow first,
+swings round 320 m off, backs down and lies along the pier with three lines ashore, southbound 17:00-17:45 (the
+boarding window) and northbound 11:15-11:45 (a passenger from Kjøllefjord steps off beside her), then leaves bow
+first with a wake. Within 1.5 km a line says when she is alongside and when she casts off, and her horn sounds.
+Boarding is still from the sign.
+
+**How.** All in `tlx-ferry.js` (block comment "the ship at Mehamn"). The water at the landing is the head of an
+inlet ~130 m wide (probe map), so the pier runs straight out and she lies along its side, bow out, on the first
+berth whose whole hull and a margin is over the sea. The pier is a floor through `VEH.floor`, chained in front of
+the boat jetties' function. The ship is the base steamer cloned (one bridge field, `api.steamer.mesh`) the first
+time she is due, after `K.bake` has merged her: 15 objects on the steamer's own geometry. Her calls are read off
+the passenger timetable; 0.45 h in and out keeps her out of sight here whenever she is in sight at Kjøllefjord.
+
+**Found on the way.**
+- A 14.5a defect: the waiting shelter's two solid circles stood 11.0 m from the shelter, mirrored across the sign
+  (the group's local +x is (dz, -dx)). The shelter could be walked through and an unseen wall stood on the other
+  side. Now 0.0 m.
+- The first build had her lying bow to the land and across the pier: a clone's Euler comes back from the
+  quaternion as (-PI, y, -PI), and setting only `rotation.y` mirrors her. The first run's asserts passed with it
+  (they read `rotation.y`); the stills showed it. The scenario now reads where her bow is from her world matrix.
+- Built at init she was 134 meshes with 9 shared (the bake had not run yet); built on her first call, 15 of 15.
+- The first deck height (14 cm over the landing) put the planks 53 cm under the bank between the landing and the
+  water. The deck now clears the highest ground on the way (1.98 m over the sea, 30 cm over the ground at its
+  root, a ramp up).
+
+**Numbers** (`x14_ship.mjs`, 31 asserts): pier 63.9 m, deck 1.98 m over the sea; berth 72 of 72 hull points over
+water, 0.9 m off the pier, 48 m of her along it; way out 1560 m, swing at 320 m; 2424 hull points over 202 poses
+in and out: 0 on land or on the pier; 0 hours in four days with her in sight at both ports; walked 7.1 m out over
+the water through the boom's gap; the deck's edge stops you 2.78 m from its middle.
+
+**Gate.** smoke, x1_save, x14_ship, x14_ferrypax, x14_docks, x14_yard, x14_skiff: each exit 0, fails 0, page
+errors none (one run of the gate, with 14 other headless Chromes running). Before the gate `x14_ship` failed once
+on "walking at the pier's edge stops at it": a fixed 4.2 s hold was too short under load (1.29 m of 2.78); the step
+now holds the key until the walker stops moving. After the rebase onto 685507a (lane B's tlx-lights v11): smoke,
+x1_save, x14_ship again, each exit 0, fails 0.
+
+**Not done / not measured.** No gangway (14.5a2b); she is not solid; nobody stands on the pier; the frame cost
+while she is in sight was not measured; the horn was not heard (headless is muted); her way in and out was looked
+at in four single stills (bow first, mid swing, backing, leaving: `tlc145/p4/sheet.jpg`) and the pose numbers,
+not as a strip of frames; not tried on a pad or touch beyond what `x14_ferrypax` covers (the pier adds no
+control). Stills: `~/.hermes/cache/scratch/tlc145/r3/` (s1-s6).
+
 ## 2026-12-11 08:40 — 6.3c1 lens polishing: a burning lamp soots its lens, a sooted lens is docked, you or the keeper polish it (option "Lens polishing"; 6.3c split in three); tlx-lights v11 (G4) — 63c075e
 
 Lane B. Report 0601 is lane A's (16.3b2b1): nothing new for lane B, so the pass took the next unticked slice, 6.3c
