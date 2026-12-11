@@ -73,6 +73,7 @@ gangway, only while she is in); the walker's gait on it was seen in single still
 `~/.hermes/cache/scratch/tlc145b/r4/` (g1-g8). Next: 14.5a2c (trucks on deck, the Mehamn times in the Calendar).
 
 ## 2026-12-11 10:35 — 6.3c2a passing ships: ships pass each headland on their own timetable and log your light lit, dim or dark; a little on Monday for lit, money withheld and a note for dark (option "Passing ships"; 6.3c2 split in two); tlx-lights v12 (G4) — 0c64cd8
+## 2026-12-11 09:49 — 6.3c2a passing ships: ships pass each headland on their own timetable and log your light lit, dim or dark; a little on Monday for lit, money withheld and a note for dark (option "Passing ships"; 6.3c2 split in two); tlx-lights v12 (G4) — 0c64cd8
 
 Lane B. Nothing new for lane B was in the reports when the pass began (0600-0602 are lane A's), so it took the next
 unticked slice, 6.3c2 "passing ships". It had no design and is two jobs (the rule and the money; hulls at sea), so it
@@ -116,7 +117,8 @@ record's first step, worth a look with the BUG).
 
 **A landing mistake in this pass, repaired in the next commit.** The code commit 0c64cd8 (and f401a58 after it)
 took lane A's 16.3b2b2 landing (2a08e2c, 15ce805: tracklayer.js v340, `x16_farline.mjs`, 27 x16 scenario edits, its
-EXPANSION / PROGRESS / README lines) and report 0606 back OFF main for about ten minutes. Cause: after the WIP commit
+EXPANSION / PROGRESS / README lines) and report 0606 back OFF main until the repair (fc264c9; git stamps the bad push
+09:49 and the repair 09:50). Cause: after the WIP commit
 was rebased and gated, main moved by three commits; `git fetch` and then `git reset --soft origin/main` left the
 index holding the older tree, and land.py's first commit takes the whole index, not only the paths it is given. The
 repair commit puts main at exactly "f8592e7 plus this slice's 13 files" (built by cherry-picking the slice onto
