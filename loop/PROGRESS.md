@@ -22,6 +22,48 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 10:35 — 6.3c2a passing ships: ships pass each headland on their own timetable and log your light lit, dim or dark; a little on Monday for lit, money withheld and a note for dark (option "Passing ships"; 6.3c2 split in two); tlx-lights v12 (G4) — 0c64cd8
+
+Lane B. Nothing new for lane B was in the reports when the pass began (0600-0602 are lane A's), so it took the next
+unticked slice, 6.3c2 "passing ships". It had no design and is two jobs (the rule and the money; hulls at sea), so it
+is split in EXPANSION.md into 6.3c2a (this) and 6.3c2b (the ships seen), and 6.3c2a's design is written there.
+
+**Built** (tlx-lights.js only; no tracklayer.js change, so no script bump: `tlx-lights.js?v=12`):
+- `passes(lp, D)`: the ships passing a light on game day D from a seeded draw of the day and the light (the same in
+  every game): 2.2 a day at Slettnes, 1.7 at Kinnarodden, 1.3 at Finnkirka, 0-4 in a day, each an hour, a name, a trade.
+- `shipsLog()` from the lamps' own clock: a ship passing one of YOUR lights while the sun is down logs it lit (0.75
+  lamp hours' worth of that light's stipend: $9 / $5 / $5), dim behind a lens at 40% or over (nothing) or dark (2 lamp
+  hours' worth withheld: $24 / $12 / $14, and one note per dark spell); thick weather (WX.at >= 0.5) doubles both.
+- Monday pays the week's sum with the stipend (never under zero), on the statement row and in the note. A catch-up
+  over 36 h tells the ships in the one long note and counts them in the stipend waiting.
+- The Lights app: the week on each lamp's card, the next ship due in the dark and her hour, a SHIPS COMPLAINED chip,
+  a "Ships' logs" list of the last six, a paragraph with your lights' own sums.
+- Option `shiplog` ("Passing ships", on by default). Off: nothing logged, said or paid.
+- Saved per lamp `sOk / sDim / sDark / sPay / sTold`, and `ships` (the last six); older and damaged saves load.
+
+**Gate** (all `exit 0, fails 0, page-errors-none 1`): smoke, x1_save, x6_ships (new, sections A-I, 47 asserts), x6_lamp,
+x6_lens, x6_keeper, x6_smalllights, x6_oildriver, x6_oildriver_break, x6_types, x16_awaylamp, x16_awaylamp_break_beta,
+x16_books, x16_monday, x16_sysaudit; after the rebase onto v339 (lane C's ferry pier): smoke, x1_save, x6_ships again.
+The first run of the older files failed where it should: x6_lamp H, x6_lens D and I, x6_keeper I, x6_smalllights H,
+x16_awaylamp 4 (two lines), x16_books 4 and x16_monday 4 count Monday's money to the dollar and the ships now add to
+it. Those eight files switch the option off at their start (one `TLX.setOn("shiplog", false)` each, with a comment);
+their sums are the stipend's, the ships' are x6_ships's. Not run: the other 790-odd scenarios.
+
+**Looked at**: `x6s_b_card` and `x6s_c_dark` (the Lights app at 1280x720 with the card's ships line and the log's six
+rows, LIT and DARK chips): readable, nothing overlaps. Not looked at: a 640x360 or phone layout of the new rows (they
+are the same `tsm2 tprow` rows as the statements, which `ui_narrowrows` covers; not re-run).
+
+**Not measured / not done**: the economy line (about +$135 a week at Slettnes kept lit) is worked from the rates, not
+played through a week; by daylight and under the midnight sun the rule was tested with the sun's declination held
+(`CAL.dec` stubbed), not by playing to March or June; nothing is seen at sea (6.3c2b); no horn, radio or news-bus word
+of a complaint.
+
+**For the next lane B pass** (arrived on main while this one was gating, not triaged here): report 0605
+(`0605-6.3b2d-oil-sled-turn-pullaway`) marks a BUG, a regression in `x6_oilgo` A on main (quay to Finnkirka: `goPlan`
+returns a plan on the 2.8 m circle where 3a51492 returned none); it goes before 6.3c2b. 0603 (6.3c1) and the other
+0605 have POLISH lines only (0603 #2: a first 90-day jump on a just-bought light burned nothing: likely the `fresh`
+record's first step, worth a look with the BUG).
+
 ## 2026-12-11 09:00 — 14.5a2a the ship is seen at Mehamn: a timber pier off the landing and the ferry alongside it during her calls; tlx-ferry v2, script v339 (G4) — c1a706b
 
 Lane C. The worktree was 540 commits behind main (lane C had been off since 19 Nov); rebased clean. Reports 0600
