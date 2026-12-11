@@ -119,11 +119,18 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    `~/.hermes/cache/scratch/tlloop/art/i1/` (`who.jpg` before, `who_after.jpg`, `cmp.jpg` pairs).
    The "dark grey prism beside the road out" (`82_play_road_*`, fv888 at 30 %) was not this: it is a boulder, a 2 m
    flat-shaded icosahedron in shadow at (-975, -923). It belongs to item 8 and is named there.
-2. [ ] **The hospital, the church and the helipad stand in untouched dunes.** The two biggest buildings in
-   Kjøllefjord have no street, yard, path or sign, and the helipad's yellow H is painted over drifts. Still
-   `01_depot_air_day` (target -1300, -385; the buildings are the near pair south of the grid). Fixed = each has a
-   plowed yard joined to the street grid by a road-kit surface, a sign, and the pad is a flat cleared disc with a
-   windsock; `g1_lanes`-style check that a lane reaches each door.
+2. [x] **The hospital, the church and the helipad stand in untouched dunes.** (script v346, %I2HASH%) The helsesenter
+   stood 16 m off Fjellveien behind the street's plow bank with no way in, and the helipad was paint lying over drifts
+   in the gap between it and the church, 4 m from the church wall. Now `hospGrounds()` (tracklayer.js, called from
+   `townRoads`) lays a drive in the road kit (`town:Helsesenteret`, 37 m: it leaves Fjellveien at Depotgata's end,
+   bends along the front and ends in a turning place before the ambulance bay), a blue H sign on the street, the pad
+   as a swept asphalt disc draped on cleared ground beside the far end (11 m clear of the church, 8 m of the
+   building; it rides on the far terrain when the fine snow patch is elsewhere), a windsock, a lamp and a cleared
+   way round the gable. All the plowing is quiet (YARDS still 3966). The church was already 3 m off its street on
+   a plowed way: it got its name over the door and a wider opening in the bank. Test `scenarios/w2_civic.mjs`
+   (19 asserts + stills). Stills `~/.hermes/cache/scratch/tlloop/art/i2/` (`before/`, `after/`, `tour_before|after/`).
+   Not done here: the church is still a white box with a cone (item 8/R4 class), and the helsesenter's windows at
+   night are item 9.
 3. [ ] **Villages are a handful of houses dropped on open snow, away from the water.** Mehamn (7), Gamvik (5),
    Dyfjord (4), Skjånes (3), Lebesby (5), Ifjord (3): no street between the houses, no yards from the air, no quay,
    boat shed or anything of a harbour, houses half buried in drifts on a ridge. Mehamn and Gamvik are real fishing
@@ -191,6 +198,17 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     itself is 8 m of street going nowhere past Skolegata. Fixed = the junction stands clear of the quay edge; no
     straight tone step across a street in the play_street stills; the stub either goes somewhere or is gone (decide
     with item 4's street plan).
+19. [ ] **Plowed yards fill with snow when you ride away.** Past the fine snow patch (about 50 m from the rider) the
+    far terrain is drawn, and it knows no plowing: every yard, forecourt and door lane shows as full untouched snow
+    from a distance and sinks into its plowed shape as the patch arrives (seen while placing item 2's pad: half of it
+    lay under a ruler-edged slab until the sled stood nearer). The road kit and the helipad ride up onto the far
+    snow instead; the yards themselves do not. Fixed = a town's plowed ground reads as plowed from 300 m (the far
+    mesh's nodes lowered by `yardAt`, or a baked plow mask in its shader), no step at the patch edge in
+    `01_depot_air_day` with the sled parked 150 m off.
+
+Test debt seen from this lane (not art): `rd1_roads` section J (pole reflector contrast at night) fails about every
+other run on origin/main itself (near pole 1.28 against a floor of 1.5, with the same build passing at 1.85): the
+band's surroundings in the beam read 0.52 or 0.76 between runs. Find what differs before trusting J as a gate line.
 
 Carried from `loop/OPEN.md` build order 1-2 (they count as look defects and jump to the top if confirmed open): the
 visible line 9-12 m out where the snow changes, and mountains keeping one snow colour at every distance. W0 did not

@@ -6317,6 +6317,7 @@ function houseWinTick(day, st) {
   if (signMat.lit) for (const s of signMat.lit) s.emissive.setScalar(s.userData.glow * n * (1 + 0.8 * (window.TLXPOST && TLXPOST.on() ? 1 : 0)));
   if (stationPool.m) stationPool.m.opacity = 0.6 * n * (1 - 0.3 * hdr);
   if (lampPools.at && lampPools.at.length) lampPools();
+  if (hospGrounds.tick) hospGrounds.tick();
   if (lampPools.m) { lampPools.m.opacity = 0.65 * n * (1 - 0.62 * hdr); lampPools.m.color.set(hdr ? 0xe98a45 : 0xe0601a); }      // blended in linear light inside the chain: the same opacity reads brighter
   const hm = lampHeadMat.m;
   if (hm) { hm.emissive.copy(lampHeadMat.on).multiplyScalar(n * (1 + 4 * hdr)); hm.color.copy(lampHeadMat.off).multiplyScalar(1 - n); }
@@ -13699,6 +13700,9 @@ function townBlocks() {
       put(ch, new THREE.ConeGeometry(2.6, 6, 4), L(0x2f3a44), 0, 12.1, 6.5).rotation.y = Math.PI / 4;
       bx(ch, 0.12, 1.2, 0.12, KIT.metal, 0, 15.6, 6.5); bx(ch, 0.7, 0.12, 0.12, KIT.metal, 0, 15.4, 6.5);
       for (const zz of [-4, 0, 4]) for (const sd of [-1, 1]) bx(ch, 0.08, 1.6, 0.9, glowM, sd * 4.55, 2.4, zz);
+      { const sb = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.66), signMat(signTex("KJØLLEFJORD KIRKE", "GUDSTJENESTE SØNDAG KL 11", "#f1ece0", "#27313c"), 0.3));   /* art lane item 2: the church says what it is, over its door */
+        sb.position.set(0, 3.45, 8.56); ch.add(sb); bx(ch, 2.24, 0.8, 0.05, woodD, 0, 3.45, 8.52).castShadow = false;
+        (G.civic || (G.civic = {})).church = { x: cx, z: cz, sign: true }; }
     } }
   // ---- junction lamps, where the streets cross (every second one) and one at each end of Kaigata
   let ji = 0;
@@ -13724,10 +13728,12 @@ function townRoads() {
   const lamps = () => { for (let [x, z] of townBlocks.lamps || []) {          /* RD1b: a lamp never stands on asphalt: where the kit says its spot is road (a street's end bulb, a junction), it moves out, 0.5 m at a time, away from the nearest road */
     if (K && K.ready) for (let k = 0; k < 8 && K.onRoad(x, z, 0.6); k++) { let best = null; for (const r of K.roads) { const nb = K.nearest(r, x, z); if (nb && (!best || nb.d < best.d)) best = nb; } if (!best) break; const dx = x - best.px, dz = z - best.pz, l = Math.hypot(dx, dz) || 1; x += dx / l * 0.5; z += dz / l * 0.5; }
     if (!isSea(x, z) && !obNear(x, z, 1.0)) KIT.lamp(x, z); } townBlocks.lamps = []; };
+  const civ = hospGrounds();                                                  /* art lane item 2: the helsesenter's drive, pad, sign (before the lamps are stood, so they keep off its asphalt) */
   if (!G.lines.length || !K) { lamps(); return; }
   const ids = [];
-  const drives = KIT.doors.filter(d => d.grid).map(d => ({ x: d.grid[0], z: d.grid[1], dx: d.x, dz: d.z, half: 1.9 }));   /* RD1b: each driveway opens the street's plow bank where it meets the street */
+  const drives = KIT.doors.filter(d => d.grid).map(d => ({ x: d.grid[0], z: d.grid[1], dx: d.x, dz: d.z, half: d.rr - 3.5 > 4.6 ? 3.2 : 1.9 }));   /* RD1b: each driveway opens the street's plow bank where it meets the street (wider before the store and the church) */
   G.lines.forEach((l, i) => { const r = K.add({ id: "town:" + (l[4] || i), kind: i === 1 ? "main" : "street", hw: G.HW, pts: [[l[0], l[1]], [l[2], l[3]]], snow: () => 0.28, mouths: drives, meta: { town: true, name: l[4] } }); if (r) ids.push(r.id); });
+  if (civ && civ.hosp) { const r = K.add({ id: "town:Helsesenteret", kind: "street", hw: G.HW, pts: civ.hosp.pts, snow: () => 0.28, meta: { town: true, name: "Helsesenteret", civic: true } }); if (r) ids.push(r.id); }
   K.build(); lamps();
   G.road = { ids, lines: G.lines.length, meshes: K.meshes, roads: K.roads, kit: K };
 }
@@ -18804,11 +18810,113 @@ function hospSignTex() {
   g.fillStyle = "#fff"; g.font = "800 92px 'Barlow Semi Condensed', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", 64, 70);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
 }
+/* the pad's surface (art & world lane, ART.md item 2): it was a yellow ring and an H painted on nothing, lying over the
+   drifts. Now it is a pad: dark frost-greyed asphalt, swept, the paint worn, packed snow left in streaks by the
+   wind and thick at the rim, where the picture fades out so the disc has no cut edge against the cleared snow. */
 function padTex() {
-  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
-  g.clearRect(0, 0, 256, 256); g.strokeStyle = "#e8b81f"; g.lineWidth = 14; g.beginPath(); g.arc(128, 128, 112, 0, 6.283); g.stroke();
-  g.fillStyle = "#e8b81f"; g.font = "800 150px 'Barlow Semi Condensed', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", 128, 138);
-  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  const S = 512, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"), rnd = mulberry32(7741), h = S / 2;
+  g.clearRect(0, 0, S, S);
+  g.save(); g.beginPath(); g.arc(h, h, h - 2, 0, 6.283); g.clip();
+  g.fillStyle = "#565a60"; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) { const v = 70 + rnd() * 60 | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},${0.1 + rnd() * 0.25})`; const r = 1 + rnd() * 5; g.fillRect(rnd() * S, rnd() * S, r, r); }
+  for (let i = 0; i < 5; i++) { g.strokeStyle = "rgba(34,36,40,0.55)"; g.lineWidth = 1 + rnd() * 1.5; g.beginPath(); let x = rnd() * S, y = rnd() * S; g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (rnd() - 0.5) * 90; y += (rnd() - 0.5) * 90; g.lineTo(x, y); } g.stroke(); }
+  g.strokeStyle = "#d9a91c"; g.lineWidth = 15; g.beginPath(); g.arc(h, h, h * 0.8, 0, 6.283); g.stroke();
+  g.fillStyle = "#d9a91c"; g.font = "800 250px 'Barlow Semi Condensed', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("H", h, h + 14);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(86,90,96,${0.25 + rnd() * 0.4})`; const r = 1 + rnd() * 4; g.fillRect(rnd() * S, rnd() * S, r, r * (0.5 + rnd())); }      // the paint is worn
+  for (let i = 0; i < 150; i++) {                                                                      // packed snow the broom left: streaks along the wind
+    const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * h, x = h + Math.cos(a) * rr, y = h + Math.sin(a) * rr, len = 20 + rnd() * 90, w = 3 + rnd() * 12, k = 0.15 + 0.5 * (rr / h) * rnd();
+    const gr = g.createLinearGradient(x, y, x + len, y + len * 0.25); gr.addColorStop(0, "rgba(232,236,240,0)"); gr.addColorStop(0.4, `rgba(232,236,240,${k})`); gr.addColorStop(1, "rgba(232,236,240,0)");
+    g.strokeStyle = gr; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(x, y); g.lineTo(x + len, y + len * 0.25); g.stroke(); }
+  { const gr = g.createRadialGradient(h, h, h * 0.62, h, h, h); gr.addColorStop(0, "rgba(232,236,240,0)"); gr.addColorStop(0.75, "rgba(232,236,240,0.5)"); gr.addColorStop(1, "rgba(234,238,242,0.95)"); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+  g.restore();
+  { g.globalCompositeOperation = "destination-in"; const gr = g.createRadialGradient(h, h, h * 0.92, h, h, h - 2); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, S, S); g.globalCompositeOperation = "source-over"; }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+/* ---- the helsesenter's grounds (art & world lane, ART.md item 2) ----
+   The health centre stood in untouched dunes 16 m off Fjellveien: no way in, the street's plow bank across its front,
+   and a helipad's paint lying over the drifts in the gap between it and the church (4 m from the church wall). Now:
+   - a drive (Helsesenteret, a road-kit street like any other) leaves Fjellveien at the nearest street point, swings
+     along the front under the canopy and ends in a turning place before the ambulance bay; its lane, the bay and the
+     way round the gable to the pad are plowed QUIETLY (cleared, not listed in YARDS: nothing that counts or routes
+     along the town's lanes changes). townRoads() hands the line to the kit; the chart draws it (TOWNL);
+   - the helipad lies beside the building's far end, set back clear of both buildings, on the flattest of a few spots:
+     a swept asphalt disc draped on the cleared ground (hospGrounds.tick re-drapes it when the snow level moves),
+     a windsock and a lamp beside it;
+   - a blue H sign stands on Fjellveien where the drive leaves it.
+   Called from townRoads(), after the expansion has stood its own things up (so obNear sees them). TOWNG.civic records
+   what was laid, for scenarios/w2_civic.mjs. */
+function hospGrounds() {
+  if (!HOSP.built || HOSP.pad) return null;
+  const { put, L, metal } = KIT, x = HOSP.x, z = HOSP.z, ry = HOSP.ry, W = HOSP.W, D = HOSP.D;
+  const dx = Math.sin(ry), dz = Math.cos(ry), ax = Math.cos(ry), az = -Math.sin(ry), at = (u, v) => [x + ax * u + dx * v, z + az * u + dz * v];
+  const quiet = (a, b, r, k) => addPlow({ x: a[0], z: a[1], x2: b[0], z2: b[1], r, f: LANE_FALL, k: k || 1 }, true);
+  const civ = TOWNG.civic || (TOWNG.civic = {});
+  // ---- the drive: Fjellveien -> along the front (VF m out from the wall line) -> a turning place before the ambulance bay
+  const VF = D / 2 + 9, cW = at(W / 2 + 4, VF), eE = at(-W / 2 - 4, VF);
+  let st = null; for (const l of TOWNG.lines) { const lx = l[2] - l[0], lz = l[3] - l[1], t = clamp(((cW[0] - l[0]) * lx + (cW[1] - l[1]) * lz) / (lx * lx + lz * lz), 0, 1), px = l[0] + lx * t, pz = l[1] + lz * t, d = Math.hypot(cW[0] - px, cW[1] - pz); if (!st || d < st.d) st = { d, x: px, z: pz, name: l[4] }; }
+  let pts = null;
+  if (st && st.d > 7 && st.d < 60) {
+    const d1 = [(cW[0] - st.x) / st.d, (cW[1] - st.z) / st.d], le = Math.hypot(eE[0] - cW[0], eE[1] - cW[1]), d2 = [(eE[0] - cW[0]) / le, (eE[1] - cW[1]) / le], F = Math.min(6.5, st.d - 5.5);
+    pts = [[st.x, st.z]];
+    for (let i = 0; i <= 6; i++) { const t = i / 6, a = [cW[0] - d1[0] * F, cW[1] - d1[1] * F], b = [cW[0] + d2[0] * F, cW[1] + d2[1] * F];        // the bend: a curve from F m before the corner to F m past it
+      pts.push([(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * cW[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * cW[1] + t * t * b[1]]); }
+    pts.push(eE);
+    for (let i = 1; i < pts.length; i++) quiet(pts[i - 1], pts[i], TOWNG.HW + 0.3, 0.9);
+    TOWNL.push(pts.map(p => p.slice()));
+    let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    civ.hosp = { pts, len: Math.round(len), to: st.name, sign: false };
+    // the sign on the street: a blue H and the name under it, read from both ways along the street
+    { const l = TOWNG.lines.find(q => q[4] === st.name), lx = l[2] - l[0], lz = l[3] - l[1], ll = Math.hypot(lx, lz), tx = lx / ll, tz = lz / ll, sd = Math.sign((cW[0] - st.x) * -tz + (cW[1] - st.z) * tx) || 1;
+      for (const along of [10.5, -10.5, 13, -13]) { const sx = st.x + tx * along - tz * sd * (TOWNG.HW + 1.9), sz = st.z + tz * along + tx * sd * (TOWNG.HW + 1.9);
+        if (isSea(sx, sz) || obNear(sx, sz, 1.2) || KIT.doors.some(q => q.grid && Math.hypot(q.grid[0] - sx, q.grid[1] - sz) < 4)) continue;
+        const sg = new THREE.Group(); sg.position.set(sx, groundAt(sx, sz) - 0.2, sz); sg.rotation.y = Math.atan2(tx, tz); scene.add(sg); sg.userData.kStatic = true;
+        put(sg, new THREE.CylinderGeometry(0.04, 0.04, 3.1, 8), metal, 0, 1.55, 0);
+        const hM = signMat(hospSignTex(), 0.25), nM = signMat(signTex("HELSESENTER", "", "#1f5aa8", "#ffffff", 256, 72), 0.25);
+        for (const s of [1, -1]) { const p1 = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.72), hM); p1.position.set(0, 2.7, s * 0.05); if (s < 0) p1.rotation.y = Math.PI; sg.add(p1);
+          const p2 = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.31), nM); p2.position.set(0, 2.13, s * 0.05); if (s < 0) p2.rotation.y = Math.PI; sg.add(p2); }
+        addOb({ x: sx, z: sz, r: 0.15, top: 1e9 }); civ.hosp.sign = { x: sx, z: sz }; break; } }
+  }
+  // ---- the forecourt: two lamps between the canopy and the drive, the ambulance bay cleared out to the drive
+  for (const u of [-7, 7]) { const p = at(u, D / 2 + 5.4); if (!obNear(p[0], p[1], 0.8)) KIT.lamp(p[0], p[1]); }
+  quiet(at(-W / 2 - 2.6, 4), at(-W / 2 - 2.6, VF - 2), 3.4, 1);
+  // ---- the helipad: beside the far end, set back, on the flattest clear spot
+  let best = null, bs = 1e9;
+  for (const [u, v] of [[W / 2 + 15, -6], [W / 2 + 15, -10], [W / 2 + 13, -8], [W / 2 + 17, -4], [W / 2 + 15, 2], [0, -D / 2 - 19]]) {
+    const [cx, cz] = at(u, v); if (obNear(cx, cz, 9) || outWorld(cx, cz, 60)) continue;
+    let lo = 1e9, hi = -1e9, wet = false; for (let a = -7; a <= 7; a += 1.75) for (let b = -7; b <= 7; b += 1.75) { if (a * a + b * b > 49) continue; const gy = groundAt(cx + a, cz + b); lo = Math.min(lo, gy); hi = Math.max(hi, gy); if (isSea(cx + a, cz + b) || isWater(cx + a, cz + b)) wet = true; }
+    if (wet) continue; if (hi - lo <= 0.25) { bs = hi - lo; best = [cx, cz, u, v]; break; }      // the first spot that is flat enough as it lies; else the flattest
+    if (hi - lo < bs) { bs = hi - lo; best = [cx, cz, u, v]; }
+  }
+  if (!best) return civ;
+  const [px, pz, pu, pv] = best, PR = 7, way = [[px, pz], at(W / 2 + 4.5, Math.min(pv + 8, 2)), at(W / 2 + 4, VF)];
+  addPlow({ x: px, z: pz, x2: px, z2: pz, r: PR + 0.6, f: 3.5 }, true);
+  quiet(way[0], way[1], 1.5, 1); quiet(way[1], way[2], 1.5, 1);                         // the stretcher's way: pad -> round the gable -> the drive
+  const NR = 7, NS = 40, pos = [], uv = [], idx = [];
+  pos.push(0, 0, 0); uv.push(0.5, 0.5);
+  for (let r = 1; r <= NR; r++) for (let s = 0; s < NS; s++) { const a = s / NS * 6.2832, lx = Math.cos(a) * PR * r / NR, lz = Math.sin(a) * PR * r / NR; pos.push(lx, 0, lz);
+    uv.push(0.5 - (lx * ax + lz * az) / (2 * PR), 0.5 + (lx * dx + lz * dz) / (2 * PR)); }                      // the H reads upright from the building's front
+  for (let s = 0; s < NS; s++) idx.push(0, 1 + (s + 1) % NS, 1 + s);
+  for (let r = 1; r < NR; r++) for (let s = 0; s < NS; s++) { const a = 1 + (r - 1) * NS + s, b = 1 + (r - 1) * NS + (s + 1) % NS, c2 = a + NS, d2 = b + NS; idx.push(a, b, c2, b, d2, c2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  const pad = new THREE.Mesh(geo, signMat(padTex(), 0, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  pad.position.set(px, 0, pz); pad.receiveShadow = true; pad.renderOrder = 1; scene.add(pad); HOSP.pad = pad; pad.userData.r = PR;
+  /* the disc lies on whatever snow is DRAWN under it, as the road kit's ribbons do: the cleared ground inside the fine
+     patch round the rider, the far terrain (which knows no plowing) past it, eased over the patch's last 5-12 m */
+  let seen = -1e9, sx0 = 1e9, sz0 = 1e9;
+  const key = () => surf(px, pz) + surf(px + 4, pz) + surf(px, pz - 4);
+  const drape = () => { const p = geo.attributes.position, y0 = surf(px, pz), R = farU.uPatch.value; pad.position.y = y0 + 0.05;
+    for (let i = 0; i < p.count; i++) { const wx = px + p.getX(i), wz = pz + p.getZ(i), s = surf(wx, wz), k = 1 - sstep(5, 12, Math.min(wx - R.x, R.z - wx, wz - R.y, R.w - wz));
+      p.setY(i, s + (k > 0 ? Math.max(0, farMeshY(wx, wz) - s) * k : 0) - y0); }
+    p.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); seen = key(); sx0 = R.x; sz0 = R.y; };
+  drape();
+  hospGrounds.tick = () => { const R = farU.uPatch.value; if (R.x !== sx0 || R.y !== sz0 || Math.abs(key() - seen) > 0.03) drape(); };
+  { const s = at(pu + 8.6, pv - 3.5), sg = new THREE.Group(); sg.position.set(s[0], groundAt(s[0], s[1]) - 0.2, s[1]); scene.add(sg); sg.userData.kStatic = true;
+    put(sg, new THREE.CylinderGeometry(0.06, 0.08, 5, 8), metal, 0, 2.5, 0);
+    const sock = put(sg, new THREE.ConeGeometry(0.32, 1.8, 10, 1, true), L(0xe8642a), 0.9, 4.8, 0); sock.rotation.z = Math.PI / 2; HOSP.sock = sg;
+    addOb({ x: s[0], z: s[1], r: 0.2, top: 1e9 }); }
+  { const lp = at(pu - 6.5, pv + 6.5); if (!obNear(lp[0], lp[1], 0.8)) KIT.lamp(lp[0], lp[1]); }
+  civ.pad = { x: px, z: pz, r: PR, spread: +bs.toFixed(2), way };
+  return civ;
 }
 /* the helsesenter's facade (v118): it was a white box with 38 cream glowM squares lit at noon. Now its walls wear
    sandwich panels (hospPanelTex: 1.2 m panels with shadowed joints, one storey per tile, UVs from vertex positions in
@@ -18898,16 +19006,9 @@ function buildHospital() {
   for (const sx of [-3, 3]) addOb({ x: x + ax * sx + dx * (D / 2 + 3.1), z: z + az * sx + dz * (D / 2 + 3.1), r: 0.25, top: 1e9 });
   for (const v of [-1.4, 0.6, 2.6]) addOb({ x: x + ax * (-W / 2 - 2.6) + dx * v, z: z + az * (-W / 2 - 2.6) + dz * v, r: 1.25, top: 1e9, ax: ry });
   for (const v of [-2.8, 3.8]) addOb({ x: x + ax * (-W / 2 - 4.9) + dx * v, z: z + az * (-W / 2 - 4.9) + dz * v, r: 0.25, top: 1e9 });
-  // the helipad on the snow off the right end, and a windsock
-  const px = x + ax * (W / 2 + 15) + dx * 2, pz = z + az * (W / 2 + 15) + dz * 2;
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(6.5, 40), signMat(padTex(), 0.12, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  pad.rotation.x = -Math.PI / 2; pad.rotation.z = ry; pad.position.set(px, surf(px, pz) + 0.06, pz); scene.add(pad); HOSP.pad = pad;
-  { const sx = px + ax * 8, sz = pz + az * 8, sg = new THREE.Group(); sg.position.set(sx, groundAt(sx, sz) - 0.2, sz); scene.add(sg);
-    put(sg, new THREE.CylinderGeometry(0.06, 0.08, 5, 8), metal, 0, 2.5, 0);
-    const sock = put(sg, new THREE.ConeGeometry(0.32, 1.8, 10, 1, true), L(0xe8642a), 0.9, 4.8, 0); sock.rotation.z = Math.PI / 2; HOSP.sock = sg;
-    addOb({ x: sx, z: sz, r: 0.2, top: 1e9 }); }
-  KIT.lamp(x + dx * (D / 2 + 7) + ax * 6, z + dz * (D / 2 + 7) + az * 6); KIT.lamp(x + dx * (D / 2 + 7) - ax * 6, z + dz * (D / 2 + 7) - az * 6);
-  HOSP.x = x; HOSP.z = z; HOSP.ry = ry;
+  // the helipad, its windsock, the forecourt lamps and the drive are laid by hospGrounds(), once the streets and everything
+  // the expansion stands up near here are known
+  HOSP.x = x; HOSP.z = z; HOSP.ry = ry; HOSP.W = W; HOSP.D = D;
   HOSP.door = { x: x + dx * (D / 2 + 4.4), z: z + dz * (D / 2 + 4.4), yaw: ry };                 // you walk out under the canopy, facing town
   addYard(HOSP.door.x, HOSP.door.z, 9);
   LOTS.push({ id: "hosp", name: "the helsesenter's forecourt", who: "the helsesenter", x: HOSP.door.x, z: HOSP.door.z, r: 9 });

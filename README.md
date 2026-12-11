@@ -353,7 +353,11 @@ Some callouts are **hospital runs** (the HOSPITAL chip): every cold casualty, mo
 odd hiker who took a fall. A cabin stove only slows their clock; they're saved when you stop at
 **Kjøllefjord helsesenter**, the health centre on the edge of town (the blue **H** on the maps). These
 pay a bit more. It (and the town-limit sign) stands clear of the lane you face when a new save starts at the
-depot, so your first ride out of town is open snow.
+depot, so your first ride out of town is open snow. You reach it by its own drive: where Depotgata meets
+Fjellveien a blue **H** sign points across the street, and the drive swings along the front under the canopy to a
+turning place before the ambulance bay. The helipad is a swept asphalt pad beside the building's far end, set back
+clear of the church, with a windsock, a lamp and a cleared way round the gable to the door. The church next door
+has its name over the door.
 
 ## Crashes and the health centre
 
