@@ -22,6 +22,108 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 10:05 — 16.3b2b2 the far line: the land past the loaded square is drawn as its outline in the haze, so the skyline neither ends at the square nor jumps when it steps (the proving ground; the Nordkinn draws none); script v340 (G4) — 2a08e2c
+
+Lane A. Triage: report 0600 (4.x plow regression on v337: all green, one POLISH about the harness under load,
+nothing to build) and 0601 (16.3b2b1 on v338: 34 ok lines, two POLISH: one 10.5 ms minimap slice under load, and
+the frame-time lines NOT JUDGED on this machine as the scenario says; nothing to build). Last triaged report: 601.
+**0602 arrived while this pass was building and is NOT triaged**: its #1 is a BUG on lane A's 4.1b2b (the blade
+trip in `x4_plowtruck_break` 2a/2b: the truck ends 4 m short of the rock at 0.2 m/s instead of carrying 60% of
+its speed over it, the same on v329): the next lane A pass takes it before 16.3b2b3.
+The pass took the next unticked slice, 16.3b2b2, and split it again in EXPANSION.md: the far line (this) and the
+jump of more than a chunk (16.3b2b3, designed there with its asserts).
+
+**Measured first** (throwaway probes, then the scenario): the same view drawn before and after a window step
+inside one task, so nothing else moves. 240 views from the hilltops and hollows of every trigger line of two
+windows. The design offered "a skirt, or the fog drawn in to the edge". The fog does hide the ground (a point at
+the edge is never nearer than 2560 m and keeps 0.9% of its colour at the clearest noon), and east or west over
+the flat plateau a step changed no pixel at all. It does not hide the OUTLINE: above the horizon the sky is not
+the fog's colour, so land over the skyline shows as a haze-coloured shape at any distance, and that shape ended
+at the square. Looking up the fell from low ground a step brought in a band of skyline 3 to 7 px deep (of 720)
+and hundreds wide, 82 of 255 with the low sun behind it. So: the skirt.
+
+**Built** (tracklayer.js, block comment "the far line"):
+- `SKIRT` / `skirtBuild` / `skirtTick`: a sheet of 257 x 257 nodes 64 m apart centred on the RIDER (sled, cab,
+  boat or walker), heights from the row's new `beyond(x, z)` (the proving ground's `provingBeyond`: `provingH`,
+  lifted out of `provingBase`, on the coast field itself, not `landAt`'s grid). When the rider's 64 m cell changes
+  the heights are shifted (`gridShift`) and only the uncovered rows and columns are read.
+- Its shader throws away the fragments inside the window's square (`uWO`, the far terrain's uniform, set in the
+  commit's frame) and writes the rest in the sky dome's own fog colour, by the dome's own switch for the post
+  chain. One draw call, 131,072 triangles.
+- The sea's plane follows the rider by whole quads of its own mesh (136.5 m), no longer the window.
+- README (Travel): one sentence. `x16_window`, `x16_home`, `x16_stream`: the line that asked for the sea's plane
+  on the window asks for it under the rider (within a quad).
+
+**Decided** (EXPANSION.md has the reasons): on the rider, not a ring round the window (a ring's outer rim would
+be the next thing to step 2 km); the fog's colour, not fogged snow; the sea's plane with it; nothing where
+`RG.stream` is false.
+
+**Two things the first build got wrong, found by looking at the frames, not by the asserts**:
+- Built as snow-coloured `MeshBasicMaterial` with the scene's fog, it passed every pixel check drawn straight to
+  the canvas and put a bright line on the horizon in the game's own frame. The post chain fogs from the depth
+  buffer, takes anything past 10 km of view depth for sky, and at a pixel an outline only partly covers the
+  depth sample can be the sky's. The scenario now draws its views through `TLXPOST.render` as well.
+- With that cured, a view out to sea still changed at a step with the sheet shown or hidden: the sea plane's far
+  rim. Hence the plane on the rider.
+
+**Before -> after** (`x16_farline.mjs`, 14 views across a step, noon and dusk; "px" = the deepest run of changed
+pixels in any one column of a 720-row frame, then the worst pixel of 255, then the pixels over 6 of 255 in all):
+- drawn straight to the canvas: 6 px, 82, 6,897 px -> 2 px, 42, 748 px;
+- through the post chain: 7 px, 82, 6,335 px -> 3 px, 82, 1,357 px;
+- stepped back, every view is the frame it was (0 of 255);
+- the sheet against the far terrain at 278 points along the window's edges: median 0.07 m, worst 0.60 m;
+- a step of the sheet 0.9 ms in the gate's run (up to 3.9 ms in the runs before it), the whole fill 8-14 ms (59 ms
+  once, under a load burst);
+- in play over a staged move at 200 km/h: 0 frames with the sheet's middle more than a cell from the rider, 0 with
+  the shader's window not the window, 0 with the sea's plane off the rider or off its quads; 0 of 66,049 nodes
+  differ from the function after it.
+
+**Not as designed, said plainly**:
+- "No more than 2 px in any column" holds drawn straight and is 3 px through the post chain in 2 of 14 views. The
+  rest is not the outline moving: the chain's fog misses the pixels a far outline partly covers, so the far
+  terrain's own skyline has a rim one pixel deep of unfogged snow or shade (on every far ridge of the Nordkinn
+  too), the sheet has none, and the rim comes and goes along the stretch that changes hands. The cure is in
+  `tlx-post.js`'s composite (fog an edge pixel by its neighbours' depth); that file is the picture's (G8) and the
+  change touches every skyline in the game, so it is not done from this lane. For whoever has that file next.
+- The GPU cost is NOT JUDGED: shown against hidden three times each by `rd1_perf`'s timer the best p10s are
+  within 0.4 ms either way (-0.62 to +0.21 over four runs), and the same picture scatters 1.6-4 ms between runs
+  with a dozen other browsers on the machine. The line asserts under 0.3 ms only when the scatter is under 0.3.
+  A beta pass on a quiet machine should read it.
+- Not looked at: the low preset's own frame in play (the "drawn straight" half is its render path, but the pass
+  did not boot with `gfx: low`), night (the views are noon and dusk), a boat or a cab as the rider.
+
+**Gate**, on the tree as landed (after the last rebase, origin at f5851dd): `smoke`, `x1_save`, `x16_farline`,
+`x16_home`, `x16_region`, `x16_window`, `x16_stream`: exit 0, fails 0, page-errors-none 1. In `x16_stream` the two
+frame-time lines were NOT JUDGED again (the ride before each move had frames over 120 ms itself).
+One base earlier (the same code but for two comments in tracklayer.js, less lane C's pier and the fingerprint's count below): `x16_proving`, `x16_boats`,
+`x16_landing`, `x16_origin`, `x16_tlxedge`, `x16_travel`: the same. Not clean in that run, and why:
+- `x16_window`: 3 FAIL lines, each the move after one that left the parked rider outside the window. The test
+  read the sea's plane in the frame the game moved the rider back inside the square; its `__farChk` (and
+  `x16_home`'s, `x16_stream`'s) now runs `skirtTick()` before it reads. Passes alone and in the final gate.
+- `x16_stream`: 1 FAIL, "no frame over 120 ms is a move's doing", judged for one move of five (155 ms in the
+  move against 109 before it, with 18 other browsers running and the other four rides reaching 127-160 ms with
+  no move at all). Alone and in the final gate the line was not judged, so this is NOT settled: nothing measured
+  here says the sheet's step (0.9-3.9 ms, once every 64 m) is in that frame, and nothing rules it out. For a
+  quiet machine.
+- `x16_rasters`: the radar line, the same two hashes (8b2d8411, fe85450d) as on main since 8 Dec. Not this
+  slice's; still to be found.
+Not run after the last rebase: the six above and `x16_rasters` (the rebase brought `tlx-ferry.js` and one line of
+the api, `steamer.mesh`).
+
+**The fingerprint's count changed under this pass, by another lane**: lane C's Mehamn pier (c1a706b, landed
+while this was in the gate) adds one plowed yard to the Nordkinn: `YARDS.length` 3965 -> 3966 (read on archives
+of 0f42202 and c1a706b: 3965, 3966; the three hashes and the 20 sites are unchanged). All 26 `x16_*` scenarios
+carry `yards: 3965` and every one failed its first line on main from that commit on. The constant is 3966 in
+all 26 now. Only the five in the final gate were run with it.
+
+**Found, not fixed**:
+- A short thin dark line in the haze out to sea, with or without the sheet and on main before this: the sea
+  plane's far rim, the same edge-pixel miss. It no longer moves at a step.
+- At the land's own edge (16.4) a rider who reaches the window's edge would see the sheet close to (a flat
+  haze-coloured ground), and the sheet shows fell past the extent: the land function has no edge yet.
+- Stills: `~/.hermes/cache/scratch/tlloop/a163b2b2/s5/` (looking south up the fell before a step, after it, and
+  before with the sheet hidden): the first two are the same horizon.
+
 ## 2026-12-11 09:00 — 14.5a2a the ship is seen at Mehamn: a timber pier off the landing and the ferry alongside it during her calls; tlx-ferry v2, script v339 (G4) — c1a706b
 
 Lane C. The worktree was 540 commits behind main (lane C had been off since 19 Nov); rebased clean. Reports 0600
