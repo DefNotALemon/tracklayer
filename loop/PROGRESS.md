@@ -22,6 +22,56 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 09:45 — 14.5a2b the gangway: walking up it to her door is going aboard, at both ports; tlx-ferry v3, script v341 (G4) — 1dbc95c
+
+Lane C. Reports 0602-0606 read (Last triaged report 601 -> 606): 0604 is on 14.5a2a (no BLOCKER, no BUG; three
+POLISH on the base ship's plain hull and the sea's look, left listed), 0602 / 0603 / 0605 / 0606 are lanes A and B's.
+So the pass took the next unticked slice, 14.5a2b.
+
+**What the player sees.** While the ferry lies alongside, a gangway is out at that port: aluminium side beams, a
+cleated tread, rails, navy canvas sides, wheels at its foot, and at its head an open door in her side with a lit
+passage behind it. At Kjøllefjord it is a 5.0 m near-level bridge from the slab to her deckhouse; at Mehamn a 2.9 m
+climb from the pier's planks to a door in her hull. Walking up it to the door is going aboard: no button. At the
+sign or the gangway's foot the use control reads FARE during a call and quotes ("Walk up the gangway to go aboard").
+A passage ends at the head of the other port's gangway, facing down it; walking down is landing. The boat that takes
+nobody from here (the southbound at Kjøllefjord, the northbound at Mehamn) or too little cash turns you back at her
+door with one line. If she sails while you stand on it you are put back at its foot and told.
+
+**How.** All in `tlx-ferry.js` (block comment "the gangway"), plus one bridge field in tracklayer.js: `QUAY.edge`,
+the slab's seaward rows of circles kept as a list. Each gangway is a floor asked before the pier's in the file's
+`VEH.floor`; beside it is the sea wall. While it is out, the three base-game circles in its way (two on the slab's
+edge, one of her hull) are taken out and ten small ones stand along its rails; they go back when it comes in.
+Boarding is a latch in `gangTick`: on it below 45% arms it, within 0.8 m of the door fires `block()` then `board()`.
+
+**Found on the way.**
+- The Kjøllefjord slab is 8.9 m over the sea: her main deck is 4 m BELOW the quay, so the plan's "door in her side"
+  became a door in the deckhouse at Kjøllefjord (the probe, before any modelling).
+- The first build's gangway began at the slab's edge and nobody could reach it: the walker's sea wall asks `isSea`
+  and not the slab, and the sea begins about 0.6 m before the concrete ends. Its foot is now 1.4 m in from the edge.
+- Between the slab's edge and the water there is ground 6 m down that is not sea: without the small circles along
+  the rails a walker stepping off the bridge's side there would have dropped under the quay.
+- A 14.5a2a defect: switching the option off during her call at Mehamn toasted "The ferry's cast off". Fixed.
+- The first door had a pale panel in it that read as a blank sign by day; it is now a dim passage with a hand rail
+  and a lamp (stills r3 vs r4).
+
+**Numbers** (`x14_gangway.mjs`, 41 asserts): Kjøllefjord 5.0 m, 12 cm rise, 20 of 20 floor points, head 5.42 m off
+her centre line, 3.65 m clear of the nearest lifeboat; Mehamn 2.9 m, 25 cm rise, head on her hull's side (7.00 m),
+door top 4.18 m (strake 4.22). Walked up on the keyboard: aboard 0.79 m from the wall, 0.00 m off the middle; held
+0.62 m from the middle walking across it at both ports; a pad's trigger walks aboard too.
+
+**Gate.** smoke, x1_save (gate.sh); then x14_gangway, x14_ferrypax (47 ok), x14_ship, x14_docks, x14_yard, x14_skiff,
+g2_tutorial, x6_oilgo, ui_responsive, one run each: every one exit 0, fails 0, page errors none. `x14_ferrypax` and
+`x14_ship` were changed to follow (they go aboard with `TLXF.board`; ferrypax I keeps the sign's two-press boarding
+with the gangways set out of use). After the rebase onto fc264c9 (lane A's script v340, lane B's tlx-lights v12; this
+slice took v341): smoke, x1_save and x14_gangway again, each exit 0, fails 0. x6_oilgo (reported failing on main in 0605, lane B's) passed here: not looked into.
+
+**Not done / not measured.** Touch was not walked (boarding has no control of its own; the walk is the stick's) and
+the README says "keyboard, pad or touch" on that reasoning only; the longer FARE hint was not looked at in the
+640x360 embed (ui_responsive does not stand at a port); nobody else uses the gangway and you do not walk on into
+the ship; a 3.4 cm step where the bridge leaves the slab; its frame cost was not measured (about 60 small meshes per
+gangway, only while she is in); the walker's gait on it was seen in single stills only, not a strip. Stills:
+`~/.hermes/cache/scratch/tlc145b/r4/` (g1-g8). Next: 14.5a2c (trucks on deck, the Mehamn times in the Calendar).
+
 ## 2026-12-11 10:35 — 6.3c2a passing ships: ships pass each headland on their own timetable and log your light lit, dim or dark; a little on Monday for lit, money withheld and a note for dark (option "Passing ships"; 6.3c2 split in two); tlx-lights v12 (G4) — 0c64cd8
 
 Lane B. Nothing new for lane B was in the reports when the pass began (0600-0602 are lane A's), so it took the next
