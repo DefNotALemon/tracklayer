@@ -450,6 +450,7 @@ const UN = { hourS: 50,          // seconds of play in a game hour
   swOff: 1.9, swOn: 2.1,         // s for the swing from the saddle down to the snow / back up (SW: the body takes what it takes inside this)
   qx: 0.72, qz: -0.34,           // where they stand to climb on, and come down: beside the footwell (the sled's own space)
   lead: 7,                       // s before leaving the quay that they walk to the saddle and get on
+  turn: 12,                      // s for the sled to drive round to face the way it leaves (6.3b2d): the end of a stop at a light, before the off at the quay
   seg: 3,                        // s on foot between the saddle and the sledge, each way
   lift: 1.6,                     // s to get a drum from the sledge onto the shoulder
   vC: 1.1, vB: 1.5,              // m/s with a drum on the shoulder / walking back for the next
@@ -504,12 +505,13 @@ function unPlan(lp) {
       const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       const len = cum[cum.length - 1];
       if (len > 2 && len <= UN.far) un = { pts, cum, len, S: S0, Q: Q0, side, face: Math.atan2(b.x - S0[0], b.z - S0[1]), per: UN.lift + len / UN.vC + UN.inT + len / UN.vB };
+      if (un) { try { un.T = goPlan(R, -1, e, Math.atan2(e.tx, e.tz), b); } catch (e2) { un.T = null; } }   /* 6.3b2d: the way round to face home, driven at the end of the stop */
     }
   } catch (e) { un = null; }
   return R.un = un;
 }
-const unTot = (un, n) => UN.brake + UN.off + UN.swOff + UN.seg + n * un.per + UN.seg + UN.swOn + UN.on;   // seconds for the whole stop with n drums
-// what the driver is doing t seconds into the stop: m = brake | seat | off | toS | lift | carry | in | back | toQ | on,
+const unTot = (un, n) => UN.brake + UN.off + UN.swOff + UN.seg + n * un.per + UN.seg + UN.swOn + UN.on + (un.T ? UN.turn : 0);   // seconds for the whole stop with n drums
+// what the driver is doing t seconds into the stop: m = brake | seat | off | toS | lift | carry | in | back | toQ | on | turn,
 // k = how far through it, s = metres along the way to the door, done = drums already inside
 function unAt(un, n, t) {
   if (t < UN.brake) return { m: "brake", k: t / UN.brake, done: 0 };
@@ -526,6 +528,7 @@ function unAt(un, n, t) {
   }
   if (t < UN.seg) return { m: "toQ", k: ease(t / UN.seg), done: n };
   t -= UN.seg; if (t < UN.swOn) return { m: "on", k: t / UN.swOn, done: n };
+  t -= UN.swOn; if (un.T && t >= UN.on) return { m: "turn", k: clamp((t - UN.on) / (UN.turn + GO.over), 0, 1), done: n };   /* 6.3b2d: round to face the way home */
   return { m: "seat", k: 1, done: n };
 }
 // the last metres of a run, eased: from `from` to `to` (metres along it) in UN.brake seconds, coming in at v0 m/s and
@@ -534,7 +537,87 @@ function brakeAt(from, to, v0, k) {
   const B = to - from, m0 = clamp(v0 * UN.brake, 0, 3 * Math.abs(B)) * Math.sign(B || 1); k = clamp(k, 0, 1);
   return from + m0 * (k - 2 * k * k + k * k * k) + B * (3 * k * k - 2 * k * k * k);
 }
-const DS = { g: null, sg: null, s: 0, v: 0, tp: -1, tt: 0, key: "", obs: null, y: null, pS: -1e9, shown: false, moving: false, n: 0, fig: null, F: null, hail: null, mode: "", us: 0, uv: 0, up: 0, utt: 0, fq: null, al: 0, bv0: 0, b0: 0, bt: 0, bOn: false, lastR: null, qa: null, qm: "foot", qyaw: null, swD: false, lq: null };
+/* ---------------- 6.3b2d: turning round and pulling away ----------------
+   The run leaves a stop the way it came, and the clock (q.p) leaves at full pace. The sled you WATCH does neither.
+   TURNING ROUND: goPlan() steers a sled that cannot turn tighter than GO.r from where it stands, as it stands, onto
+   the run in the direction it will leave (full lock to one side while the run is behind it, then a pursuit of a
+   point GO.look m ahead on the run), tried to both sides, on three radii and two look-aheads, kept only if it touches nothing standing,
+   no water and no steep ground, the shorter one taken. The sledge trails on the same line (the line starts where the
+   sledge stood). It is DRIVEN before the trip leaves, seated, in UN.turn seconds from rest (goProf: slow through
+   the bend, still rolling at the end): at a light that is the last part of the stop's own clock (unAt "turn"; the
+   loop is kept on the carry plan, un.T, and a light with no way round has no turn in its clock), at the quay the
+   last seconds before the loading clock runs out (DS.qt; nothing in the clock, as with getting on).
+   PULLING AWAY (DS.go, goStep): from a stop you saw (either end, or a wait in weather on the trail) the sled gathers
+   pace under GO.acc and chases the clock's place, a little over the trip's pace at most (GO.catchK), until it has
+   it; coming off a loop it carries on from the pace and place it has. A stop with no loop driven (none found, or a
+   clock from before this) looks for one as it leaves and drives it then, else it is the old turn on the spot.
+   Nothing is saved; the Map pin and a sled you were not watching are the clock's. */
+const GO = { acc: 2.4, dec: 4,   // m/s2: gathering pace / easing off for a bend
+  gain: 0.5,                     // 1/s: pace added per metre behind the clock's place
+  catchK: 1.2,                   // x the trip's pace, at most, while catching the clock up
+  lat: 3.2,                      // m/s2 sideways in a bend: 4 m/s on a 5 m circle
+  r: [5, 3.6, 2.8],              // m: turning circles tried, the widest first
+  look: [7, 4], ds: 0.25,        // m: the pursuit's look-ahead on the run (the longer is the smoother; the shorter cuts the run's corners less) / the step the loop is drawn in
+  clear: 1.1, tight: 0.3,        // m kept from anything standing; where the run itself squeezes past something, as close as it does
+  qLate: 3,                      // s: at the quay the loop starts this much later (the loading is what you see there), and is finished on the way out
+  over: 1.5,                     // s: the loop is paced to end this long after the trip leaves, so the sled is rolling, not waiting, when it does
+  max: 70,                       // m: a loop longer than this is no loop
+  far: 260 };                    // m from the clock's place: the clock skipped, take its place
+const wrapA = v => Math.atan2(Math.sin(v), Math.cos(v));
+function goTry(W, R, dir, a, yaw, b, r, side, look) {
+  const pts = [[b.x, b.z], [a.x, a.z]], L0 = Math.hypot(a.x - b.x, a.z - b.z); let x = a.x, z = a.z, h = yaw, sP = dir > 0 ? 0 : R.len, sL = sP, on = 0, turn = 0, kMax = 0;
+  for (let i = 0; i < GO.max / GO.ds; i++) {
+    for (let j = 0; j < 8; j++) { const s2 = clamp(sP + dir * 0.5, 0, R.len); if (s2 === sP) break; const p0 = posAt(R, sP), p1 = posAt(R, s2); if (Math.hypot(p1.x - x, p1.z - z) < Math.hypot(p0.x - x, p0.z - z)) sP = s2; else break; }
+    const pc = posAt(R, sP), sE = clamp(sP + (x - pc.x) * pc.tx + (z - pc.z) * pc.tz, 0, R.len), pr = posAt(R, sE), tg = posAt(R, clamp(sE + dir * look, 0, R.len)); sL = sE;
+    const al = wrapA(Math.atan2(tg.x - x, tg.z - z) - h), he = wrapA(Math.atan2(pr.tx * dir, pr.tz * dir) - h), lat = Math.hypot(pr.x - x, pr.z - z);
+    if (on > 0 || (lat < 0.3 && Math.abs(he) < 0.1)) on += GO.ds;   /* beside the run and along it: the last metres ease onto it (the pursuit cuts the run's own corners by a hand's width) */
+    if (on > 0) { const k = Math.min(1, on / 2.4); pts[pts.length - 1] = [x + (pr.x - x) * k, z + (pr.z - z) * k]; if (on >= UN.back + 3) break; }
+    const kap = Math.abs(al) > 1.2 ? (Math.abs(al) > 2.6 ? side : Math.sign(al)) / r : clamp(2 * Math.sin(al) / look, -1 / r, 1 / r);
+    h += kap * GO.ds / 2; x += Math.sin(h) * GO.ds; z += Math.cos(h) * GO.ds; h += kap * GO.ds / 2; turn += Math.abs(kap) * GO.ds; kMax = Math.max(kMax, Math.abs(kap));
+    if (i * GO.ds > 1.4 && (W.isSea(x, z) || W.isWater(x, z) || (lat > 0.35 && W.obNear(x, z, W.obNear(pr.x, pr.z, GO.clear + 0.6) ? GO.tight : GO.clear)) || W.slopeAt(x, z, 3) > 0.5)) { GO.why = (GO.why || []).concat([[r, side, look, i, W.isSea(x, z) ? "sea" : W.isWater(x, z) ? "water" : W.slopeAt(x, z, 3) > 0.5 ? "steep" : "ob", +(x - a.x).toFixed(1), +(z - a.z).toFixed(1), +lat.toFixed(1)]]); return null; }
+    pts.push([x, z]);
+  }
+  if (on < UN.back + 3) { GO.why = (GO.why || []).concat([[r, side, look, pts.length, "long"]]); return null; }
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, cum, len: cum[cum.length - 1], L0, dEnd: dir > 0 ? sL : R.len - sL, turn, r, side, rMin: kMax > 0 ? 1 / kMax : 1e9 };
+}
+// the way round from a stop onto the run: a = where the sled stands, yaw = as it stands, b = where its sledge stands
+function goPlan(R, dir, a, yaw, b) {
+  const W = api.world; if (!R || !a) return null;
+  if (!b || Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - UN.back) > 1.2) b = { x: a.x - Math.sin(yaw) * UN.back, z: a.z - Math.cos(yaw) * UN.back };
+  for (const look of GO.look) for (const r of GO.r) { let best = null; for (const side of [1, -1]) { const T = goTry(W, R, dir, a, yaw, b, r, side, look); if (T && (!best || T.len < best.len - 0.5)) best = T; } if (best) return best; }
+  return null;
+}
+const goCurv = (T, u) => { const p = posAt(T, u), q = posAt(T, u + 2); return Math.abs(wrapA(Math.atan2(q.tx, q.tz) - Math.atan2(p.tx, p.tz))) / 2; };
+const goProf = k => 1.5 * k * k - 0.5 * k * k * k;                       // how far round, k of the way through UN.turn + GO.over: from rest, still rolling at the end
+const goVel = (T, k) => (T.len - T.L0) * (3 * k - 1.5 * k * k) / (UN.turn + GO.over);
+// away from a stop: T = the loop it has been driving (k of the way through), or none: then one is looked for from
+// where it stands (a stop whose clock had no turn in it), or it is the old turn on the spot
+function goBegin(R, dir, leave, T, k) {
+  let w = 0, v = 0;
+  if (T) { w = (T.len - T.L0) * goProf(k); v = goVel(T, k); }
+  else if (leave && DS.g) { try { T = goPlan(R, dir, DS.at, DS.g.rotation.y, DS.bAt); } catch (e) { T = null; } }
+  return { T, base: clamp(dir > 0 ? DS.al : R.len - DS.al, 0, R.len), w, v, LT: T ? T.len - T.L0 : 0, t: 0 };
+}
+// one frame of it. dC = metres from the stop's end of the run to where the clock has the sled. Returns where the
+// sled you watch is (on the loop: `Rt` is the loop and `along` a place on it), or null once it has the clock's place.
+function goStep(R, dir, dC, q, dt) {
+  const G = DS.go, T = G.T, work = driverWork(), vN = (dir > 0 ? DRV.vOut : DRV.vBack) / UN.hourS * clamp(work, 0.5, 1.3);
+  const vRef = DS.v > 0.5 ? DS.v : q.held || !(work > 0) ? 0 : vN;        // (the clock has not stepped yet: it is about to, at the trip's pace)
+  const dW = T ? T.dEnd + G.w - G.LT : G.base + G.w, e = dC - dW;
+  if (Math.abs(e) > GO.far) { DS.go = null; return null; }
+  let vt = clamp(vRef + e * GO.gain, 0, GO.catchK * vN);
+  if (T && G.w < G.LT) { const u = T.L0 + G.w; let kap = 0; for (const o of [0, 3, 6]) kap = Math.max(kap, goCurv(T, u + o)); vt = Math.min(vt, Math.sqrt(GO.lat / Math.max(kap, 0.004))); }
+  G.v += clamp(vt - G.v, -GO.dec * dt, GO.acc * dt); G.w += G.v * dt; G.t += dt;
+  const onT = T && G.w < G.LT;
+  if (!onT && Math.abs(e) < 0.3 && Math.abs(G.v - DS.v) < 0.5 && DS.v > 0.5) { DS.go = null; return null; }
+  DS.moving = G.v > 0.3;
+  const d2 = T ? T.dEnd + G.w - G.LT : G.base + G.w, al = clamp(dir > 0 ? d2 : R.len - d2, 0, R.len);
+  if (onT) return { a: posAt(T, T.L0 + G.w), along: T.L0 + G.w, Rt: T, dir: 1, alR: al };
+  const a = posAt(R, al); a.tx *= dir; a.tz *= dir;
+  return { a, along: al, Rt: R, dir, alR: null };
+}
+const DS = { g: null, sg: null, s: 0, v: 0, tp: -1, tt: 0, key: "", obs: null, y: null, pS: -1e9, shown: false, moving: false, n: 0, fig: null, F: null, hail: null, mode: "", us: 0, uv: 0, up: 0, utt: 0, fq: null, al: 0, bv0: 0, b0: 0, bt: 0, bOn: false, lastR: null, qa: null, qm: "foot", qyaw: null, swD: false, lq: null, go: null, rest: false, bAt: null, at: null, qt: null, qpose: null, tk: 0 };
 function dsOb(p) {
   const W = api.world;
   if (DS.obs && (!p || Math.hypot(DS.obs[0].x - p.x, DS.obs[0].z - p.z) > 0.5)) { for (const o of DS.obs) W.dropOb(o); DS.obs = null; }
@@ -953,14 +1036,14 @@ function dsTick(dt) {
   if (!q || !mine().length || api.tutHidden()) { dsHide(); dsOb(null); DS.key = ""; return; }
   const W = api.world, lp = lampOf(q.lamp), R = q.st !== "quay" && lp ? route(lp) : null, now = api.now();
   const un = q.st === "unload" && lp ? unPlan(lp) : null;                 // (before the parked sled goes down as something standing)
-  let a, dir = 1, along = 0, Rt = R;
+  let a, dir = 1, along = 0, Rt = R, alR = null;
   if (q.st === "quay") {
     const u = quaySpot();
     if (DS.key !== "quay") {                                               // seen coming in: the last metres eased, then down off the saddle
       const saw = DS.key.slice(0, 4) === "back" && DS.shown && DS.lastR && (DS.qa || (DS.v > 0.5 && DS.v < 40 && DS.al < 3 * UN.brakeD));   /* (in sight, at a sled's pace, on its last metres: not a clock that skipped) */
       if (!saw) DS.qa = null; else if (!DS.qa) DS.qa = { t: 0, R: DS.lastR, b0: clamp(DS.al, 0.5, 3 * UN.brakeD), v0: DS.v, ph: "brake" };
       DS.qm = "foot"; if (!saw) DS.qyaw = null;
-      DS.key = "quay"; DS.bOn = false;
+      DS.key = "quay"; DS.bOn = false; DS.qt = null; DS.qpose = null;
     }
     DS.v = 0;
     const A = DS.qa;
@@ -968,7 +1051,12 @@ function dsTick(dt) {
       A.t += dt; const k = Math.min(1, A.t / UN.brake);
       along = brakeAt(A.b0, 0, A.v0, k); Rt = A.R; dir = -1; a = posAt(A.R, along); a.tx *= -1; a.tz *= -1; DS.moving = k < 0.97; dsOb(null);
       if (k >= 1) { A.ph = "seat"; A.t = 0; DS.qyaw = Math.atan2(a.tx, a.tz); }   /* parked as it came in, for as long as you are about */
-    } else { const yw = DS.qyaw !== null ? DS.qyaw : u.yaw; a = { x: u.x, z: u.z, tx: Math.sin(yw), tz: Math.cos(yw) }; DS.moving = false; dsOb(a); }
+    } else {
+      const P = DS.qpose, yw = P ? P.yaw : DS.qyaw !== null ? DS.qyaw : u.yaw, Q = DS.qt; a = { x: P ? P.x : u.x, z: P ? P.z : u.z, tx: Math.sin(yw), tz: Math.cos(yw) }; DS.moving = false;
+      if (Q && Q.on && Q.T) {                                              // 6.3b2d: driving round to face the way out, in the last seconds before it goes
+        const k = clamp(Q.t / (UN.turn + GO.over), 0, 1); along = Q.T.L0 + (Q.T.len - Q.T.L0) * goProf(k); a = posAt(Q.T, along); Rt = Q.T; alR = 0; DS.moving = k > 0.02 && k < 1; dsOb(null);
+      } else dsOb(a);
+    }
   }
   else if (q.st === "unload") {
     if (!R) { dsHide(); dsOb(null); return; }
@@ -980,7 +1068,7 @@ function dsTick(dt) {
       else if (!DS.bOn) { DS.bOn = true; DS.bt = 0; DS.bv0 = DS.v; DS.b0 = clamp(DS.al, R.len - 3 * UN.brakeD, R.len - 0.5); }
       DS.key = key; DS.us = us; DS.uv = saw ? 1 : 0; DS.up = us; DS.utt = now; DS.lq = null; DS.qa = null;
     }
-    if (us !== DS.up) { const e = now - DS.utt; DS.uv = us > DS.up && e > 0.2 && e < 3 ? (us - DS.up) / e : 0; DS.up = us; DS.utt = now; }
+    if (us !== DS.up) { const e = now - DS.utt; DS.uv = us > DS.up && e > 0.2 && e < 3 ? Math.min(3, (us - DS.up) / e) : 0; DS.up = us; DS.utt = now; }   /* (a clock that jumped is not a pace to carry on at) */
     const el = now - DS.utt; if (el > 1.6) DS.uv = 0;
     const ideal = DS.up + DS.uv * Math.min(el, 1.15);
     if (Math.abs(ideal - DS.us) > 5) DS.us = ideal; else DS.us = Math.max(DS.us, DS.us + (ideal - DS.us) * Math.min(1, dt * 5));
@@ -988,17 +1076,24 @@ function dsTick(dt) {
     const u0 = un ? unAt(un, q.n, DS.us) : null;
     if (DS.bOn && u0 && u0.m !== "brake" && DS.bt < UN.brake) DS.bOn = false;   /* the clock is past it: stopped */
     const bk = DS.bOn ? (DS.bt += dt) / UN.brake : u0 && u0.m === "brake" ? u0.k : 1;
-    if (bk < 1) { along = brakeAt(DS.b0, R.len, DS.bv0, bk); DS.moving = bk < 0.97; a = posAt(R, along); dsOb(null); }
-    else { DS.moving = false; along = R.len; a = posAt(R, along); dsOb(a); }
+    if (bk < 1) { along = brakeAt(DS.b0, R.len, DS.bv0, bk); DS.moving = bk < 0.97; a = posAt(R, along); dsOb(null); DS.tk = 0; }
+    else if (u0 && u0.m === "turn" && un.T) { const T = un.T; DS.tk = u0.k; along = T.L0 + (T.len - T.L0) * goProf(u0.k); a = posAt(T, along); Rt = T; alR = R.len; DS.moving = u0.k > 0.02; dsOb(null); }   /* 6.3b2d: round to face the way home */
+    else { DS.moving = false; along = R.len; a = posAt(R, along); dsOb(a); DS.tk = 0; }
   }
   else {
     dsOb(null);
     if (!R) { dsHide(); return; }
     // q.p moves once a second, in steps: carry on at the pace of the last step until the next one comes
-    const key = q.st + q.lamp;
-    if (DS.key !== key) { DS.key = key; DS.s = q.p; DS.v = 0; DS.tp = q.p; DS.tt = now; DS.bOn = false; DS.qa = null; }
+    const key = q.st + q.lamp; let leave = false, T0 = null, k0 = 0;
+    if (DS.key !== key) {
+      leave = DS.shown && !!DS.at && !!DS.g && (DS.key === "quay" ? q.st === "out" : DS.key === "unload" + q.lamp && q.st === "back");   /* 6.3b2d: away from a stop you saw */
+      if (leave && q.st === "back") { const un0 = unPlan(lp); if (un0 && un0.T && DS.tk > 0) { T0 = un0.T; k0 = DS.tk; } }
+      if (leave && q.st === "out" && DS.qt && DS.qt.on && DS.qt.T && DS.qt.lamp === q.lamp) { T0 = DS.qt.T; k0 = clamp(DS.qt.t / (UN.turn + GO.over), 0, 1); }
+      DS.key = key; DS.s = q.p; DS.v = 0; DS.tp = q.p; DS.tt = now; DS.bOn = false; DS.qa = null; DS.go = null; DS.rest = false; DS.qt = null; DS.qpose = null; DS.tk = 0;
+    }
+    const vWas = DS.v;
     if (q.p !== DS.tp) { const e = now - DS.tt; DS.v = q.p > DS.tp && e > 0.2 && e < 3 ? (q.p - DS.tp) / e : 0; DS.tp = q.p; DS.tt = now; }
-    const el = now - DS.tt; if (el > 1.6) DS.v = 0;
+    const el = now - DS.tt; if (el > 1.6) { if (DS.v > 0.5 && DS.shown) DS.rest = true; DS.v = 0; }   /* (seen to stop on the trail: weather, owed wages) */
     const ideal = DS.tp + DS.v * Math.min(el, 1.15);
     if (Math.abs(ideal - DS.s) > 70) DS.s = ideal; else DS.s = Math.max(DS.s, DS.s + (ideal - DS.s) * Math.min(1, dt * 5));
     DS.moving = DS.v > 0.5;
@@ -1016,9 +1111,16 @@ function dsTick(dt) {
       if (there || DS.qa) { if (!DS.qa) DS.qa = { t: 0, R, b0: UN.brakeD, v0: DS.v, ph: "brake" }; DS.qa.t += dt; along = brakeAt(DS.qa.b0, 0, DS.qa.v0, DS.qa.t / UN.brake); }
       else along = R.len - f * (R.len - UN.brakeD);
     }
-    a = posAt(R, along); a.tx *= dir; a.tz *= dir; DS.lastR = R;
+    // 6.3b2d: away from a stop you saw, the sled you watch gathers pace and drives its turn; then the clock's place again
+    if (DS.go && (!DS.shown || DS.bOn || DS.qa)) DS.go = null;
+    if (!DS.go && DS.shown && !DS.bOn && !DS.qa && (leave || (DS.rest && vWas === 0 && DS.v > 0.5))) DS.go = goBegin(R, dir, leave, T0, k0);
+    if (DS.v > 0.5) DS.rest = false;
+    const gs = DS.go ? goStep(R, dir, dir > 0 ? along : R.len - along, q, dt) : null;
+    if (gs) { a = gs.a; along = gs.along; Rt = gs.Rt; dir = gs.dir; alR = gs.alR; }
+    else { a = posAt(R, along); a.tx *= dir; a.tz *= dir; }
+    DS.lastR = R;
   }
-  DS.at = a; DS.al = along;
+  DS.at = a; DS.al = alR !== null ? alR : along;
   const F = api.FOOT, pl = F.on ? F : api.P;
   if (Math.hypot(pl.x - a.x, pl.z - a.z) > RUN.show) { dsHide(); return; }
   if (!DS.g) dsBuild();
@@ -1026,6 +1128,7 @@ function dsTick(dt) {
   // the sledge trails on the run behind the sled (parked: straight behind it)
   let b; if (Rt) { const sb = along - dir * DS.back; b = sb >= 0 && sb <= Rt.len ? posAt(Rt, sb) : null; }
   if (!b) b = { x: a.x - a.tx * DS.back, z: a.z - a.tz * DS.back };
+  DS.bAt = b;
   const yaw = Math.atan2(a.tx, a.tz), wrap = v => Math.atan2(Math.sin(v), Math.cos(v));
   const lx = Math.cos(yaw), lz = -Math.sin(yaw);                          // the sled's left
   // the sled bridges the snow from ski to track: its height is the mean under nose, middle and tail
@@ -1049,7 +1152,16 @@ function dsTick(dt) {
   else if (q.st === "quay") {
     const w = clamp(driverWork(), 0.5, 1.3), nx = q.w > 0 && !q.held ? drvPick() : null; n = nx ? Math.min(DRV.cap, atQuay(nx)) : 0;
     // about to leave: to the saddle and on, in time (the loading clock says when)
-    const rem = nx && driverWork() > 0 ? (DRV.load / w - q.w) * UN.hourS : 1e9, soon = rem < UN.lead, A = DS.qa;
+    const rem = nx && driverWork() > 0 ? (DRV.load / w - q.w) * UN.hourS : 1e9, A = DS.qa;
+    // 6.3b2d: the way round to face the run it is about to take, looked for from where it stands (the parked sled's own
+    // circles lifted for the look), driven seated from UN.turn - GO.qLate s before the clock goes (the rest of it is driven as the trip leaves: goStep)
+    if (nx && rem < UN.lead + UN.turn + 2 && !(A && A.ph !== "off") && (!DS.qt || DS.qt.lamp !== nx.id)) {
+      if (DS.qt && DS.qt.on) DS.qpose = { x: a.x, z: a.z, yaw: g.rotation.y };
+      dsOb(null); let T = null; try { T = goPlan(route(nx), 1, a, g.rotation.y, DS.bAt); } catch (e) { T = null; } dsOb(a);
+      DS.qt = { lamp: nx.id, T, on: false, t: 0 };
+    } else if (!nx && DS.qt) { if (DS.qt.on) DS.qpose = { x: a.x, z: a.z, yaw: g.rotation.y }; DS.qt = null; }   /* nothing to haul after all, or the weather: it stands where it got to */
+    const tL = DS.qt && DS.qt.T ? UN.turn - GO.qLate : 0, soon = rem < UN.lead + tL;
+    if (DS.qt && DS.qt.T && DS.qm === "sat" && (DS.qt.on || rem <= tL)) { DS.qt.on = true; DS.qt.t += dt; }
     if (A && A.ph === "seat") { A.t += dt; if (A.t >= UN.off) { A.ph = "off"; swBegin("off", 1, pl); } }
     else if (!A && DS.qm === "sat" && !soon && !q.held) { DS.qm = "off"; swBegin("off", 1, pl); }   /* nothing to haul after all: down again */
     const sw = (A && A.ph === "off") || DS.qm === "off" ? "off" : DS.qm === "on" ? "on" : "";
@@ -1063,7 +1175,7 @@ function dsTick(dt) {
       }
     }
     else if (sw) { DS.qa = null; DS.qm = sw === "on" ? "sat" : "foot"; seated = sw === "on"; mode = seated ? "seat" : ""; }   /* a swing cut short */
-    else if (DS.qm === "sat") { seated = true; mode = "seat"; }
+    else if (DS.qm === "sat") { seated = true; mode = DS.qt && DS.qt.on ? "turn" : "seat"; }
     else {
       // by the sled; at the sledge while there are drums going on it. They walk between the two.
       const ld = n > 0 && !soon, bx = a.x - a.tx * (ld ? DS.back : 0.2), bz = a.z - a.tz * (ld ? DS.back : 0.2);
@@ -1073,11 +1185,11 @@ function dsTick(dt) {
       const dx = tx - DS.fq.x, dz = tz - DS.fq.z, dd = Math.hypot(dx, dz), st = Math.min(dd, 1.3 * dt);
       if (dd > 0.02) { DS.fq.x += dx / dd * st; DS.fq.z += dz / dd * st; }
       figPut(DS.fq.x, DS.fq.z, dd > 0.25 ? Math.atan2(dx, dz) : face, dt, pl); figCarry(0, 0); swMix(dt); fig = true; mode = dd > 0.25 ? "walk" : ld ? "load" : "stand";
-      if (soon && dd < 0.03 && rem < UN.swOn + 0.9 && Math.abs(wrap(DS.F.yaw - yaw)) < 0.3 && !(DS.F.sp > 0.25)) { DS.qm = "on"; swBegin("on", 1, pl); mode = "on"; }
+      if (soon && dd < 0.03 && rem < tL + UN.swOn + 0.9 && Math.abs(wrap(DS.F.yaw - yaw)) < 0.3 && !(DS.F.sp > 0.25)) { DS.qm = "on"; swBegin("on", 1, pl); mode = "on"; }
     }
   } else if (q.st === "unload") {
     const u = un ? unAt(un, q.n, DS.us) : { m: "seat", done: 0 }, yS = g.rotation.y;
-    mode = u.m; seated = u.m === "seat" || u.m === "brake"; n = q.n - u.done - (u.m === "lift" || u.m === "carry" ? 1 : 0);
+    mode = u.m; seated = u.m === "seat" || u.m === "brake" || u.m === "turn"; n = q.n - u.done - (u.m === "lift" || u.m === "carry" ? 1 : 0);
     if (u.m !== was) DS.swD = false;
     if (SW.on && u.m !== "off" && u.m !== "on") swKill();                    // the clock moved on before the body was done: a cut
     if (u.m === "off") {
@@ -1541,5 +1653,7 @@ TLX.lights = { LIGHTS, LAMPS, rec, out, sunAt, long: () => lastLong, owns: id =>
   RUN, route: id => route(lampOf(id)), posAt, quaySpot, sled: () => DS,
   // 6.3b2b: the driver on foot
   UN, unPlan: id => unPlan(lampOf(id)), unTot, unAt, hail, hailUse, SW, brakeAt,
+  // 6.3b2d: pulling away and turning round
+  GO, goPlan: (id, dir, a, yaw, b) => goPlan(route(lampOf(id)), dir, a, yaw, b),
   SMALL, num: (id, k) => N(lampOf(id), k), flashOn, dropTick, small: id => { const lp = lampOf(id); return lp && lp.small || null; } };
 })();

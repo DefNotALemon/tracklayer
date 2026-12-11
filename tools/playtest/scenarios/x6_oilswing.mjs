@@ -111,7 +111,7 @@ const A = await J(`(() => { const L = TLX.lights, U = L.UN, o = { un: U, curves:
   o.tot = tot; o.per = un.per; o.seq = seq.join(","); o.side = un.side; o.Q = un.Q; o.rev = L.brakeAt(60, 0, 18, 1); return o; })()`);
 console.log("A", JSON.stringify(A.curves), A.seq, A.tot.toFixed(1));
 ok(A.curves.every(c => c.back === 0 && Math.abs(c.end - 100 - A.un.brakeD) < 1e-6 && Math.abs(c.vE) < 0.6) && Math.abs(A.curves[1].v1 - 14.4) < 0.8 && Math.abs(A.curves[0].v1 - 3) < 0.5 && A.rev === 0, "A: the brake never runs backwards, comes in at the sled's own pace (3 and 14.4 m/s kept) and ends at rest on its stop: " + JSON.stringify(A.curves));
-ok(A.seq === "brake,seat,off,toS,lift,carry,in,back,lift,carry,in,back,toQ,on,seat" && Math.abs(A.tot - (A.un.brake + A.un.off + A.un.swOff + 2 * A.un.seg + 2 * A.per + A.un.swOn + A.un.on)) < 1e-6, `A: the stop's clock: ${A.seq} (${A.tot.toFixed(1)} s with two drums)`);
+ok(A.seq === "brake,seat,off,toS,lift,carry,in,back,lift,carry,in,back,toQ,on,seat,turn" && Math.abs(A.tot - (A.un.brake + A.un.off + A.un.swOff + 2 * A.un.seg + 2 * A.per + A.un.swOn + A.un.on + A.un.turn)) < 1e-6,   /* (6.3b2d: the stop ends with the turn round) */ `A: the stop's clock: ${A.seq} (${A.tot.toFixed(1)} s with two drums)`);
 
 // ---- B: the stop at Finnkirka, seen coming in
 await ev(`(() => { TLX.lights.rec("finnkirka").oil = 10; TLX.lights.order("finnkirka"); TLX.lights.order("finnkirka"); return true; })()`);
@@ -143,13 +143,13 @@ await judge("B off", fr, false);
   ok(land < 0.3 && hop < 0.09, `B off: down ${land.toFixed(2)} m from where the walk to the sledge starts, and the gait takes over without a jump (the figure moved ${hop.toFixed(3)} m a frame at most over the hand-over)`); }
 
 // ---- C: back to the sled and on (the carry itself is x6_oilfoot's: skip to the walk back)
-await ev(`(() => { const q = TLX.lights.drv(), L = TLX.lights; q.u = (L.unTot(L.unPlan("finnkirka"), q.n) - L.UN.on - L.UN.swOn - L.UN.seg - 0.6) / L.UN.hourS; TLX.state("lights").hT = GS.hour; return true; })()`);
+await ev(`(() => { const q = TLX.lights.drv(), L = TLX.lights; q.u = (L.unTot(L.unPlan("finnkirka"), q.n) - L.UN.turn - L.UN.on - L.UN.swOn - L.UN.seg - 0.6) / L.UN.hourS; TLX.state("lights").hT = GS.hour; return true; })()`);
 await sledCam(E.side * 2.9, -2.6, 1.5); await sleep(300); await rec(true);
 got = await watch((m, st) => st === "back", { on: "x6w_c_on" });
 await sleep(4000); fr = await frames();
 let S1 = await J(`({ last: TLX.lights.SW.last, bad: TLX.lights.SW.bad || 0, runs: TLX.lights.SW.runs })`);
 console.log("C modes", seqOf(fr).join(" > "), JSON.stringify(S1));
-ok(got && /toQ,on,seat,ride$/.test(seqOf(fr).join(",")), "C: back to the sled, on, a moment in the saddle, away: " + seqOf(fr).join(" > "));
+ok(got && /toQ,on,seat,turn,ride$/.test(seqOf(fr).join(",")), "C: back to the sled, on, a moment in the saddle, round, away: " + seqOf(fr).join(" > "));
 await judge("C on", fr, true);
 ok(S1.last && S1.last.dir === "on" && S1.last.ph === "sit" && S1.last.t < A.un.swOn && S1.bad === 0 && S1.runs === K.runs + 1, `C on: seated inside its ${A.un.swOn} s (${S1.last && S1.last.t.toFixed(2)} s)`);
 { const ride = fr.filter(f => f.st === "back"); ok(ride.length > 5 && ride.every(f => f.rider && !f.fig) && ride[ride.length - 1].al < E.len - 2, "C: then the seated figure rides off down the run"); }
@@ -181,7 +181,7 @@ await sleep(1300); fr = await frames();
 S1 = await J(`({ last: TLX.lights.SW.last, bad: TLX.lights.SW.bad || 0, runs: TLX.lights.SW.runs })`);
 console.log("E modes", seqOf(fr).join(" > "), JSON.stringify(S1));
 { const sq = seqOf(fr).join(","), qf = fr.filter(f => f.st === "quay"), sat = qf.filter(f => f.m === "seat"), out = fr.filter(f => f.st === "out");
-  ok(got && /load/.test(sq) && /walk,(stand,)?on,seat,ride$/.test(sq), "E: loading at the sledge, the walk to the saddle, on, seated, away: " + seqOf(fr).join(" > "));
+  ok(got && /load/.test(sq) && /walk,(stand,)?on,seat,turn,ride$/.test(sq), "E: loading at the sledge, the walk to the saddle, on, seated, round, away: " + seqOf(fr).join(" > "));
   ok(S1.runs === r0 + 1 && S1.last.dir === "on" && S1.last.ph === "sit" && S1.bad === 0 && sat.length > 2 && sat.every(f => f.rider && !f.fig), `E: in the saddle before the sled pulls out (${sat.length ? (qf[qf.length - 1].t - sat[0].t).toFixed(1) : "?"} game s seated at the quay)`);
   ok(out.length > 5 && out.every(f => f.rider && !f.fig && !f.on) && out[out.length - 1].n === 2, "E: out on the run in the saddle with both drums"); }
 await judge("E on", fr.filter(f => f.st === "quay"), true);

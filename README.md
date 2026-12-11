@@ -256,7 +256,10 @@ its store and rides back: about half an hour to load, then a sled's honest pace 
 some four game hours out to Finnkirka, seven and a half to Slettnes). You can meet them: the run to each light is a
 real line over the fells that never touches the sea, and the driver's sled (a dark red tourer with a freight sledge
 on a drawbar, the drums standing on it, the driver in the saddle, a headlamp in the dark) rides it, leaves a track,
-stops where it is when a storm sits them down, and stands parked beside the quay between trips. The Map pin is that
+stops where it is when a storm sits them down, and stands parked beside the quay between trips. Before a trip it
+drives round to face the way it goes (a loop on the snow at a light once the drums are in, a loop out of its place
+at the quay while the last of the loading clock runs; where no circle fits it turns where it stands) and gathers
+pace from a stop instead of leaving at full pace. The Map pin is that
 sled. A drum the driver has loaded leaves
 your Jobs app; a drum already on your own sled stays yours. **Weather** matters: every driver has a limit that
 grows with their real experience. Over it they wait at the quay, or sit it out where they are on the trail, and the

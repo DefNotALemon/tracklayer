@@ -90,8 +90,10 @@ ok(u.label !== "TALK", "C: six metres off the use control is not theirs");
 
 // loading: at the sledge
 await ev(`(() => { TLX.lights.rec("finnkirka").oil = 10; TLX.lights.order("finnkirka"); TLX.lights.order("finnkirka"); return true; })()`);
-await pass(0.25); for (let i = 0; i < 40 && (await G()).mode !== "load"; i++) await sleep(400);   // (they walk the four metres back to the sledge: headless that is a few seconds)
-await sleep(500); g = await G(); let d = await D();
+// (6.3b2d: the last 16 s of the loading are the walk to the saddle, on, and the turn round: the clock is held early in the loading while this looks)
+const holdLoad = () => ev(`(() => { const q = TLX.lights.drv(); if (q.st === "quay") q.w = 0.04; TLX.state("lights").hT = GS.hour; return true; })()`);
+await pass(0.05); for (let i = 0; i < 40 && (await G()).mode !== "load"; i++) { await holdLoad(); await sleep(400); }   // (they walk the four metres back to the sledge: headless that is a few seconds)
+await holdLoad(); await sleep(500); g = await G(); let d = await D();
 ok(d.st === "quay" && g.fig && g.mode === "load" && g.n === 2 && Math.hypot(g.x - g.gx, g.z - g.gz) < 1.4, `B: loading: they have walked back to the sledge (${Math.hypot(g.x - g.gx, g.z - g.gz).toFixed(2)} m from its middle), two drums on it: ` + JSON.stringify([d.st, g.mode, g.n]));
 await figCam(-2.6, -3.0, 1.6); await sleep(400); await still("x6f_b_loading");
 
@@ -128,7 +130,7 @@ d = await D(); fk = await J(`TLX.lights.rec("finnkirka")`); g = await G();
 // the order of things
 const seq = []; for (const f of fr) if (seq[seq.length - 1] !== f[1]) seq.push(f[1]);
 console.log("D seq", seq.join(" > "), "frames", fr.length, "game s", (fr[fr.length - 1][0] - fr[0][0]).toFixed(1));
-ok(/^(brake,)?(seat,)?off,toS,lift,carry,in,back,lift,carry,in,back,toQ,on,seat(,ride)?$/.test(seq.join(",")), "D: off the sled, to the sledge, a drum up and carried in, back for the second, the same again, back to the sled and on: " + seq.join(" > "));
+ok(/^(brake,)?(seat,)?off,toS,lift,carry,in,back,lift,carry,in,back,toQ,on,seat(,turn)?(,ride)?$/.test(seq.join(",")), "D: off the sled, to the sledge, a drum up and carried in, back for the second, the same again, back to the sled and on: " + seq.join(" > "));
 const span = fr[fr.length - 1][0] - fr[0][0];
 ok(Math.abs(span - d.uT * 50) < 6 || Math.abs(span - plan) < 6, `D: the stop took ${span.toFixed(0)} game seconds (planned ${plan.toFixed(0)})`);
 // pace and jumps, per mode
