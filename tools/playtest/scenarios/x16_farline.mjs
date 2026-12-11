@@ -10,7 +10,8 @@
 //    back, all in one task (nothing else moves), twice over: straight to the canvas and through the post chain (the
 //    frame the game shows). With the sheet no column of the 720-row frame changes over more than 2 px drawn straight,
 //    3 through the chain; with the sheet hidden the same views do (the test sees what it is for); stepping back gives
-//    the first frame; what the sheet adds to a still view is the fog's colour
+//    back, to the bit, everything the frame is drawn from, and the first frame to one level of 255 (see the note at the
+//    assert); what the sheet adds to a still view is the fog's colour
 //  3 the sea's plane does not show on the land side: the views up the fell are the same frame with the plane hidden
 //  4 in play: a puppet ride east over a staged move: the sheet's middle is within a cell of the rider in every frame,
 //    the shader's window is the window in every frame (the commit's included), the sea's plane is under the rider,
@@ -47,15 +48,21 @@ const KIT = `(() => {
     sky.position.copy(sp); stars.position.copy(tp);
     return { d: g.getImageData(0, 0, W, H).data, W, H }; };
   // two frames compared: the worst channel difference, the pixels over 6 of 255, and the deepest run of them in any one column (the skyline's jump, in px)
-  window.__cmp = (A, B) => { const W = A.W, H = A.H, a = A.d, b = B.d; let mx = 0, n6 = 0, band = 0, r0 = H, r1 = -1;
+  window.__cmp = (A, B) => { const W = A.W, H = A.H, a = A.d, b = B.d; let mx = 0, n = 0, n6 = 0, band = 0, r0 = H, r1 = -1;
     for (let x = 0; x < W; x++) { let col = 0; for (let y = 0; y < H; y++) { const i = (y * W + x) * 4, d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
-      if (d > mx) mx = d; if (d > 6) { n6++; col++; if (y < r0) r0 = y; if (y > r1) r1 = y; } } if (col > band) band = col; }
-    return { mx, n6, band, rows: [r0, r1], H }; };
+      if (d) n++; if (d > mx) mx = d; if (d > 6) { n6++; col++; if (y < r0) r0 = y; if (y > r1) r1 = y; } } if (col > band) band = col; }
+    return { mx, n, n6, band, rows: [r0, r1], H, px: W * H }; };
+  // everything a frame of the land is drawn from, as the game holds it: the window's six arrays, the far terrain's five attributes, the sheet's heights, and where the window, the shader's origin and the sea's plane stand
+  window.__drawn = () => { const A = far.geometry.attributes, o = {}, hh = a => a.byteLength % 4 || a.byteOffset % 4 ? __h8(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : __h32(a);
+    for (const [k, a] of [["ground", ground], ["freshG", freshG], ["bio", bio], ["lakeId", lakeId], ["lakeT", lakeT], ["landG", landG], ["the far terrain's position", A.position.array], ["its normal", A.normal.array], ["its colour", A.color.array], ["its aMelt", A.aMelt.array], ["its aMeltT", A.aMeltT.array], ["the sheet's heights", SKIRT.h]]) o[k] = hh(a);
+    o["the window"] = WO.x + "," + WO.z; o["the shader's origin"] = farU.uWO.value.x + "," + farU.uWO.value.y; o["the sea's plane"] = sea.position.x + "," + sea.position.z; o["the sheet's middle"] = SKIRT.ci + "," + SKIRT.cj;
+    return o; };
   window.__park = () => { crashCancel(); FOOT.on = false; P.y = surf(P.x, P.z) + 0.2; P.vx = P.vz = P.vy = 0; CRASH.cool = 1; };
   // a view before the window steps (dcx, dcz), after, and after it steps back: with the sheet and with it hidden
-  window.__pop = (x, z, yaw, eye, dcx, dcz) => { const o = {};
-    for (const on of [true, false]) { SKIRT.mesh.visible = on; const a = __snap(x, z, yaw, eye); windowMove(dcx, dcz); const b = __snap(x, z, yaw, eye); windowMove(-dcx, -dcz); const c = __snap(x, z, yaw, eye);
-      o[on ? "on" : "off"] = __cmp(a, b); o[on ? "backOn" : "backOff"] = __cmp(a, c).mx; }
+  window.__pop = (x, z, yaw, eye, dcx, dcz) => { const o = { held: [] };
+    for (const on of [true, false]) { SKIRT.mesh.visible = on; const a = __snap(x, z, yaw, eye), d0 = __drawn(); windowMove(dcx, dcz); const b = __snap(x, z, yaw, eye); windowMove(-dcx, -dcz); const c = __snap(x, z, yaw, eye), d1 = __drawn();
+      o[on ? "on" : "off"] = __cmp(a, b); const k = __cmp(a, c); o[on ? "backOn" : "backOff"] = { mx: k.mx, n: k.n, px: k.px };
+      for (const key in d0) if (d0[key] !== d1[key] && !o.held.includes(key)) o.held.push(key); o.parts = Object.keys(d0).length; }
     SKIRT.mesh.visible = true; __park(); return o; };
   window.__seaChk = (x, z, yaw, eye) => { const a = __snap(x, z, yaw, eye); sea.visible = false; const b = __snap(x, z, yaw, eye); sea.visible = true; __park(); return __cmp(a, b); };
   // what the sheet adds to a still view (shown against hidden), and how near the fog's own colour those pixels are
@@ -69,16 +76,16 @@ const KIT = `(() => {
     for (let j = 0, v = 0; j < N; j++) for (let i = 0; i < N; i++, v++) { const y = Math.fround(skirtY(x0 + i * S, z0 + j * S)); if (K.h[v] !== y) bad++; if (p[v * 3] !== x0 + i * S || p[v * 3 + 1] !== y || p[v * 3 + 2] !== z0 + j * S) badP++; }
     return { bad, badP, ci: K.ci, cj: K.cj, n: K.n, fills: K.fills, ms: K.ms, N, S, inScene: scene.children.includes(K.mesh), vis: K.mesh.visible }; };
   // one row a frame, after the game's own: the puppet, the sheet's middle against the rider's cell, the shader's window against the window
-  window.__rec = { on: false, v: 0, z: 0, n: 0, off: 0, uwo: 0, moves: 0, lastWO: null, ms: 0, steps: 0, lastN: 0, last: performance.now() };
+  window.__rec = { on: false, v: 0, z: 0, n: 0, off: 0, uwo: 0, moves: 0, lastWO: null, ms: 0, steps: 0, lastN: 0, msl: [], dts: [], last: performance.now() };
   if (!window.__recLoop) { window.__recLoop = true; const loop = () => { requestAnimationFrame(loop); const R = window.__rec, now = performance.now(), dt = now - R.last; R.last = now;
     if (!R.on) return;
-    const w = FOOT.on ? FOOT : P; R.n++;
+    const w = FOOT.on ? FOOT : P; R.n++; R.dts.push(dt);
     if (Math.abs(SKIRT.ci - Math.round(w.x / SKIRT.S)) > 1 || Math.abs(SKIRT.cj - Math.round(w.z / SKIRT.S)) > 1) R.off++;
     if (farU.uWO.value.x !== WO.x || farU.uWO.value.y !== WO.z) R.uwo++;
     { const q = WORLD * 1.6 / 96, ex = sea.position.x - Math.round(w.x / q) * q, ez = sea.position.z - Math.round(w.z / q) * q, kx = sea.position.x / q, kz = sea.position.z / q;
       if (Math.abs(ex) > q + 1 || Math.abs(ez) > q + 1 || Math.abs(kx - Math.round(kx)) > 1e-6 || Math.abs(kz - Math.round(kz)) > 1e-6) R.sea = (R.sea || 0) + 1; }
     if (R.lastWO !== null && R.lastWO !== WO.x) R.moves++; R.lastWO = WO.x;
-    if (SKIRT.n !== R.lastN) { R.steps += SKIRT.n - R.lastN; R.lastN = SKIRT.n; if (SKIRT.ms > R.ms) R.ms = SKIRT.ms; }
+    if (SKIRT.n !== R.lastN) { R.steps += SKIRT.n - R.lastN; R.lastN = SKIRT.n; R.msl.push(SKIRT.ms); if (SKIRT.ms > R.ms) R.ms = SKIRT.ms; }
     if (R.v) { CRASH.cool = 1; const d = Math.min(0.05, dt / 1000); P.x += R.v * d; P.z = R.z; P.y = surf(P.x, P.z) + 0.05; P.vx = R.v; P.vz = 0; P.vy = 0; P.yaw = Math.PI / 2; P.pitch = P.roll = 0; }
   }; requestAnimationFrame(loop); }
   return true; })()`;
@@ -142,7 +149,7 @@ if (sec(2)) {
   // where the two change hands. The outline itself is held to 2 px drawn straight; through the chain a column may
   // change over 3.
   const chainOn = await J("!!(window.TLXPOST && TLXPOST.on())");
-  let FH = 0, back = 0;
+  let FH = 0, back = 0, backN = 0, backV = 0, cycles = 0, parts = 0; const held = [];
   for (const mode of ["direct", "chain"]) {
     if (mode === "chain" && !chainOn) { console.log("    (the post chain is off in this run: the chain's half is not judged)"); continue; }
     await ev(`window.__direct = ${mode === "direct"}; true`);
@@ -152,7 +159,9 @@ if (sec(2)) {
       const yaw = Math.atan2(mv[0], mv[1]) + off * Math.PI / 180;
       const r = await J(`__pop(${at[0]}, ${at[1]}, ${yaw}, ${eye}, ${mv[0]}, ${mv[1]})`);
       lines.push(`    ${mode} hour ${h} from (${at}) eye ${eye} m, ${off} deg off the move (${mv}): sheet ${r.on.band} px (worst ${r.on.mx} of 255, ${r.on.n6} px over 6), hidden ${r.off.band} px (worst ${r.off.mx}, ${r.off.n6} px)`);
-      worstOn = Math.max(worstOn, r.on.band); worstOff = Math.max(worstOff, r.off.band); back = Math.max(back, r.backOn, r.backOff); mxOn = Math.max(mxOn, r.on.mx); mxOff = Math.max(mxOff, r.off.mx);
+      worstOn = Math.max(worstOn, r.on.band); worstOff = Math.max(worstOff, r.off.band); mxOn = Math.max(mxOn, r.on.mx); mxOff = Math.max(mxOff, r.off.mx);
+      for (const k of [r.backOn, r.backOff]) { cycles++; back = Math.max(back, k.mx); backN = Math.max(backN, k.n / k.px); if (k.n) { backV++; lines.push(`      stepped back: ${k.n} px of ${k.px} are not what they were (the worst ${k.mx} of 255)`); } }
+      for (const k of r.held) if (!held.includes(k)) held.push(k); parts = r.parts;
       if (r.off.band > 2) seen++; sumOn += r.on.n6; sumOff += r.off.n6; FH = r.on.H;
     }
     console.log(lines.join("\n"));
@@ -163,7 +172,16 @@ if (sec(2)) {
   }
   await ev("window.__direct = false; true");
   ok(FH >= 700, `2 the frames compared are ${FH} rows deep`);
-  ok(back === 0, `2 stepped back, every view is the frame it was (${back} of 255 the worst)`);
+  // stepped back. What the game holds is held to the bit: every array, attribute and place a frame of the land is drawn
+  // from hashes as it did before the step. The frame itself is held to one level of 255 on under a hundredth of its
+  // pixels (beta 0608 #2): on a machine shared with twenty other headless browsers, twice in some 220 there-and-backs
+  // of the probes (once drawn straight, once through the post chain; the tester saw it in 2 runs of 3), two to three
+  // thousand pixels of the ground nearest the eye came back one level off. In the one caught with a net over the
+  // scene, the game's side was the same to the bit (those hashes, and every scene object's matrix, visibility and
+  // uniform, read before and after). What does it was not found; a thing left behind by a step (a strip of ground,
+  // the sea's plane, the sheet) is whole rows of the frame and tens of levels, as the hidden sheet's lines above show.
+  ok(held.length === 0 && parts >= 16, `2 stepped back, all ${parts} things the land's frame is drawn from are what they were, to the bit, in ${cycles} there-and-backs (the window's six arrays, the far terrain's five attributes, the sheet, the window, the shader's origin, the sea's plane)` + (held.length ? ": NOT " + held.join(", ") : ""));
+  ok(back <= 1 && backN < 0.01, `2 stepped back, every view is the frame it was` + (backV ? ` to one level of 255: ${backV} of ${cycles} came back with up to ${(backN * 100).toFixed(2)}% of their pixels ${back} of 255 off (what the game holds is the same to the bit: the line above; the cause not found)` : ` (${cycles} there-and-backs, 0 of 255 the worst)`));
   // the sheet is seen in the fog's colour and no other: what it adds to a still view, looking away from the sun
   { let n = 0, near = 0, w = 0, k = 0;
     for (const h of [12, 15]) { await hour(h); for (const [x, z, deg] of [[-1500, -1530, 180], [-1500, -1530, 135], [-1500, -1530, 225], [1400, -1530, 180], [-1500, 1530, 60]]) { const r = await J(`__fogChk(${x}, ${z}, ${deg * Math.PI / 180}, 7)`); n += r.n; near += r.near; w = Math.max(w, r.worst); k++; } }
@@ -197,7 +215,7 @@ if (sec(4)) {
   const Z = Math.round(LZ.z + 300);
   await place(-2048 + 900, Z, Math.PI / 2); await sleep(1200);
   const s0 = await J("__sheet()");
-  await ev(`(() => { WIN.auto = true; const R = __rec; R.n = R.off = R.uwo = R.moves = R.ms = R.steps = R.sea = 0; R.lastWO = null; R.lastN = SKIRT.n; R.v = 55.6; R.z = ${Z}; R.on = true; return true; })()`);
+  await ev(`(() => { WIN.auto = true; const R = __rec; R.n = R.off = R.uwo = R.moves = R.ms = R.steps = R.sea = 0; R.msl = []; R.dts = []; R.lastWO = null; R.lastN = SKIRT.n; R.v = 55.6; R.z = ${Z}; R.on = true; return true; })()`);
   let q = null;
   for (let t = 0; t < 500; t++) { await sleep(200); q = await J("({ x: P.x, wo: WO.x, job: !!WIN.job, staged: WIN.staged, n: __rec.n })"); if (q.wo === 0 && !q.job && q.x > 1000) break; if (q.n > 9000) break; }
   await ev("__rec.v = 0; __rec.on = false; P.vx = 0; WIN.auto = false; true"); await sleep(500);
@@ -207,7 +225,13 @@ if (sec(4)) {
   ok(R.uwo === 0, `4 in every frame, the commit's among them, the shader's window is the window (${R.uwo} frames apart): the far terrain and the sheet change hands in one frame`);
   ok(!R.sea, `4 in every frame the sea's plane is under the rider, within a quad of its mesh, and stands on a whole number of quads (${R.sea || 0} frames not): its swell is the same swell`);
   ok(R.steps >= Math.floor(ride / 64) - 2 && s1.fills === s0.fills, `4 the sheet stepped ${R.steps} times (a step every 64 m) and was never filled whole again; the longest step ${f2(R.ms)} ms`);
-  ok(R.ms < 12, `4 no step of the sheet over 12 ms (${f2(R.ms)})`);
+  // a step's time is the wall clock's (performance.now round it): on a machine shared with twenty other browsers one
+  // step in a ride is caught by the scheduler and reads 30 ms and over (beta 0608 #4: 35.9 ms; 5.0 alone). Nine steps in
+  // ten are held to 12 ms always; the longest only when the ride's own frames say the machine is quiet.
+  { const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; }, s = R.msl.slice().sort((x, y) => x - y), p90 = s.length ? s[Math.floor((s.length - 1) * 0.9)] : 99, fdt = med(R.dts);
+    ok(s.length > 5 && p90 < 12, `4 nine in ten of the sheet's ${s.length} steps under 12 ms (the median ${f2(med(s))}, nine in ten under ${f2(p90)})`);
+    if (fdt < 40) ok(R.ms < 12, `4 no step of the sheet over 12 ms (${f2(R.ms)}; the ride's median frame ${f1(fdt)} ms)`);
+    else console.log(`NOT JUDGED 4 no step of the sheet over 12 ms: the longest read ${f2(R.ms)} ms, but the ride's median frame was ${f1(fdt)} ms on this machine (40 and over: shared), and a step's time is the wall clock's`); }
   ok(s1.bad === 0 && s1.badP === 0, `4 after the ride every node is still the land's own height at its place (${s1.bad} heights, ${s1.badP} positions differ)`);
   // the walker
   await ev(`(() => { FOOT.on = true; FOOT.x = P.x + 700; FOOT.z = P.z - 500; FOOT.y = surf(FOOT.x, FOOT.z); return true; })()`); await sleep(900);
