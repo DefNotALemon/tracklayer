@@ -22,6 +22,47 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 03:50 — 6.3b2d the oil driver's sled turns round on a loop it drives and gathers pace from a stop (the last part of "the driver seen in the world": 6.3b2 and 6.3b done); tlx-lights v10 (G4) — 3a51492
+
+Lane B. Reports 0598-0600 are lane A's systems (16.3b1, 2.5, 4.x): nothing for lane B, so the pass took the next
+unticked slice, 6.3b2d. The worktree was 498 commits behind main (lane B had been off since 19 Nov); rebased clean.
+
+**What the player sees.** At a light the driver gets back on, sits a moment, and the sled drives round to face home
+on a 5 m circle with the sledge trailing (45 m of loop, 12 s, from rest), then rides off out of it without a break.
+At the quay the same out of its place while the loading clock runs out. From any stop you saw it gathers pace
+(2.4 m/s2 at most) and is back on the clock's place 15-20 s later. Before: it sat a second, was at full pace the
+next, and spun on the spot to face the way out.
+
+**How.** First built as "leave, then turn": the loop takes about 12 s at a pace a bend allows and the clock is 200 m
+up the run by then, a minute to catch honestly. So the turn is driven BEFORE the trip leaves: at a light it is the
+last part of the stop's own clock (`unAt` "turn", `unTot` +12 s where the light has a loop), at the quay it is as
+you watch (nothing in the clock). `goPlan` steers a circle-limited sled from where it stands onto the run (full lock
+while the run is behind, then a pursuit), both sides, three circles, two look-aheads, the first that touches
+nothing. `goStep` is the pull-away: its own metres and pace chasing the clock under an acceleration limit. Design
+and numbers in EXPANSION.md 6.3b2d.
+
+**Numbers.** Loops: 45 m / 4.5-4.7 rad at all three lights; quay 36 m (2.8 m circle) onto the Slettnes /
+Kinnarodden run, 17 m onto Finnkirka's parked side on, 45 m as it came in; Finnkirka as it came in: none fits, the
+old turn on the spot. Watched at Finnkirka: 0.6 m/s over the first second, 4.4 rad driven, 0.02 rad turned while
+standing (was 3.1 on the spot), no step over its pace in any frame, sledge 3.96-4.22 m behind throughout, 4.8 -> 5.9
+m/s across the hand-over to the run, peak 21.6 m/s (1.2 x 18), the clock's place 15 s after setting off. Quay: the
+same, peak 17.3. After a wait in weather: from rest, 1.6 m/s2 over half-second windows.
+
+**Gate** (on main at v338, after the rebase): smoke, x1_save, x6_oilgo (new, A-D, 31 asserts), x6_oilswing,
+x6_oilfoot, x6_oilsled, x6_oildriver, x6_keeper, x6_oilsled_break, x6_oildriver_break: every one exit 0, fails 0,
+page errors none. Stills looked at (`tlloop/b63d/shots`): seated rider, sledge behind, on the snow, clear of the
+shed at the quay; they are wide shots, the sled is small in them.
+
+**Tests changed, and why.** `x6_oilswing` / `x6_oilfoot` follow the stop's new order (on, seat, turn); oilfoot's
+"loading" look now holds the loading clock while it looks (the last 16 s of loading are the saddle and the turn).
+`x6_oilsled` D "stays on the snow" 0.45 -> 0.55: the run's own hummocks give up to 0.47 m 300-450 m out, measured a
+metre at a time; the old limit passed or failed by which frames fell on the peak (0.43 on main, 0.41-0.48 here).
+
+**Left open.** The run itself passes 0.3 m from a shed's corner 8-10 m out of the quay on the way to Finnkirka
+(6.3b2a's line; the sled's body brushes it): worth moving the run's first metres or the parking place. At the
+quay the loading you see at the sledge is 9 s shorter. A stop for weather on the trail still stops within a
+second. Next for lane B: 6.3c (options: lens polishing, passing ships, extra upkeep), then milestone 7.
+
 ## 2026-12-11 02:50 — 16.3b2b1 the window follows the rider: the trigger in play and the staged move (the proving ground's square steps 2 km as you ride on, built 4 ms a frame; the Nordkinn's never moves); script v338 (G4) — 27df98f
 
 Lane A. Triage: reports 0598 (16.3b1 the window moves: one POLISH, a one-chunk move is 0.3-2 s in one call and
