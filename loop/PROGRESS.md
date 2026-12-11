@@ -44,11 +44,11 @@ and numbers in EXPANSION.md 6.3b2d.
 **Numbers.** Loops: 45 m / 4.5-4.7 rad at all three lights; quay 36 m (2.8 m circle) onto the Slettnes /
 Kinnarodden run, 17 m onto Finnkirka's parked side on, 45 m as it came in; Finnkirka as it came in: none fits, the
 old turn on the spot. Watched at Finnkirka: 0.6 m/s over the first second, 4.4 rad driven, 0.02 rad turned while
-standing (was 3.1 on the spot), no step over its pace in any frame, sledge 3.96-4.22 m behind throughout, 4.8 -> 5.9
+standing (before: the whole half turn was on the spot; not measured), no step over its pace in any frame, sledge 3.96-4.22 m behind throughout, 4.8 -> 5.9
 m/s across the hand-over to the run, peak 21.6 m/s (1.2 x 18), the clock's place 15 s after setting off. Quay: the
 same, peak 17.3. After a wait in weather: from rest, 1.6 m/s2 over half-second windows.
 
-**Gate** (on main at v338, after the rebase): smoke, x1_save, x6_oilgo (new, A-D, 31 asserts), x6_oilswing,
+**Gate** (on main at v338, after the rebase): smoke, x1_save, x6_oilgo (new, A-D, 26 asserts), x6_oilswing,
 x6_oilfoot, x6_oilsled, x6_oildriver, x6_keeper, x6_oilsled_break, x6_oildriver_break: every one exit 0, fails 0,
 page errors none. Stills looked at (`tlloop/b63d/shots`): seated rider, sledge behind, on the snow, clear of the
 shed at the quay; they are wide shots, the sled is small in them.
