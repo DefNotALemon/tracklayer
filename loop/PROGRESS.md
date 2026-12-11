@@ -22,6 +22,64 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 18:40 — 16.3b3c fine snow let go: in a streamed land a trench more than 3 km behind the rider is dropped, and a truck saved far from the landing keeps its place through a reload; script v347 (G4) — ea1a5af
+
+Lane A. Triage: reports 0618 (16.3b3b, lane A's) and 0619 (the art lane's item 2) read. Last triaged report 617 ->
+619. 0618: #1 and #2 verified, no BLOCKER or BUG; #3 POLISH (after a reload far from the sled in the proving ground
+the walker comes back at the landing: the save holds no walker place) left listed, it is the "where things stand
+after a reload" note of 16.3b3b; #4 the known harness flake. 0619 is ART.md's. So the pass took the next unticked
+slice, 16.3b3c.
+
+**What was there**: a fine chunk (8 m of 25 cm cells, 12 KB, as much again with prints) lives until `refill` has
+filled it back to the snowpack, about thirty minutes for a deep trench in still weather. At home the land bounds
+that. In a streamed land a rider who keeps going holds every chunk he ever pressed.
+
+**Built**:
+- tracklayer.js, block comment "fine snow let go": `LETGO` (`r` 3000 m), asked in `refill()` as it comes round the
+  table (30 chunks a frame). In a streamed land a chunk whose middle is more than 3 km from the rider (the walker
+  on foot, else the machine) is dropped whatever is pressed into it, its plow map with it. `refill` also stops
+  when the table runs empty under it (it would have read a missing chunk).
+- The plow maps asked for along the way (`yardCache`, one per chunk the snow patch ever read, mostly null; 18,000
+  after 9 km) are emptied at a window move once past 40,000 (`LETGO.yc`); they are made again from `YARDS`.
+- tlx-vehicles.js (v53) `soundRecords`: in a streamed land "off the land" is past `world.extent` round (0, 0), not
+  off the booted window. A truck saved 5 km out is on the land and keeps its place (a record until the window
+  covers it, 16.3b3b). Water under a record is judged only under the window (outside it every read is the
+  window's edge line). At home the rule is the one it was.
+- README (Travel): two sentences.
+
+**Decided**:
+- The orange line on the minimap and the far tint are a picture of where you rode and fade by their own clock:
+  not wiped with the trench. They can outlast it by a few minutes.
+- No sweep at a jump: `refill` gets round 30 chunks a frame, 367 chunks were 100 within 2.5 s.
+
+**Before -> after** (`x16_letgo.mjs`, 31 checks):
+- a trench at the landing (0.11 m of 0.41 m): after 2 km out and back still 0.11 m, nothing let go; after 9 km
+  out its chunk is gone, and back at the landing the cell is 0.411 m, fresh snow;
+- on foot with the sled left 15 m from the trench and the walker 7 km east: let go all the same;
+- six 400 m lines of pressed snow on the way to 9 km: with the switch off 367 chunks held on the return (267 of
+  them beyond 3 km); on, 136 at 9 km, 175 at most, 2 back at the landing; a second round trip 136 and 2 again;
+  textures 101 before, 101 -> 101;
+- a pickup's record 5 km east of the landing (x 2220, outside the booted window): the same x, z and heading to
+  the bit after a save and a reload, and with the walker put beside it a truck, drawn, 0.00 m off, -0.51 m from
+  the snow's top; one saved 500 m past the land's extent is stood by the landing;
+- at home: a trench with the rider 3.6 km away is never let go; the fingerprint the same.
+
+**Looked at** (`tlloop/a_letgo/out1`): the pickup 5 km out after the reload (stands in the snow on its wheels,
+the walker beside it, "Q: get in the pickup"); the sled back at the landing on unbroken snow.
+
+**Not done / not checked**:
+- "it was stood by the landing before" is read from the old rule, not run on main (the scenario's kit needs
+  `LETGO`);
+- a real ride: the rider was put down from stop to stop and the snow pressed by `stampAt`, not by a track;
+- a boat saved outside the window; the walker's own place after a reload (0618 #3);
+- a parked truck more than 3 km off loses the cut it stood in (it is not drawn past 500 m; it is on the snow
+  again when reached, as section 5 shows for a reload);
+- frame time: one distance test per chunk visited, not measured.
+
+**Gate** (one run after the rebase onto the art lane's v346, `TL_WT` this worktree, log dir `tlgate/tracklayer-expansion`; each line exit 0, fails 0, page errors none, the script's exit 0): smoke, x1_save, x16_letgo (31 ok lines), x16_left, x16_fine, x16_window, x16_jump, x16_stream, x16_home, x16_props, x2_pickup, x16_machines. Origin did not move during the gate.
+
+**Next**: 16.4 (wilder further out, and the edges).
+
 ## 11 Dec 2026 17:55 — Art lane item 2: the helsesenter gets a drive, a real helipad and a sign; the church its name (G4-style, G8 art lane B) — d245d1d
 - **What was wrong (W0 `01_depot_air_day`, `art/i2/before/`):** the helsesenter stood 16 m south of Fjellveien behind the street's plow bank, on a white yard with no way to it; the helipad was a transparent ring and an H lying over drifts (surface spread 0.35 m, snow 0.67 m deep under the paint) in the gap between the two buildings, its windsock 2.4 m from the church wall; the church had no name.
 - **Built (tracklayer.js only, v346):** `hospGrounds()`, called from `townRoads()` so it runs after the expansion has stood its things up. (1) A drive, `town:Helsesenteret`, a road-kit street 37 m long: it leaves Fjellveien at the nearest street point (which is Depotgata's end, so the T became a crossing), bends on a curve and runs along the front 14.5 m out, ending in the kit's turning place before the ambulance bay. Its lane, the bay and the stretcher's way are plowed through `addPlow(.., true)` (quiet: YARDS stays 3966, the x16 fingerprint is untouched); the chart draws it (TOWNL). (2) A sign pole on the street: blue H plate and HELSESENTER under it, both ways. (3) The pad: the first of six spots beside the far end whose ground is flat within 0.25 m over 14 m (chosen: 0.15 m), 8 m clear of the building and 11 m of the church; a 7 m disc of 281 vertices draped on `surf()` with a new 512 px picture (asphalt, worn paint, packed-snow streaks, rim fading out). Past the fine snow patch it rides on the far terrain (`farMeshY`, eased over the patch's last 5-12 m like the road kit), re-draped from `houseWinTick` when the patch moves or the snow level changes. Windsock and one lamp beside it; the two forecourt lamps moved between the canopy and the drive. (4) Church: name board over the door, and the street bank opens 3.2 m either side before the store and the church (was 1.9).
