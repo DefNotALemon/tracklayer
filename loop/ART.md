@@ -119,7 +119,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    `~/.hermes/cache/scratch/tlloop/art/i1/` (`who.jpg` before, `who_after.jpg`, `cmp.jpg` pairs).
    The "dark grey prism beside the road out" (`82_play_road_*`, fv888 at 30 %) was not this: it is a boulder, a 2 m
    flat-shaded icosahedron in shadow at (-975, -923). It belongs to item 8 and is named there.
-2. [x] **The hospital, the church and the helipad stand in untouched dunes.** (script v346, %I2HASH%) The helsesenter
+2. [x] **The hospital, the church and the helipad stand in untouched dunes.** (script v346, d245d1d) The helsesenter
    stood 16 m off Fjellveien behind the street's plow bank with no way in, and the helipad was paint lying over drifts
    in the gap between it and the church, 4 m from the church wall. Now `hospGrounds()` (tracklayer.js, called from
    `townRoads`) lays a drive in the road kit (`town:Helsesenteret`, 37 m: it leaves Fjellveien at Depotgata's end,
