@@ -34,15 +34,24 @@ const rockTest = async (name, U, who) => { await seat(JSON.parse(U)); await step
   ok(!!sp, "a flat strip " + JSON.stringify(sp)); if (!sp) return;
   await ev(FIELD); await ev(`__F.length = 0; __field(${sp.x - 8}, ${sp.x + 8}, ${sp.z - 9}, ${sp.z + 60}, 0.06); true`);
   await ev(`(() => { const B = TLXPL.rt(${U}); B.down = true; B.trip = 0; BOG.on = false; crashCancel(); FOOT.on = false; P.x = ${sp.x}; P.z = ${sp.z}; P.yaw = 0; P.y = surf(P.x, P.z); P.vx = 0; P.vz = 8; recenter(P.x, P.z, true);
-    const o = { x: ${sp.x}, z: ${sp.z + 25}, r: 0.7, top: surf(${sp.x}, ${sp.z + 25}) + 0.8, rock: true }; addOb(o); window.__o = o; return true; })()`);
+    const o = { x: ${sp.x}, z: ${sp.z + 25}, r: 0.7, top: surf(${sp.x}, ${sp.z + 25}) + 0.8, rock: true }; addOb(o); window.__o = o;
+    window.__tripV = 0; window.__tripOn = true; const B0 = B; const rec = () => { if (!window.__tripOn) return; if (B0.trip > 0 && !window.__tripV) { window.__tripV = Math.hypot(P.vx, P.vz); return; } requestAnimationFrame(rec); }; requestAnimationFrame(rec);   /* the speed on the first frame the blade is folded */
+    return true; })()`);
   const c0 = await ev(`TLX.state("plow").blades[${U}].cond`);
   await down("KeyW"); let tripped = 0, vmin = 99;
   for (let i = 0; i < 80; i++) { const s = await J(`({ t: TLXPL.rt(${U}).trip || 0, v: Math.hypot(P.vx, P.vz), z: P.z - ${sp.z} })`); tripped = Math.max(tripped, s.t); if (s.z > 24) vmin = Math.min(vmin, s.v); if (s.z > 40) break; await sleep(100); }
-  await up("KeyW");
+  await up("KeyW"); await ev(`window.__tripOn = false; true`);
+  const g = await J(`(() => { const R = TLXV.rt(), h = TLXV.hullOf(R), c = (R.def && R.def.circles) || [[2.0, 0.98]]; return { tv: window.__tripV, at: TLXPL.rt(${U}).tripAt || 0, reach: h ? h.off + h.r : 0, bump: Math.max(...c.map(q => q[0] + q[1])) }; })()`);
   const s = await J(`({ cond: TLX.state("plow").blades[${U}].cond, z: P.z - ${sp.z}, v: Math.hypot(P.vx, P.vz), crash: !!CRASH.on, bog: BOG.on, nan: !isFinite(P.x + P.z + P.y) })`);
   console.log("  ", JSON.stringify({ c0, tripped, vmin, ...s }));
   ok(!s.nan && !s.crash, "no NaN, no crash");
-  ok(s.z > 27 && s.v > 1, who + " went over the rock (" + s.z.toFixed(1) + " m on, final " + s.v.toFixed(2) + " m/s, rock at 25)");
+  // 4.1b2b's design (and x4_bladetrip C): the blade folds over the rock and the truck keeps BL.tripKeep (0.6) of its speed;
+  // the rock then passes under the blade and MEETS THE BUMPER, where the truck rests. It never drives over a 0.8 m rock.
+  // (Reports 0239, 0509, 0602: this line used to ask for "s.z > 27 && s.v > 1", which no truck in the game does.)
+  const face = 25 - 0.7, gap = face - s.z, keep = g.tv && g.at ? g.tv / g.at : 0;
+  console.log("  ", JSON.stringify({ ...g, gap, keep }));
+  ok(g.at > 4 && keep > 0.5 && keep < 0.64, who + " kept " + (keep * 100).toFixed(0) + "% of its speed through the trip (" + (g.at * 3.6).toFixed(0) + " km/h at the rock, " + (g.tv * 3.6).toFixed(0) + " km/h on the frame after; the design is 60%)");
+  ok(gap > g.bump - 0.15 && gap < g.reach - 0.4 && s.v < 1, who + " folded its blade over the rock and met it with the bumper: it rests " + gap.toFixed(2) + " m from the rock's face (bumper " + g.bump.toFixed(2) + ", blade reach " + g.reach.toFixed(2) + "), " + s.v.toFixed(2) + " m/s");
   ok(tripped > 0 && s.cond < c0, "the blade tripped and lost edge: " + c0 + " -> " + s.cond.toFixed(1));
   await ev(`dropOb(window.__o); true`);
 }); };
