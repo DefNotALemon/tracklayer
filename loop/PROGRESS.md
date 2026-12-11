@@ -22,6 +22,72 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 02:50 — 16.3b2b1 the window follows the rider: the trigger in play and the staged move (the proving ground's square steps 2 km as you ride on, built 4 ms a frame; the Nordkinn's never moves); script v338 (G4) — 27df98f
+
+Lane A. Triage: reports 0598 (16.3b1 the window moves: one POLISH, a one-chunk move is 0.3-2 s in one call and
+would hitch a ride: this slice is the answer to it) and 0599 (2.5 hitch re-run: two POLISH on `x2_hitchbreak`,
+a `TOW.kind` read that is null on v330 as well and a fixed-moment read that wants a poll: test defects, noted
+for a quiet pass, no BLOCKER or BUG). Last triaged report: 599. So the pass took the next unticked slice,
+16.3b2b, and split it in EXPANSION.md: 16.3b2b1 (this: the trigger and the staged move) and 16.3b2b2 (the far
+line, what is drawn past the window's edge: a picture question of its own, with its own stills test).
+
+**Built** (tracklayer.js, block comment "the trigger in play and the staged move"):
+- `windowTick()` once a frame in a streamed land: no move under way -> `windowWant` for the rider's place (`P`
+  on the sled, in a cab or a boat; `FOOT` on foot) -> a staged move.
+- The staged move is `windowMove`'s, to the bit. `windowPlan(di, dj)` (lifted out of `windowMove`, which calls it
+  too) names the rectangles; `GEN` is what `genLand` / `genGround` / `genSnow` / `benchApply` / `landAt` /
+  `farFill` / `mapBgRows` / `ctMake` read and write (`LIVE`, the window's arrays, except inside a slice, where
+  `stageView` points it at a spare set and `WO` at the new origin and takes both back before the slice returns).
+  Phases: copy (six arrays into the spares, shifted), stage (the plan generated a few rows at a time inside
+  `WIN.budget` = 4 ms a frame, then the far terrain's five attributes with three's own normal and sphere
+  arithmetic, then the minimap's relief and the chart's contours and route grid), commit (one frame: copies,
+  the far mesh's attribute arrays swapped, sea / shader origin / trail texture / minimap trail / relief /
+  chart), after (`windowTell`).
+- `buildMapBg` is `mapBgRows` over all rows; `ctBuild` runs the generator `ctMake` through; `ctMarch` is
+  `ctMarchRows` over all rows. Byte for byte what they were (x16_rasters: the relief, the paper, the route
+  search and `ctNode` are main's).
+- A hand `windowMove` drops a staged move. `WIN.auto = false` is a test's switch (x16_window, x16_home).
+- README (Travel): the square follows you; the fell runs 11 km east.
+
+**Decided** (in EXPANSION.md): the spare set is a whole copy (101 MB held in a streamed land after its first
+move, nothing at home) so the commit is copies and a pointer swap; a land whose ground can change in play must
+record that as an edit before it is streamed; in a thaw the far terrain is not staged (one long frame, no
+streamed land has a summer yet).
+
+**Before -> after** (`x16_stream.mjs`; headless, 10-18 other Chromes running):
+- a one-chunk move: one call of 475-1,120 ms (16.3b1; 0598 measured 304-2,046) -> 85-170 frames with a median
+  slice of 4.1 ms (nine in ten under 4.3-8.6) and a commit whose own work is 3-6 ms; in `renderer.render` the
+  commit's frame and the next cost 8-9 ms against 2.8 median (55 MB to the GPU), 84 once in a load burst;
+- the fell east of the landing: ends at 4.9 km -> 11 km (the land's edge); the tour rides to 7.5 km and back;
+- after each of six moves: 0 of 21.5 M array values differ from `genWorld` + edits, 0 far-terrain attribute or
+  normal values from `farFill` + three's own, 0 relief pixel bytes and 0 chart tables from the one-go builders,
+  200 shared points read the same, the ground under the sled steps 0 m, the sled off the ground 0 frames.
+- Frame times themselves could not be judged on this machine: the ride BEFORE a move ran 20-75 ms median with
+  frames up to 280 ms. The test asserts the move's own work always and "no frame over 120 ms" / "median within
+  a 16.7 ms step" only for a move with a quiet ride before it (printed NOT JUDGED otherwise). A beta pass on a
+  quiet machine should read those two lines.
+
+**Gate**: `smoke`, `x1_save`, `x16_window`, `x16_home`, `x16_proving`, `x16_region`, `x16_origin`, `x16_fine`,
+`x16_tlxedge`, `x16_buckets`: exit 0, fails 0, page-errors-none 1. `x16_stream` (34 checks; 38 when the
+frame times can be judged, as in the run before the gate, where they passed), `x16_landing`, `x16_boats`,
+`x16_carryboat`, `x16_travel`, `x16_words`, `x16_audit`, `g3_mapchart`: the same. `x16_ways`: its touch ride made
+124 m of the 150 it wants in the gate's sequence and seven lines fell with it; alone it rides 174 m and passes
+every line (the load, not this slice: the keyboard and pad halves passed both times).
+`x16_rasters`: exit 1, ONE fail, "the radar's field ... are main's (8b2d8411, fe85450d)": the same line with the
+same two hashes on a `git archive` of origin/main (76a68ff, run just before): not this slice's. Every other
+line of it passes, the relief, paper, route search and Map among them.
+
+**Found, not fixed**:
+- `x16_rasters`' radar line fails on main itself (above). Nothing touched the radar since it last passed (8
+  Dec), so the seeded field or the front's line reads something that moves (the date?). Next quiet pass: find
+  what, and pin it in the test.
+- East of the booted window the fell has no rocks, logs or boulders; a trench, a parked truck or the sled left
+  behind when the walker's window moves on is outside the window: 16.3b3.
+- At a commit the far terrain gains 2 km ahead and loses 2 km behind in one frame and nothing is drawn past the
+  square's edge (2.5-4.6 km off, in haze in the stills): 16.3b2b2.
+- Stills: `~/.hermes/cache/scratch/tlloop/a163b2b1/s3/` (before and after a move from the saddle, 7 km out):
+  one unbroken fell, no hole, seam or sea.
+
 ## 2026-12-08 12:19 — 16.3b2a where the window boots and where it may go: the proving ground's square starts round its landing, the land has an edge the window stops at, the trigger's question is answered (nothing in play asks it yet); script v337 (G4) — 8697d60
 
 Lane A. Triage: report 0597 (4.1b gritter, weekpay, statements re-run on v335: all hold; its one finding is the

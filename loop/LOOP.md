@@ -985,4 +985,4 @@ Format: `- [ ] Gn: what, why (report #, numbers)`. Done items move to `loop/PROG
       "25 April: mud season is on (0.00)", "a truck on that road gets 0% less grip"): it passed every line once
       in three runs on the 16.3b1 tree; its steps read state after fixed sleeps: make them poll.
 
-Last triaged report: 597
+Last triaged report: 599
