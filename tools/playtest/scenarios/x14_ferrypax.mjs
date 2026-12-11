@@ -7,7 +7,9 @@
 //   arrival, you stand at the other port with the sled beside you, the fare is taken, the passage is counted and
 //   saved; short of cash is refused, except a foot passenger at Mehamn; a cancelled call does not board; pad L3 and
 //   the touch button work; nothing under the tablet (here and at the boatyard's door: beta 0332 #5 / 0336 #2); the
-//   option off leaves no prompt, shelter or pin. NOSTILLS=1 skips the stills.
+//   option off leaves no prompt, shelter or pin. Since 14.5a2b her gangway is out during a call (x14_gangway.mjs walks
+//   it): the sign then reads FARE and only quotes, and this file goes aboard with TLXF.board; the sign's own
+//   press-twice boarding (a port with no gangway) is section I, with the gangways out of use. NOSTILLS=1 skips the stills.
 import { boot, ev, tap, sleep, done, reload, shot, padSet, sideCam, camOff } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
@@ -24,6 +26,7 @@ const at = async (id, sled = 10) => { await ev(`(() => { const p = TLXF.ports().
 // the clock, moved quietly: the roads' own clock goes with it, the weather stays calm, every call on time
 const hour = async h => { await ev(`(() => { GS.hour = ${h}; const r = TLX.state("roads"); if (r) r.h = GS.hour; STEAMER.memo = {}; return 1; })()`); await sleep(350); };
 const use = () => J(`({ use: footUse(), hint: $("wnHint").textContent })`);
+const gtop = id => J(`(() => { const G = TLXF.gang("${id}"); return Math.hypot(FOOT.x - (G.ox + G.dx * (G.len - 0.5)), FOOT.z - (G.oz + G.dz * (G.len - 0.5))); })()`);
 const me = () => J(`({ fx: FOOT.x, fz: FOOT.z, on: FOOT.on, px: P.x, pz: P.z, hour: GS.hour, cash: GS.cash, n: TLX.state("ferry").n, pass: !!TLXF.pass(), armed: TLXF.armed(), fade: (document.getElementById("tlxfFade") || { style: { opacity: "0" } }).style.opacity })`);
 const waitPass = async () => { for (let i = 0; i < 80; i++) { await sleep(250); if (!(await ev(`!!TLXF.pass()`))) return true; } return false; };
 
@@ -65,19 +68,21 @@ if (STILLS) { await hour(36); await sideCam(); await ev(`window.camOv = c => { c
 // ---- D. the northbound, with the sled: quote, then aboard
 await ev(`GS.cash = 500; true`); await hour(56.5); await at("quay", 10); await clearToasts();
 u = await use(); console.log("quay, boarding:", JSON.stringify(u));
-ok(u.use === "BOARD" && /northbound ferry for Mehamn/.test(u.hint) && /09:30/.test(u.hint) && u.hint.includes("$80") && /with the sled/.test(u.hint), "she is alongside: the use control reads BOARD, $80 with the sled 10 m off");
+ok(u.use === "FARE" && /northbound ferry for Mehamn/.test(u.hint) && /09:30/.test(u.hint) && u.hint.includes("$80") && /with the sled/.test(u.hint) && /gangway/.test(u.hint), "she is alongside with her gangway out: the use control reads FARE, $80 with the sled 10 m off, aboard by the gangway");
 ok(await ev(`steamerAt(GS.hour).s === "in"`), "and the ship herself is alongside at the pier");
 await tap("KeyE"); ts = await toasts(); m1 = await me();
 console.log("quote:", ts.join(" | ").slice(0, 300));
-ok(ts.some(t => /sails 09:30/.test(t) && /Mehamn about 11:15/.test(t) && t.includes("$80") && /again to go aboard/.test(t)) && m1.armed && !m1.pass && m1.cash === 500 && near(m1.hour, 56.5, 0.05), "the first press quotes the sailing and the fare and asks again: nothing taken, nobody moved");
+ok(ts.some(t => /sails 09:30/.test(t) && /Mehamn about 11:15/.test(t) && t.includes("$80") && /Walk up the gangway to go aboard/.test(t)) && !m1.armed && !m1.pass && m1.cash === 500 && near(m1.hour, 56.5, 0.05), "a press quotes the sailing and the fare and points to the gangway: nothing taken, nobody moved");
 await clearToasts(); await tap("KeyE"); await sleep(200); m1 = await me();
-ok(m1.pass && m1.fade === "1" && m1.cash === 500, "the second press goes aboard: the screen goes dark, the fare is not taken yet");
+ok(!m1.pass && m1.cash === 500, "a second press does not go aboard");
+await ev(`TLXF.board("quay")`); await sleep(200); m1 = await me();
+ok(m1.pass && m1.fade === "1" && m1.cash === 500, "going aboard: the screen goes dark, the fare is not taken yet");
 ok(await waitPass(), "the passage ends");
 ts = await toasts(); m1 = await me();
-const D = await J(`(() => { const p = TLXF.ports().mehamn; return { d: Math.hypot(FOOT.x - p.x, FOOT.z - p.z), sled: Math.hypot(P.x - FOOT.x, P.z - FOOT.z), ob: !!obNear(P.x, P.z, 1.2), wet: isWater(P.x, P.z) || isSea(P.x, P.z), cur: !!VEH.cur, sp: Math.hypot(P.vx, P.vz) }; })()`);
+const D = await J(`(() => { const p = TLXF.ports().mehamn; return { d: 0, sled: Math.hypot(P.x - p.x, P.z - p.z), ob: !!obNear(P.x, P.z, 1.2), wet: isWater(P.x, P.z) || isSea(P.x, P.z), cur: !!VEH.cur, sp: Math.hypot(P.vx, P.vz) }; })()`);
 console.log("arrived:", JSON.stringify(m1), JSON.stringify(D), ts.join(" | ").slice(0, 300));
-ok(D.d < 1.5 && m1.on && near(m1.hour, 59.25, 0.02), `you stand on Mehamn's landing at 11:15 (hour ${m1.hour.toFixed(2)})`);
-ok(D.sled > 2 && D.sled < 7 && !D.ob && !D.wet && D.sp < 0.1, `the sled is beside you (${D.sled.toFixed(1)} m), on clear dry ground`);
+ok((await gtop("mehamn")) < 0.3 && m1.on && near(m1.hour, 59.25, 0.02), `you stand at the head of her gangway at Mehamn at 11:15 (hour ${m1.hour.toFixed(2)})`);
+ok(D.sled > 2 && D.sled < 7 && !D.ob && !D.wet && D.sp < 0.1, `the sled is by the sign on the landing (${D.sled.toFixed(1)} m from it), on clear dry ground`);
 ok(m1.cash === 420 && m1.n === 1 && ts.some(t => /^Mehamn, 11:15/.test(t) && t.includes("$80") && /sled craned off/.test(t) && /southbound for Kjøllefjord boards here from 17:00 and sails 17:45/.test(t)), "$80 taken on arrival, the passage counted, the toast names the boat back");
 await sleep(1200); m1 = await me(); ok(m1.fade === "0" && !m1.pass, "the screen is light again");
 if (STILLS) { await hour(60); await ev(`camState.init = false; true`); await sleep(900); await still("f2_mehamn_arrived");
@@ -93,20 +98,20 @@ ok(u.use === "FERRY" && /ferry to Kjøllefjord/.test(u.hint) && /17:00/.test(u.h
 // ---- F. the southbound: short of cash with the sled, then on foot on what you have
 await hour(65.2); await ev(`GS.cash = 50; true`); await at("mehamn", 10); await clearToasts();
 u = await use();
-ok(u.use === "BOARD" && /southbound ferry for Kjøllefjord/.test(u.hint) && /17:45/.test(u.hint) && u.hint.includes("$80"), "17:12 at Mehamn: BOARD, the southbound, $80 with the sled");
+ok(u.use === "FARE" && /southbound ferry for Kjøllefjord/.test(u.hint) && /17:45/.test(u.hint) && u.hint.includes("$80"), "17:12 at Mehamn: FARE, the southbound, $80 with the sled");
 await tap("KeyE"); ts = await toasts(); m1 = await me();
 ok(ts.some(t => /With the sled it is \$80 and you have \$50/.test(t) && /On foot it is \$35/.test(t)) && !m1.armed && !m1.pass && m1.cash === 50, "$50 with the sled by the sign: refused, and told what a foot passenger pays");
 await ev(`(() => { const p = TLXF.ports().mehamn; P.x = p.x - p.sea[0] * 70; P.z = p.z - p.sea[1] * 70; P.y = surf(P.x, P.z) + 0.3; GS.cash = 20; return 1; })()`); await sleep(300); await clearToasts();
 u = await use(); const sled0 = await J(`({ x: P.x, z: P.z })`);
-ok(u.use === "BOARD" && u.hint.includes("$35") && !/with the sled/.test(u.hint), "the sled 70 m off: $35, on foot");
+ok(u.use === "FARE" && u.hint.includes("$35") && !/with the sled/.test(u.hint), "the sled 70 m off: $35, on foot");
 await tap("KeyE"); ts = await toasts();
 ok(ts.some(t => /\$35 on foot/.test(t) && /your sled stays here/.test(t)), "the quote says the sled stays");
-await clearToasts(); await tap("KeyE"); await sleep(200);
+await clearToasts(); await ev(`TLXF.board("mehamn")`); await sleep(200);
 ok((await me()).pass && await waitPass(), "$20 in the pocket at Mehamn, on foot: taken aboard all the same");
 ts = await toasts(); m1 = await me();
-const F = await J(`(() => { const p = TLXF.ports().quay; return { d: Math.hypot(FOOT.x - p.x, FOOT.z - p.z), sx: P.x, sz: P.z, ship: steamerAt(GS.hour).s }; })()`);
+const F = await J(`(() => { const p = TLXF.ports().quay; return { d: 0, sx: P.x, sz: P.z, ship: steamerAt(GS.hour).s }; })()`);
 console.log("back:", JSON.stringify(m1), JSON.stringify(F), ts.join(" | ").slice(0, 260));
-ok(F.d < 1.5 && near(m1.hour, 67.75, 0.02) && F.ship === "in", "you step onto the Kjøllefjord pier at 19:45 with the ship alongside");
+ok((await gtop("quay")) < 0.3 && near(m1.hour, 67.75, 0.02) && F.ship === "in", "you stand at the head of her gangway at Kjøllefjord at 19:45 with the ship alongside");
 ok(m1.cash === 0 && m1.n === 2 && ts.some(t => /^Kjøllefjord, 19:45/.test(t) && t.includes("$20") && /all you had on you/.test(t)), "the purser took the $20 you had; two passages counted");
 ok(near(F.sx, sled0.x, 0.5) && near(F.sz, sled0.z, 0.5), "the sled is still at Mehamn");
 
@@ -115,7 +120,7 @@ u = await use();
 ok(u.use === "FERRY", "the southbound lying at the pier is not a boat to Mehamn: FERRY, not BOARD");
 await hour(80.5); await ev(`GS.cash = 10; true`); await at("quay", 0); await clearToasts();
 u = await use(); await tap("KeyE"); ts = await toasts(); m1 = await me();
-ok(u.use === "BOARD" && ts.some(t => /The fare is \$35\. You have \$10/.test(t)) && !m1.armed && !m1.pass && m1.cash === 10, "next morning at the pier with $10: refused, nothing taken");
+ok(u.use === "FARE" && ts.some(t => /The fare is \$35\. You have \$10/.test(t)) && !m1.armed && !m1.pass && m1.cash === 10, "next morning at the pier with $10: refused, nothing taken");
 
 // ---- H. a cancelled call does not board
 await ev(`(() => { const c = steamerCalls(GS.hour - 2, GS.hour + 2, true).find(c => c.dir === "northbound"); c.state = "cancelled"; GS.cash = 500; return 1; })()`); await sleep(300); await clearToasts();
@@ -123,8 +128,12 @@ u = await use(); await tap("KeyE"); ts = await toasts();
 console.log("cancelled:", JSON.stringify(u), ts.join(" | ").slice(0, 260));
 ok(u.use === "FERRY" && ts.some(t => /is cancelled for weather/.test(t) && /Next ferry for Mehamn/.test(t)) && !(await me()).pass, "the call cancelled for weather: FERRY, the toast says so and names the next one");
 
-// ---- I. a pad and the touch button
+// ---- I. a pad and the touch button; with the gangways out of use the sign boards as it did (press, then press again)
 await hour(104.5); await ev(`GS.cash = 500; true`); await at("quay", 0); await clearToasts();
+await padSet({ 10: 1 }); await sleep(150); await padSet({}); ts = await toasts(); m1 = await me();
+ok(!m1.armed && ts.some(t => /Walk up the gangway to go aboard/.test(t)), "pad L3 at the sign with the gangway out: the quote, and the way aboard");
+await ev(`TLXF.gang("quay").off = true; TLXF.gang("mehamn").off = true; true`); await sleep(400); await clearToasts();
+ok((await use()).use === "BOARD" && !(await ev(`TLXF.gang("quay").out`)), "the gangways out of use: the sign reads BOARD again");
 await padSet({ 10: 1 }); await sleep(150); await padSet({}); ts = await toasts(); m1 = await me();
 ok(m1.armed && ts.some(t => /again to go aboard/.test(t)), "pad L3 at the sign: the quote");
 await sleep(8600); ok(!(await me()).armed, "the quote lapses after 8 s: a later stray press starts over");
@@ -136,11 +145,13 @@ const tp = () => ev(`(() => { const b = $("tcUse"); b.dispatchEvent(new PointerE
 await clearToasts(); await tp(); await sleep(500); ok((await me()).armed, "a tap on it quotes");
 await tp(); await sleep(250); ok((await me()).pass && await waitPass(), "a second tap goes aboard and the passage ends");
 m1 = await me(); ok(m1.cash === 465 && m1.n === 3 && near(m1.hour, 107.25, 0.02), "on foot by touch: $35, at Mehamn 11:15");
+ok(await J(`(() => { const p = TLXF.ports().mehamn; return Math.hypot(FOOT.x - p.x, FOOT.z - p.z); })()`) < 1.5, "with no gangway you land at the sign");
+await ev(`TLXF.gang("quay").off = false; TLXF.gang("mehamn").off = false; true`);
 await ev(`SET.touch = "off"; setTouchUI(); INP.dev = "kbm"; true`); await sleep(400);
 
 // ---- J. nothing under the tablet, here or at the boatyard's door
 await hour(113.2); await at("mehamn", 0);
-ok((await use()).use === "BOARD", "at Mehamn at 17:12: BOARD");
+ok((await use()).use === "FARE", "at Mehamn at 17:12: FARE");
 await ev(`TABLET.toggle(true, "map"); true`); await sleep(600);
 ok((await use()).use === null, "with the tablet up the sign's use control does nothing");
 await ev(`TABLET.toggle(false); true`); await sleep(500);
@@ -157,7 +168,7 @@ const K = await J(`(() => { const p = TLXF.ports().mehamn; return { use: footUse
 ok(K.use === null && K.grp === false && !K.ob && K.board === false && !K.pass && (await pinsOf()).length === 0, "option off: no prompt, no shelter, nothing solid, no pin, no boarding");
 await ev(`TLX.setOn("ferrypax", true); true`); await sleep(500);
 const K2 = await J(`(() => { const p = TLXF.ports().mehamn; return { use: footUse(), grp: p.grp.visible, ob: !!obNear(p.obs[0].x, p.obs[0].z, 0.5) }; })()`);
-ok(K2.use === "BOARD" && K2.grp === true && K2.ob, "option on again: the shelter and the prompt are back");
+ok(K2.use === "FARE" && K2.grp === true && K2.ob, "option on again: the shelter and the prompt are back");
 
 // ---- L. the passages are saved
 await ev(`save(); true`); await reload(); await sleep(600);

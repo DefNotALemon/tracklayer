@@ -634,16 +634,22 @@ clock) and in the Map app's corner. It's the mail, not the jobs, that brings you
 
 **The ferry as a passenger** (`tlx-ferry.js`; Settings > Options > *Ferry as a passenger*, on by
 default). She also takes you one port up the coast, to **Mehamn** on the Barents side, 3.4 km over
-the fell by sled. The **northbound** boards at the sign on the Kjøllefjord pier while she lies
+the fell by sled. The **northbound** boards at the Kjøllefjord pier while she lies
 alongside (08:15 to 09:30) and is at Mehamn about 11:15. The **southbound** boards at **Mehamn kai**,
 a landing with a waiting shelter on the shore 430 m north of the village (a plowed lane leads down
 to it, and it has a pin on the Map), from 17:00 to 17:45, and puts you on the Kjøllefjord pier at
-19:45. Walk up to the sign on foot: outside a call the use control reads FERRY and tells you the
-next sailing; during one it reads BOARD. The first press quotes the sailing and the fare, a second
-within 8 seconds goes aboard. **$35** a head; your sled goes as deck cargo for **$45** more if it is
+19:45. You go aboard **by her gangway**: while she lies alongside one runs from the quay to an open
+door in her side (at Kjøllefjord a near-level bridge from the slab to her deckhouse, at Mehamn a
+short climb from the pier's planks to a door in her hull), and walking up it to the door is going
+aboard, on keyboard, pad or touch alike: no button. At the sign, or at the gangway's foot, the use
+control tells you the next sailing (FERRY) or, during a call, quotes the sailing and the fare
+(FARE). If she is the boat that takes nobody from here, or you are short of the fare, you are told
+so at her door and nothing is taken. **$35** a head; your sled goes as deck cargo for **$45** more if it is
 parked within 40 m of the sign (what it tows and carries comes with it). A truck or a boat stays
-behind. The screen goes dark, the clock runs on to her arrival, and you are stood at the other port
-with the sled beside you; the fare is taken on arrival. Delays move the times, a cancelled call
+behind. The screen goes dark, the clock runs on to her arrival, and you stand at the head of her
+gangway at the other port, looking down it: walk down and you have landed. The sled is craned off
+by the sign; the fare is taken on arrival. If she sails while you are standing on the gangway you
+are waved back to its foot. Delays move the times, a cancelled call
 doesn't sail, and a foot passenger at Mehamn is never left behind for want of cash.
 Mehamn kai has a **timber pier** running 64 m out from the landing into the inlet, and the ferry
 herself is there to see: she comes up the inlet bow first, swings round where it is wide, backs down
@@ -652,8 +658,8 @@ window) and northbound from 11:15 to 11:45 (so a passenger from Kjøllefjord ste
 then leaves bow first with a wake behind her. Near Mehamn a line tells you when she is alongside and
 when she casts off, and you hear her horn. You can walk the pier out to its head (a ramp leads up
 onto the planks; a red and white boom at the waterline leaves a gap for people, sleds and trucks
-stay ashore); boarding is still from the sign. A cancelled call does not come, a late one comes
-late. With the option off there is no ship; the pier stays.
+stay ashore). A cancelled call does not come, a late one comes
+late. With the option off there is no ship and no gangway; the pier stays.
 
 **Hunger and thirst** are two more stats (0-100, both start full). They drain slowly with game time (about 90 and 60
 minutes from full to empty, so a delivery run never feels like a survival game) and refill at the quay and the garage the

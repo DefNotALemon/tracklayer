@@ -13734,7 +13734,7 @@ function buildTown() {
     bx(Q, 0.2, 0.2, 9, metal, 12, qy + 6.9, 18.4);
     for (let u = -4; u <= 20; u += 4) for (let v = -29; v <= 29; v += 4) {
       const wx = qx + u * Math.cos(-qa) + v * Math.sin(-qa), wz = qz - u * Math.sin(-qa) + v * Math.cos(-qa);
-      if (u > 14 || Math.abs(v + 20) < 8 && u < 7) addOb({ x: wx, z: wz, r: 2.2, top: u > 14 ? qy + 0.4 : 1e9, ax: -qa });   // ax: flat faces (footStep wall slide)
+      if (u > 14 || Math.abs(v + 20) < 8 && u < 7) { const o = { x: wx, z: wz, r: 2.2, top: u > 14 ? qy + 0.4 : 1e9, ax: -qa }; addOb(o); if (u > 14) (QUAY.edge = QUAY.edge || []).push({ o, u, v }); }   // ax: flat faces (footStep wall slide); QUAY.edge: the seaward rows, which the ferry's gangway opens a way through while it is out (tlx-ferry.js, 14.5a2b)
     }
     // the coastal ferry, alongside: black hull with a red boot-top, white decks in tiers, the bridge, a black-and-red
     // funnel, orange lifeboats. Nav lights and the masthead are fog-free sprites so you see her in the fjord at night.

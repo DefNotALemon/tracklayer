@@ -126,12 +126,12 @@ const tq = await toasts(); ok((await ev(`TLXF.shipAt().s`)) === "in" && !tq.some
 
 // ---- H. a northbound passenger steps off beside her
 await ev(`GS.cash = 500; true`); await hour(56.5); await at("quay", 0); await clearToasts();
-await ev(`TLXF.press("quay")`); await sleep(300); await ev(`TLXF.press("quay")`); await sleep(200);
+await ev(`TLXF.board("quay")`); await sleep(200);   // by her gangway since 14.5a2b (x14_gangway.mjs walks it)
 ok(await ev(`!!TLXF.pass()`) && await waitPass(), "aboard the northbound at the Kjøllefjord pier; the passage ends");
 await sleep(900); s = await ship();
-const H = await J(`(() => { const m = TLXF.ports().mehamn, sh = TLXF.ship(); return { d: Math.hypot(FOOT.x - m.x, FOOT.z - m.z), ship: Math.hypot(FOOT.x - sh.position.x, FOOT.z - sh.position.z), cash: GS.cash }; })()`);
+const H = await J(`(() => { const m = TLXF.ports().mehamn, sh = TLXF.ship(); const G = TLXF.gang("mehamn"); return { d: Math.hypot(FOOT.x - (G.ox + G.dx * (G.len - 0.5)), FOOT.z - (G.oz + G.dz * (G.len - 0.5))), ship: Math.hypot(FOOT.x - sh.position.x, FOOT.z - sh.position.z), cash: GS.cash }; })()`);
 console.log("landed:", JSON.stringify(s), JSON.stringify(H));
-ok(H.d < 1.5 && s.s === "in" && s.vis && s.d < 0.5 && H.ship < 110 && near(s.hour, 59.25, 0.05) && H.cash === 465, `at Mehamn 11:15 on the landing with the ship at the pier, ${H.ship.toFixed(0)} m from you`);
+ok(H.d < 1.5 && s.s === "in" && s.vis && s.d < 0.5 && H.ship < 110 && near(s.hour, 59.25, 0.05) && H.cash === 465, `at Mehamn 11:15 at the head of her gangway with the ship at the pier, ${H.ship.toFixed(0)} m from her middle`);
 ok((await toasts()).some(m => /^Mehamn, 11:15/.test(m) && /She lies at the pier here until 11:45/.test(m)), "and the arrival line says she lies at the pier until 11:45");
 
 // ---- I. the option off hides her; the pier stays

@@ -23,7 +23,9 @@
 // Saved: x.sys.ferry { n } (passages made). Off = no prompt, no shelter, no pin (the plowed lane stays).
 //
 // Since 14.5a2a the ship is SEEN at Mehamn: a timber pier off the landing and the steamer herself alongside it during
-// her calls there (block comment "the ship at Mehamn" below). Boarding is still from the sign (the gangway is 14.5a2b).
+// her calls there (block comment "the ship at Mehamn" below). Since 14.5a2b you go aboard by her GANGWAY at both ports
+// (block comment "the gangway"): walking up it to her door is going aboard, a passage ends at the top of the other
+// port's, and the sign's use control only tells the times and the fare. A port with no gangway boards from the sign.
 (() => {
 "use strict";
 if (!window.TLX || !TLX.register) return;
@@ -77,11 +79,11 @@ function timetable(port) {
 }
 function press(port) {
   const why = block(port); if (why) { api.toast(why, status(port).now ? "warn" : "info"); ARM = null; return false; }
-  const now = performance.now();
-  if (ARM && ARM.port === port && now < ARM.until) { ARM = null; return board(port); }
+  const now = performance.now(), walk = gangOut(port);                          // her gangway is out: the sign quotes, your feet do the rest
+  if (!walk && ARM && ARM.port === port && now < ARM.until) { ARM = null; return board(port); }
   const st = status(port), f = fareOf(port), d = other(port).name, t = api.fmtTime;
-  ARM = { port, until: now + PAX.arm * 1000 };
-  api.toast(`${port.dir[0].toUpperCase() + port.dir.slice(1)} ferry: sails ${t(st.now.dep)}, ${d} about ${t(st.now.arr)}. ${f.sled ? `${cash(PAX.fare)} for you and ${cash(PAX.sled)} for the sled on deck: ${cash(f.fare)}` : `${cash(f.fare)} on foot${api.veh.cur ? "; what you drove here stays here" : "; your sled stays here (bring it within " + PAX.sledR + " m of the sign to ship it)"}`}, paid on arrival. ${api.btn("use")} again to go aboard.`, "info");
+  ARM = walk ? null : { port, until: now + PAX.arm * 1000 };
+  api.toast(`${port.dir[0].toUpperCase() + port.dir.slice(1)} ferry: sails ${t(st.now.dep)}, ${d} about ${t(st.now.arr)}. ${f.sled ? `${cash(PAX.fare)} for you and ${cash(PAX.sled)} for the sled on deck: ${cash(f.fare)}` : `${cash(f.fare)} on foot${api.veh.cur ? "; what you drove here stays here" : "; your sled stays here (bring it within " + PAX.sledR + " m of the sign to ship it)"}`}, paid on arrival. ${walk ? "Walk up the gangway to go aboard." : api.btn("use") + " again to go aboard."}`, "info");
   return true;
 }
 function fadeEl() {
@@ -91,7 +93,7 @@ function fadeEl() {
 function board(port) {
   const why = block(port); if (why) { api.toast(why, "warn"); return false; }
   const st = status(port), f = fareOf(port);
-  PASS = { from: port, to: other(port), arr: st.now.arr, dep: st.now.dep, sled: f.sled, fare: f.fare, t: performance.now(), last: 0 };
+  PASS = { from: port, to: other(port), arr: st.now.arr, dep: st.now.dep, sled: f.sled, fare: f.fare, t: performance.now(), last: 0, x: api.FOOT.x, z: api.FOOT.z };   // x, z: where you went aboard (the gangway's head, or the sign)
   api.FOOT.sp = 0; if (api.TABLET.close) api.TABLET.close();
   fadeEl().style.opacity = "1";
   return true;
@@ -111,6 +113,9 @@ function arrive() {
   const p = PASS, to = p.to, GS = api.GS, F = api.FOOT, P = api.P, W = api.world, st = S();
   GS.hour = Math.max(GS.hour, p.arr);
   F.x = to.x; F.z = to.z; F.yaw = to.yaw; F.sp = 0; F.y = W.surf(F.x, F.z);
+  // she is alongside with her gangway out: you stand at its head, in her door, looking down it (no gangway: at the sign)
+  const G = to.gang; let walked = false;
+  if (G) { gangSync(); if (G.out) { const s = G.len - 0.5; F.x = G.ox + G.dx * s; F.z = G.oz + G.dz * s; F.yaw = Math.atan2(-G.dx, -G.dz); F.y = G.y0 + G.rise * s / G.len; G.armed = false; walked = true; } }
   let shipped = false;
   if (p.sled && !api.veh.cur) {
     const s = sledSpot(to);
@@ -121,7 +126,7 @@ function arrive() {
   api.recenter(F.x, F.z, true); api.camState.init = false; api.camState.yaw = F.yaw;
   const back = status(to).next, t = api.fmtTime;
   const lie = to === M && BERTH && !NOSHIP ? shipAt() : null;
-  api.toast(`${to.name}, ${t(GS.hour)}. ${cash(paid)} for the passage${shipped ? ", the sled craned off beside you" : ""}${paid < fare ? " (all you had on you: the purser let it go)" : ""}. ${back ? `The ${to.dir} for ${p.from.name} boards here from ${t(back.open)} and sails ${t(back.dep)}.` : ""}${lie && lie.s === "in" ? ` She lies at the pier here until ${t(lie.till)}.` : ""}`, "good");
+  api.toast(`${to.name}, ${t(GS.hour)}. ${cash(paid)} for the passage${shipped ? walked ? `, the sled craned off by the sign on the ${to === Q ? "quay" : "landing"}` : ", the sled craned off beside you" : ""}${paid < fare ? " (all you had on you: the purser let it go)" : ""}. ${back ? `The ${to.dir} for ${p.from.name} boards here from ${t(back.open)} and sails ${t(back.dep)}.` : ""}${lie && lie.s === "in" ? ` She lies at the pier here until ${t(lie.till)}.` : ""}`, "good");
   api.save(); if (api.TABLET.refresh) api.TABLET.refresh();
   endPass();
 }
@@ -129,11 +134,12 @@ function tick(dt) {
   if (!api) return;
   if (M && M.grp) { const v = on(); if (M.grp.visible !== v) { M.grp.visible = v; if (Q.grp) Q.grp.visible = v; for (const o of M.obs) v ? api.world.addOb(o) : api.world.dropOb(o); } }
   shipTick(dt);
+  gangTick();
   if (ARM && performance.now() > ARM.until) ARM = null;
   if (!PASS) return;
   const GS = api.GS, now = performance.now();
   if (GS.dead || !api.FOOT.on) { endPass(); return; }                           // something else took the player: no passage, no fare
-  api.FOOT.sp = 0; api.FOOT.x = PASS.from.x; api.FOOT.z = PASS.from.z;
+  api.FOOT.sp = 0; api.FOOT.x = PASS.x; api.FOOT.z = PASS.z;
   if (now - PASS.t < PAX.darkMs || now - PASS.last < PAX.stepMs) return;
   PASS.last = now;
   if (GS.hour < PASS.arr - 1e-6) { GS.hour = Math.min(PASS.arr, GS.hour + PAX.step); return; }
@@ -242,7 +248,7 @@ function pierFloor(x, z) {
   const q = pierLocal(x, z);
   return q.w > PIER.w0 && q.w < PIER.w1 - 0.1 && Math.abs(q.u - SHIP.pu) < SHIP.wid / 2 - 0.22 ? PIER.y : null;
 }
-function floorAt(x, z) { const y = pierFloor(x, z); return y !== null ? y : PREVFLOOR ? PREVFLOOR(x, z) : null; }
+function floorAt(x, z) { let y = gangFloor(x, z); if (y === null) y = pierFloor(x, z); return y !== null ? y : PREVFLOOR ? PREVFLOOR(x, z) : null; }
 // where the pier goes and where she lies: the first berth along it whose whole hull (and a margin) is over the sea
 function sitePier(p) {
   const W = api.world, [dx, dz] = p.sea, ex = dz, ez = -dx, yG = W.groundAt(p.x, p.z);
@@ -383,16 +389,122 @@ function shipTick(dt) {
     if (api.emit && SMT > (st.s === "in" ? 0.5 : 0.2) && Math.hypot(me.x - q.x, me.z - q.z) < 1600) { SMT = 0; api.emit(q.x - Math.sin(q.yaw) * 8, 19, q.z - Math.cos(q.yaw) * 8, 0, 2, 0, 0.8, 6); }
   }
   const prev = SPREV; SPREV = st.s;
-  if (prev === null || prev === st.s || (api.started && !api.started())) return;
+  if (prev === null || prev === st.s || !on() || (api.started && !api.started())) return;   // (the option switched off mid-call is not her casting off)
   const me = api.FOOT.on ? api.FOOT : api.P, near = Math.hypot(me.x - M.x, me.z - M.z) < SHIP.hear;
-  if (st.s === "in") { horn(BERTH.x, BERTH.z); if (near) api.toast(`The ${st.c.dir} ferry is alongside at Mehamn until ${api.fmtTime(st.till)}.${st.c.dir === "southbound" ? " She boards for Kjøllefjord at the sign on the landing." : ""}`); }
+  if (st.s === "in") { horn(BERTH.x, BERTH.z); if (near) api.toast(`The ${st.c.dir} ferry is alongside at Mehamn until ${api.fmtTime(st.till)}.${st.c.dir === "southbound" ? " She boards for Kjøllefjord " + (M.gang ? "by the gangway on the pier." : "at the sign on the landing.") : ""}`); }
   else if (prev === "in") { horn(BERTH.x, BERTH.z); if (near) api.toast("The ferry's cast off from Mehamn."); }
 }
+/* ---- the gangway (14.5a2b) ----
+   While she lies alongside, a gangway runs from the quay to a door in her side, at both ports, and going aboard is
+   walking up it: no button. At KJØLLEFJORD the slab stands 8.9 m over the sea, level with her upper deck, so the
+   gangway is a near-level bridge from the slab (its foot 1.4 m in from the edge: the sea wall that stops a walker
+   begins before the concrete ends) over the 2 m gap and her promenade to a door in the deckhouse;
+   at MEHAMN it climbs a little from the pier's planks across the gap to a shell door in her hull. Each is a floor
+   (gangFloor, asked before the pier's in floorAt; beside it is the sea wall) and is out only while she is "in" at
+   that port and the option is on. The slab's seaward edge is closed to walkers by two rows of big circles
+   (QUAY.edge) and her hull by its own: while the gangway is out the ones in its way are taken out (G.drop) and small
+   ones along its rails put in (G.obs), so the only new ground is the gangway itself; when it comes in they go back.
+   BOARDING (gangTick): step onto it from the foot (that arms it), walk to within GANG.top of her door, and you are
+   aboard if block() has no objection; if it has (short of cash, or she is the boat that takes nobody from here) it is
+   said once and you must go back down to try again. A passage ENDS at the head of the other port's gangway, facing
+   down it (arrive), not armed: walking off is all there is to do. If she sails while you stand on it you are waved
+   back to its foot. No ship built at Mehamn, or no QUAY.edge from the base game: that port has no gangway and its
+   sign boards as in 14.5a. */
+const GANG = { half: 0.62, top: 0.8, arm: 0.45, near: 3.4, qv: -5, qu0: 19.6, qrise: 0.12, mrise: 0.25, mroot: 1.2, doorH: 1.95 };
+const gangOut = port => !!(port && port.gang && port.gang.out);
+function gangLocal(G, x, z) { const rx = x - G.ox, rz = z - G.oz; return { s: rx * G.dx + rz * G.dz, c: rx * G.dz - rz * G.dx }; }
+function gangFloor(x, z) {
+  for (const p of [Q, M]) { const G = p && p.gang; if (!G || !G.out) continue; const q = gangLocal(G, x, z); if (q.s >= 0 && q.s < G.len && Math.abs(q.c) < GANG.half) return G.y0 + G.rise * q.s / G.len; }
+  return null;
+}
+// Kjøllefjord: from the slab's edge to the deckhouse wall, in line with one of her hull's circles and clear of her lifeboats
+function siteGangQuay(p) {
+  const q = api.steamer.quay(), sh = api.steamer.mesh && api.steamer.mesh(); if (!q || !q.edge || !sh || !sh.userData.obs) return null;
+  const c = Math.cos(q.qa), s = Math.sin(q.qa), uv = (x, z) => { const dx = x - q.qx, dz = z - q.qz; return [dx * c + dz * s, -dx * s + dz * c]; }, xz = (u, v) => [q.qx + c * u - s * v, q.qz + s * u + c * v];
+  const hull = sh.userData.obs.map(o => ({ o, uv: uv(o.x, o.z) })), umin = Math.min(...hull.map(h => h.uv[0]));
+  const h0 = hull.filter(h => h.uv[0] < umin + 0.5).sort((a, b) => Math.abs(a.uv[1] - GANG.qv) - Math.abs(b.uv[1] - GANG.qv))[0]; if (!h0) return null;
+  const v0 = h0.uv[1], u0 = GANG.qu0, u1 = umin + 0.6, [ox, oz] = xz(u0, v0);                  // u0: its foot, on the slab short of where the sea wall begins; u1: the deckhouse's wall (5.4 m off her centre line)
+  const G = { port: p, ox, oz, dx: c, dz: s, len: u1 - u0, y0: q.qy + 0.05, rise: GANG.qrise, ap: 0, white: true, out: false, armed: false, drop: [], obs: [] };
+  for (const e of q.edge) if (Math.abs(e.v - v0) < 3.4) G.drop.push(e.o);
+  G.drop.push(h0.o);
+  for (let u = u0 + 0.3; u < 22.2; u += 0.5) for (const sd of [-1, 1]) { const [x, z] = xz(u, v0 + sd * 1.28); G.obs.push({ x, z, r: 0.3, top: 1e9 }); }   // the rails, where the slab ends and the drop begins
+  return G;
+}
+// Mehamn: from the pier's planks across the gap to her hull, midway between two bollards aft of midships
+function siteGangMehamn(p) {
+  const P0 = PIER, B = BERTH; if (!P0 || !B || !P0.bol || P0.bol.length < 2) return null;
+  let wg = null; for (let i = 0; i + 1 < P0.bol.length; i++) { const w = (P0.bol[i] + P0.bol[i + 1]) / 2; if (w > B.w - SHIP.aft + 6 && w < P0.w1 - 4 && (wg === null || Math.abs(w - (B.w - 20)) < Math.abs(wg - (B.w - 20)))) wg = w; }
+  if (wg === null) return null;
+  const sd = B.sd, ua = SHIP.pu + sd * GANG.mroot, ub = B.uc - sd * (SHIP.beam / 2 - 0.2), [ox, oz] = pierAt(ua, wg);
+  return { port: p, ox, oz, dx: P0.ex * sd, dz: P0.ez * sd, len: Math.abs(ub - ua), y0: P0.y, rise: GANG.mrise, ap: 0, skin: 0.2, white: false, out: false, armed: false, drop: [], obs: [] };
+}
+function buildGang(G) {
+  const { box, cyl, std } = api.mesh, len = G.len, th = Math.atan2(G.rise, len), L = Math.hypot(len, G.rise), hw = 0.7;
+  const alu = std(0x9ea4aa, 0.45, 0.6), tread = std(0x2b2e31, 0.9, 0.1), cloth = std(0x1d3350, 0.95, 0), hem = std(0xdfe3e6, 0.9, 0), rub = std(0x141516, 0.9, 0);
+  const g = new T.Group(); g.position.set(G.ox, G.y0, G.oz); g.rotation.set(0, Math.atan2(G.dx, G.dz), 0); g.visible = false; api.scene.add(g);   // local +z up the gangway
+  box(1.36, 0.03, G.ap + 0.5, tread, 0, 0.012, 0.1 - G.ap / 2, 0, 0, 0, g);                                    // the toe plate on the quay
+  const R = new T.Group(); R.rotation.x = -th; g.add(R);
+  box(1.3, 0.035, L, tread, 0, -0.005, L / 2, 0, 0, 0, R).receiveShadow = true;
+  for (let z = 0.2; z < L - 0.1; z += 0.3) box(1.26, 0.018, 0.035, alu, 0, 0.02, z, 0, 0, 0, R).castShadow = false;   // cleats
+  for (const sd of [-1, 1]) {
+    box(0.07, 0.24, L + 0.1, alu, sd * hw, -0.06, L / 2, 0, 0, 0, R);                                           // the side beams
+    const n = Math.max(2, Math.ceil((L - 0.2) / 0.95));
+    for (let i = 0; i <= n; i++) cyl(0.02, 0.02, 1.08, alu, sd * hw, 0.54, 0.1 + i * (L - 0.2) / n, 0, 0, 0, R, 6).castShadow = false;
+    for (const y of [1.08, 0.56]) cyl(0.024, 0.024, L, alu, sd * hw, y, L / 2, Math.PI / 2, 0, 0, R, 6).castShadow = false;   // hand rail and knee rail
+    box(0.014, 0.44, L - 0.3, cloth, sd * (hw + 0.012), 0.33, L / 2, 0, 0, 0, R);                               // the canvas dodger laced to the rails
+    box(0.016, 0.05, L - 0.3, hem, sd * (hw + 0.013), 0.53, L / 2, 0, 0, 0, R).castShadow = false;
+    cyl(0.09, 0.09, 0.06, rub, sd * (hw + 0.08), 0.085, 0.16, 0, 0, Math.PI / 2, R, 10);                        // the wheels it rides the quay on
+  }
+  for (let z = 0.45; z < L; z += 0.9) box(1.4, 0.06, 0.06, alu, 0, -0.13, z, 0, 0, 0, R).castShadow = false;
+  G.grp = g;
+  // her door, open: a dark way in with the light of the passage behind it, the steel leaf swung back against her side
+  const d = new T.Group(), yS = G.y0 + G.rise, sD = len - (G.skin || 0) - 0.06; d.position.set(G.ox + G.dx * sD, yS, G.oz + G.dz * sD);   // on her side's surface (the floor runs G.skin m into the doorway)
+  d.rotation.set(0, Math.atan2(-G.dx, -G.dz), 0); d.visible = false; api.scene.add(d);   // local +z: out of her side
+  const skin = std(G.white ? 0xe8e4dc : 0x1c2126, 1, 0), trim = std(0xe8e4dc, 0.6, 0), dark = std(0x0d0f11, 1, 0), rail = std(0x6b4a2e, 0.7, 0), H = GANG.doorH;   // skin: her own paint (KIT.white / KIT.hull)
+  const glowM = new T.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffd58a, emissiveIntensity: 0.6, roughness: 0.6 }), inM = new T.MeshStandardMaterial({ color: 0x1b1713, emissive: 0xffc98a, emissiveIntensity: 0.05, roughness: 1 });
+  { const ph = H + (G.white ? 0.5 : 0.04); box(3.1, ph, 0.17, skin, 0.35, ph / 2 + 0.02, 0.0, 0, 0, 0, d).castShadow = false; }   // the plate the door is cut in (it covers the windows behind; on the hull it stops under her white strake)
+  box(1.3, H, 0.02, inM, 0, H / 2, 0.09, 0, 0, 0, d).castShadow = false;                                        // the passage inside: dim by day, lit at night
+  box(1.3, 0.05, 0.02, rail, 0, 0.95, 0.095, 0, 0, 0, d).castShadow = false; box(1.3, 0.12, 0.02, dark, 0, 0.06, 0.095, 0, 0, 0, d).castShadow = false;   // its hand rail and skirting
+  const glow = box(0.5, 0.07, 0.02, glowM, 0, H - 0.1, 0.1, 0, 0, 0, d); glow.castShadow = false;                // the lamp over the way in
+  glow.onBeforeRender = () => { const n = 1 - api.dayFactor(); glowM.emissiveIntensity = 0.6 + 1.0 * n; inM.emissiveIntensity = 0.05 + 0.32 * n; };
+  for (const sx of [-0.7, 0.7]) box(0.1, H + 0.1, 0.06, trim, sx, H / 2 + 0.05, 0.11, 0, 0, 0, d).castShadow = false;
+  box(1.5, 0.1, 0.06, trim, 0, H + 0.05, 0.11, 0, 0, 0, d).castShadow = false; box(1.5, 0.06, 0.3, alu, 0, -0.03, 0.2, 0, 0, 0, d);   // lintel, sill
+  box(1.2, H, 0.05, trim, 1.42, H / 2, 0.13, 0, 0, 0, d); cyl(0.14, 0.14, 0.02, dark, 1.42, H * 0.72, 0.165, Math.PI / 2, 0, 0, d, 12).castShadow = false;   // the leaf, and its port
+  box(0.05, 0.3, 0.04, alu, 0.9, H * 0.5, 0.17, 0, 0, 0, d).castShadow = false;
+  G.door = d;
+}
+function gangWant(p) { if (!on() || !p.gang || p.gang.off) return false; return p === Q ? api.steamer.at(api.GS.hour).s === "in" : !!(SHP && !NOSHIP && shipAt().s === "in"); }
+function gangSet(G, v) {
+  if (G.out === v) return;
+  const W = api.world; G.out = v; G.armed = false; G.grp.visible = v; G.door.visible = v;
+  for (const o of G.drop) v ? W.dropOb(o) : W.addOb(o);
+  for (const o of G.obs) v ? W.addOb(o) : W.dropOb(o);
+}
+function gangSync() { for (const p of [Q, M]) if (p && p.gang) gangSet(p.gang, gangWant(p)); }
+function gangTick() {
+  const F = api.FOOT;
+  for (const p of [Q, M]) {
+    const G = p && p.gang; if (!G) continue;
+    const want = gangWant(p), me = F.on && !PASS ? gangLocal(G, F.x, F.z) : null, onIt = !!me && me.s > -0.3 && me.s < G.len + 0.3 && Math.abs(me.c) < GANG.half + 0.15;
+    if (G.out && !want && onIt && me.s > 0.2) {                                // she is going and you are on it: back to its foot
+      F.x = G.ox - G.dx * 0.7; F.z = G.oz - G.dz * 0.7; F.y = G.y0; F.sp = 0;
+      if (api.started && api.started()) api.toast(`The gangway is coming in: you are waved back onto the ${p === Q ? "quay" : "pier"}.`, "warn");
+    }
+    gangSet(G, want);
+    if (!G.out || !onIt) { G.armed = false; continue; }
+    if (me.s < G.len * GANG.arm) { G.armed = true; continue; }
+    if (!G.armed || me.s < G.len - GANG.top) continue;
+    G.armed = false;                                                            // at her door, having walked up from the foot
+    const why = block(p); if (why) api.toast(why, status(p).now ? "warn" : "info"); else board(p);
+  }
+}
+const gangNear = (G, x, z) => { if (!G || !G.out) return false; const q = gangLocal(G, x, z); return Math.hypot(x - G.ox, z - G.oz) < GANG.near || (q.s > -0.3 && q.s < G.len && Math.abs(q.c) < GANG.half + 0.15); };
 const PROV = {
   use() {
     if (!on() || !idle()) return null;
-    const F = api.FOOT, port = portAt(F.x, F.z); if (!port) return null;
+    const F = api.FOOT, port = portAt(F.x, F.z) || ports().find(p => gangNear(p.gang, F.x, F.z)) || null; if (!port) return null;
     const st = status(port), d = other(port).name;
+    if (st.now && gangOut(port)) { const f = fareOf(port); return { label: "FARE", hint: () => api.keyHint("use", `fare · ${port.dir} ferry for ${d}, sails ${api.fmtTime(st.now.dep)} · ${cash(f.fare)}${f.sled ? " with the sled" : ""} · board by the gangway`), act: () => press(port) }; }
     if (st.now) { const f = fareOf(port); return { label: "BOARD", hint: () => api.keyHint("use", `board the ${port.dir} ferry for ${d} · sails ${api.fmtTime(st.now.dep)} · ${cash(f.fare)}${f.sled ? " with the sled" : ""}`), act: () => press(port) }; }
     return { label: "FERRY", hint: () => api.keyHint("use", `ferry to ${d}${st.next ? " · boards " + api.fmtTime(st.next.open) : ""}`), act: () => { api.toast(timetable(port), "info"); } };
   }
@@ -404,11 +516,15 @@ function init(a) {
   if (!Q) return;
   // the pier and the ship at Mehamn (14.5a2a): a fault here leaves the landing as it was
   try { if (sitePier(M)) { buildPier(); if (a.veh && a.veh.floor !== floorAt) { PREVFLOOR = a.veh.floor || null; a.veh.floor = floorAt; } } } catch (e) { console.error("TLX ferry pier", e); if (!(PIER && PIER.grp)) PIER = null; }
+  // the gangways (14.5a2b): a fault here leaves that port boarding from its sign
+  for (const [p, site] of [[Q, siteGangQuay], [M, siteGangMehamn]]) { try { const G = site(p); if (G) { buildGang(G); p.gang = G; } } catch (e) { console.error("TLX ferry gangway", e); p.gang = null; } }
+  if (!PREVFLOOR && a.veh && a.veh.floor !== floorAt) { PREVFLOOR = a.veh.floor || null; a.veh.floor = floorAt; }   // no pier: the gangway is still a floor
   if (!a.footx.includes(PROV)) a.footx.push(PROV);
   if (a.TABLET.addLayer && !PINNED) { PINNED = true; a.TABLET.addLayer("marks", () => on() ? [{ x: M.x, z: M.z, name: "MEHAMN KAI · FERRY", glyph: "F", col: "#9fc4e8" }] : []); }
 }
 TLX.register({ id: "ferry", v: 1, state0: () => ({ n: 0 }), migrate: st => st, init, tick });
 if (TLX.option) TLX.option({ id: "ferrypax", name: "Ferry as a passenger", hint: "The coastal ferry takes you (and your sled, as deck cargo) between Kjøllefjord and Mehamn for a fare: northbound from the pier in the morning, southbound from Mehamn's landing in the evening. Off = she carries freight and mail only." });
 window.TLXF = { PAX, ports: () => ({ quay: Q, mehamn: M }), sailings: (id, H) => sailings(id === "mehamn" ? M : Q, H === undefined ? api.GS.hour : H).map(s => ({ open: s.open, dep: s.dep, arr: s.arr, cancelled: s.cancelled, delay: s.delay })), status: id => status(id === "mehamn" ? M : Q), timetable: id => timetable(id === "mehamn" ? M : Q), fareOf: id => fareOf(id === "mehamn" ? M : Q), block: id => block(id === "mehamn" ? M : Q), press: id => press(id === "mehamn" ? M : Q), board: id => board(id === "mehamn" ? M : Q), pass: () => PASS, armed: () => !!ARM, on,
-  SHIP, pier: () => PIER, berth: () => BERTH, ship: () => SHP, lines: () => LINES, shipAt, shipPose: st => shipPose(st || shipAt()), pierFloor, pierAt };
+  SHIP, pier: () => PIER, berth: () => BERTH, ship: () => SHP, lines: () => LINES, shipAt, shipPose: st => shipPose(st || shipAt()), pierFloor, pierAt,
+  GANG, gang: id => (id === "mehamn" ? M : Q) ? (id === "mehamn" ? M : Q).gang || null : null, gangFloor };
 })();
