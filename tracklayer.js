@@ -1373,6 +1373,7 @@ function windowCharts() {                                                // the 
   MELT.moved = true;
 }
 function windowTell(dcx, dcz) {                                          // 16.3b2a: the tlx files' own pictures of the square
+  propsSync();                                                           /* the rocks by chunk: the chunks left are dropped, the new ones queued (16.3b3a) */
   for (const f of WIN.fns) { try { f({ x: WO.x, z: WO.z }, dcx, dcz); } catch (e) { console.error("onWindow", e); } }
 }
 /* ---- the trigger in play and the staged move (16.3b2b1) ----
@@ -1583,6 +1584,7 @@ function windowJump() {
 function windowTick() {
   if (!RG.stream) return;
   skirtTick();
+  propsTick();                                                           /* a queued chunk's rocks, one chunk a frame (16.3b3a) */
   if (WIN.auto && !WIN.hold && windowJump()) return;
   let J = WIN.job;
   if (!J) {
@@ -2004,8 +2006,8 @@ function buildProps() {
   const rockGeo = paint(new THREE.IcosahedronGeometry(1, 0), (x, y, z, ny) => ny > 0.45 ? [0.9, 0.93, 0.98] : [0.32, 0.31, 0.33]);
   rockGeo.computeVertexNormals();
   const rocks = [];
-  for (let n = 0; n < 400000 && rocks.length < 6500; n++) {
-    const x = WO.x + (rnd() * 2 - 1) * (HALF - 60), z = WO.z + (rnd() * 2 - 1) * (HALF - 60);   /* round the window as it booted (16.3b2a; + 0 on the Nordkinn); per-chunk props are 16.3b3 */
+  for (let n = 0; !RG.stream && n < 400000 && rocks.length < 6500; n++) {   /* a streamed land's rocks come by chunk instead (16.3b3a, propsBoot below) */
+    const x = WO.x + (rnd() * 2 - 1) * (HALF - 60), z = WO.z + (rnd() * 2 - 1) * (HALF - 60);
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z), want = h > 160 ? 0.22 : h < 6 ? 0.45 : 0.03;
     if (rnd() > want || nearSite(x, z, 24)) continue;
@@ -2019,7 +2021,7 @@ function buildProps() {
     addOb({ x, z, r: 0.95 * s, top: y + 0.66 * s, rock: true });
   });
   rm.frustumCulled = false;                                           // an InstancedMesh's culling sphere is the unit geometry's, at the origin
-  rm.castShadow = true; rm.receiveShadow = true; scene.add(rm);
+  rm.castShadow = true; rm.receiveShadow = true; if (rocks.length) scene.add(rm);
 
   // fallen logs
   const logGeo = paint(new THREE.CylinderGeometry(0.34, 0.38, 1, 8).rotateZ(Math.PI / 2), (x, y, z, ny) => ny > 0.55 ? [0.9, 0.93, 0.98] : [0.28, 0.2, 0.15]);
@@ -2037,6 +2039,101 @@ function buildProps() {
     for (let t = -0.5; t <= 0.5; t += 1 / Math.ceil(len / 0.8)) addOb({ x: x + dx * t * len, z: z + dz * t * len, r: 0.42, top: y + 0.36, log: true });
   });
   lm.castShadow = true; scene.add(lm);
+  if (RG.stream) propsBoot();                                          /* a streamed land's rocks come by chunk (16.3b3a) */
+}
+/* ---- props by chunk (16.3b3a) ----
+   In a streamed land the rocks are not one scatter round the window as it booted (that left bare fell east of the
+   booted window's edge once it moved): PROPS.chunks holds one record per 2048 m chunk the window covers, 4 x 4. A
+   chunk's column and row are floor(x / 2048), absolute, and the window's edges always lie on chunk lines.
+   A chunk's rocks come from its own seeded stream (propSeed: the land's seed and the chunk), so they are the same
+   rocks on every visit and every boot. Each of PROPS.tries tries draws ALL its numbers whether or not it is kept (a
+   try never depends on the ones before it), by buildProps' rule (22% over 160 m, 45% on the tideline, 3% between,
+   not on the sea or lake ice, 24 m clear of a site), at most PROPS.cap: the density the booted window had round the
+   proving ground's landing. Tries keep PROPS.pad = 16 m inside the chunk's edges: a node ON the window's edge line
+   has its own height and the node beside it its own snow (block comment "the window moves"), so a rock nearer than
+   that would stand at a height that depended on where the window was when its chunk came in.
+   One InstancedMesh per chunk, with its OWN copy of the 60-vertex geometry: r128 cannot dispose one of several
+   geometries that share attributes (the others' vertex array objects keep the deleted buffer), and without a
+   dispose the renderer's geometry count climbs with every chunk. Each rock is an addOb({ rock: true }) like any other.
+   propsBoot() (buildProps) builds the 16 at once. After a move windowTell calls propsSync(): the chunks the window
+   left are dropped (obstacles out of obGrid, a bucket left empty deleted, the mesh off the scene and disposed) and the
+   new ones queued, nearest the rider first; propsTick() (windowTick, outside the staged view: it reads the live
+   arrays) builds one a frame. api.world.onChunk(enter, leave): enter({ cx, cz, x, z, size }) for every chunk the
+   window holds (those already there when the listener registers too), leave before one is dropped.
+   The Nordkinn has no record here and its scatters are untouched. NOT by chunk yet: birches, pines and logs (no
+   streamed land has woods; buildProps lays them round the booted window). */
+const PROPS = { step: 2048, pad: 16, tries: 5000, cap: 1100, chunks: new Map(), queue: [], fns: [], geo: null, mat: null, built: 0, dropped: 0, rocks: 0, ms: 0, max: 0 };
+function propSeed(cx, cz) { return (Math.imul(cx | 0, 374761393) ^ Math.imul(cz | 0, 668265263) ^ Math.imul((RG.seed | 0) + 7, 1274126177)) | 0; }
+function propsWant() {                                                  // the chunks the window covers, as [cx, cz]
+  const s = PROPS.step, c0 = Math.round((WO.x - HALF) / s), r0 = Math.round((WO.z - HALF) / s), n = Math.round(WORLD / s), out = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) out.push([c0 + i, r0 + j]);
+  return out;
+}
+function propsInfo(c) { return { cx: c.cx, cz: c.cz, x: c.cx * PROPS.step, z: c.cz * PROPS.step, size: PROPS.step }; }
+function propsBuild(cx, cz) {
+  const K = PROPS, key = cx + "," + cz;
+  if (K.chunks.has(key)) return K.chunks.get(key);
+  const t0 = performance.now(), s = K.step, x0 = cx * s + K.pad, z0 = cz * s + K.pad, w = s - 2 * K.pad, rnd = mulberry32(propSeed(cx, cz));
+  if (!K.geo) {
+    K.geo = paint(new THREE.IcosahedronGeometry(1, 0), (x, y, z, ny) => ny > 0.45 ? [0.9, 0.93, 0.98] : [0.32, 0.31, 0.33]); K.geo.computeVertexNormals();
+    K.mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
+  }
+  const c = { cx, cz, key, obs: [], im: null }, list = [];
+  for (let n = 0; n < K.tries && list.length < K.cap; n++) {
+    const x = x0 + rnd() * w, z = z0 + rnd() * w, u = rnd(), sz = 0.6 + Math.pow(rnd(), 2) * 2.6, r = [rnd(), rnd(), rnd(), rnd(), rnd()];
+    const b = bioAt(x, z); if (b === 1 || b === 3) continue;
+    const h = groundAt(x, z), want = h > 160 ? 0.22 : h < 6 ? 0.45 : 0.03;
+    if (u > want || nearSite(x, z, 24)) continue;
+    list.push([x, z, sz, r]);
+  }
+  if (list.length) {
+    const g = K.geo.clone(), im = new THREE.InstancedMesh(g, K.mat, list.length);
+    const q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), m4 = new THREE.Matrix4(), eu = new THREE.Euler();
+    let mx = 0, mz = 0, lo = 1e9, hi = -1e9, rr = 0;
+    for (const t of list) { mx += t[0]; mz += t[1]; } mx /= list.length; mz /= list.length;
+    list.forEach(([x, z, sz, r], i) => {
+      const y = rockY(x, z, sz); lo = Math.min(lo, y); hi = Math.max(hi, y); rr = Math.max(rr, Math.hypot(x - mx, z - mz));
+      q.setFromEuler(eu.set((r[2] - 0.5) * 0.7, r[3] * 6.3, (r[4] - 0.5) * 0.7, "YXZ")); sc.set(sz * (0.9 + r[0] * 0.3), sz * 0.7, sz * (0.9 + r[1] * 0.3)); p.set(x, y, z);
+      m4.compose(p, q, sc); im.setMatrixAt(i, m4);
+      const o = { x, z, r: 0.95 * sz, top: y + 0.66 * sz, rock: true, y }; addOb(o); c.obs.push(o);
+    });
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, (lo + hi) / 2, mz), Math.hypot(rr + 4, (hi - lo) / 2 + 4));
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = true; scene.add(im); c.im = im;
+  }
+  K.chunks.set(key, c); K.built++; K.rocks += c.obs.length;
+  K.ms = performance.now() - t0; if (K.ms > K.max) K.max = K.ms;
+  for (const f of K.fns) if (f[0]) { try { f[0](propsInfo(c)); } catch (e) { console.error("onChunk", e); } }
+  return c;
+}
+function propsDrop(key) {
+  const K = PROPS, c = K.chunks.get(key); if (!c) return false;
+  for (const f of K.fns) if (f[1]) { try { f[1](propsInfo(c)); } catch (e) { console.error("onChunk", e); } }
+  for (const o of c.obs) { const k = obKey(o.x, o.z), a = obGrid.get(k), i = a ? a.indexOf(o) : -1; if (i >= 0) { a.splice(i, 1); if (!a.length) obGrid.delete(k); } }
+  if (c.im) { scene.remove(c.im); c.im.geometry.dispose(); if (c.im.dispose) c.im.dispose(); }
+  K.chunks.delete(key); K.dropped++; K.rocks -= c.obs.length;
+  return true;
+}
+function propsSync() {
+  if (!RG.stream) return;
+  const K = PROPS, want = propsWant(), keys = new Set(want.map(a => a[0] + "," + a[1])), w = FOOT.on ? FOOT : P, mid = K.step / 2;
+  for (const key of Array.from(K.chunks.keys())) if (!keys.has(key)) propsDrop(key);
+  K.queue = want.filter(a => !K.chunks.has(a[0] + "," + a[1])).sort((a, b) => Math.hypot(a[0] * K.step + mid - w.x, a[1] * K.step + mid - w.z) - Math.hypot(b[0] * K.step + mid - w.x, b[1] * K.step + mid - w.z));
+}
+function propsTick() {                                                  // one queued chunk a frame; a chunk the window has left again by then is skipped
+  const K = PROPS;
+  while (K.queue.length) {
+    const a = K.queue.shift(), s = K.step;
+    if (Math.abs(a[0] * s + s / 2 - WO.x) > HALF || Math.abs(a[1] * s + s / 2 - WO.z) > HALF) continue;
+    propsBuild(a[0], a[1]); return true;
+  }
+  return false;
+}
+function propsBoot() { for (const a of propsWant()) propsBuild(a[0], a[1]); }
+function onChunk(enter, leave) {
+  const f = [typeof enter === "function" ? enter : null, typeof leave === "function" ? leave : null];
+  if (!f[0] && !f[1]) return;
+  PROPS.fns.push(f);
+  if (f[0]) for (const c of PROPS.chunks.values()) { try { f[0](propsInfo(c)); } catch (e) { console.error("onChunk", e); } }
 }
 
 /* ---------------- sled + rider ---------------- */
@@ -19133,7 +19230,7 @@ function initExpansion() {
     THREE, scene, renderer, camera, GS, P, FOOT, CAL, WX, SEASON, MELT, TABLET, GFX, INT, SET, keys,
     toast, save, fmtCash, clamp, lerp, sstep, btn, INP,
     started: () => started, busy: () => SCHOOL.on, touch: () => TC.on, blackout, hospHere, tutDone: () => TUT.stage >= 99,
-    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, extent: RG.extent /* half the land's side round (0, 0); the square's own half on the Nordkinn */, stream: !!RG.stream, onWindow: fn => { if (typeof fn === "function") WIN.fns.push(fn); } /* fn({ x, z }, dcx, dcz) after the loaded square has moved (16.3b2a) */, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, gU, gV /* metres from the square's west / north edge (16.3a3c) */, clampX: (x, m) => clamp(x, WO.x - HALF + m, WO.x + HALF - m), clampZ: (z, m) => clamp(z, WO.z - HALF + m, WO.z + HALF - m) /* held m inside the square's edge */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
+    world: { id: RG.id, has: k => !!RG.build[k] /* does this land have the quay, the boards, the schools... (16.1b2b2) */, at: RG.at /* "the quay" / "the landing" */, landOn: id => { const r = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null; return r && r.on ? r.on[0].toLowerCase() + r.on.slice(1) : "in another land"; } /* "on the Nordkinn" (16.2b1) */, lat: LAT /* radians */, size: WORLD, half: HALF, extent: RG.extent /* half the land's side round (0, 0); the square's own half on the Nordkinn */, stream: !!RG.stream, onWindow: fn => { if (typeof fn === "function") WIN.fns.push(fn); } /* fn({ x, z }, dcx, dcz) after the loaded square has moved (16.3b2a) */, onChunk /* (enter, leave): a streamed land's 2048 m chunks as the window takes them in and lets them go (16.3b3a) */, origin: () => ({ x: WO.x, z: WO.z }) /* the centre of the loaded square, (0, 0) on the Nordkinn (16.3a1) */, inWorld, outWorld /* (x, z, margin): strictly inside / outside the loaded square */, gU, gV /* metres from the square's west / north edge (16.3a3c) */, clampX: (x, m) => clamp(x, WO.x - HALF + m, WO.x + HALF - m), clampZ: (z, m) => clamp(z, WO.z - HALF + m, WO.z + HALF - m) /* held m inside the square's edge */, SITES, LAKES, LOOKOUTS, depot, surf, groundAt, bioAt, isSea, isWater, slopeAt, obNear, addOb, dropOb, addYard, addLane, yardAt,
       print: { U: printU, cell: CELL, size: S, at: printAt },   /* the track print's texture (PRT): the road model draws the mud prints from it */
       farSurf: farMeshY, farPatch: farU.uPatch,   /* the far terrain's own drawn height and the fine patch's rectangle: past the patch the road kit rides on the far terrain */
       cell: CELL, depthAt, freshAt, wlvAt, rideSurf, obstaclesNear, garage: () => garageSite, pressSnow, markTrail, iceThin,
