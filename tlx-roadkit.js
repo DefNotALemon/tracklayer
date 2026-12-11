@@ -844,6 +844,7 @@ RK.add = function (spec) {
     road.markAt = s => { let m = sg[0].mark; for (let i = 1; i < sg.length; i++) if (s >= sg[i].s0) m = sg[i].mark; return m; };
   }
   if (spec.mark !== undefined) road.K = Object.assign({}, road.K, { mark: spec.mark });
+  road.plow = spec.plow || null;                              // s -> how hard the road's own lane is plowed there (0..1; plowFit)
   if (!road.pts || road.pts.length < 2) return null;
   RK.roads.push(road); RK.ready = false; return road;
 };
@@ -878,6 +879,7 @@ RK.build = function () {
     RK.stats.rings += m;
   }
   for (const nd of RK.nodes) if (!nd.dead) newPatchChunk(nd);
+  try { plowFit(); } catch (e) { console.error("TLX roadkit plowFit", e); RK.fit.err = String(e); }   // before the first drape: the chunks below are laid on the cleared ground
   RK.stats.tCh = Math.round(performance.now() - t0);
   RK.wk = RK.winterK();
   // the chunks fill lazily, nearest the player first (a few ms a frame): only the ones within 160 m are made at boot
@@ -893,7 +895,46 @@ RK.touch = function (id, s0, s1) {
     const q0 = r.Q[ch.sp.i0 + ch.k0].s, q1 = r.Q[ch.sp.i0 + ch.k1].s;
     if (q1 >= s0 - 4 && q0 <= s1 + 4) ch.dirty = true;
   }
+  // the kit's own clearing follows the stretch's snow, as the road's lane does (tlx-roads.js snowApply)
+  if (RK.fit.legs.length && W.replow) { const ch = [];
+    for (const L of RK.fit.legs) { if (L.road.id !== id || L.s < s0 - 8 || L.s > s1 + 8) continue; const k = fitK(L.road, L.s); if (Math.abs(k - L.k) > 1e-3) { L.k = k; ch.push(L); } }
+    if (ch.length) W.replow(ch); }
 };
+/* ---------------- the plow clears what the kit paves (art & world lane, ART.md item 1) ----------------
+   The ribbon is draped on surf(), and surf() is only plowed where somebody called addLane: a capsule of the road's
+   nominal half width. A free end's turning place, a mouth flared on its corner radius and a junction patch's fillets are
+   wider than that, so their asphalt climbed onto the 0.5-1 m of unplowed snow beside the lane, and where the snow's ramp
+   bulged between two ribbon columns it stood THROUGH the surface: white flat-shaded wedges lying on the street (W0
+   stills 82_play_street_*). A plow driver clears the whole turning place and swings round the corners, so the kit asks
+   for that itself: wherever a ring's asphalt edge, or a junction's outline, lies on ground plowed less than FIT_Y of the
+   road's own lane, a quiet plow leg (world.plowQuiet: cleared, never listed in YARDS) covers the asphalt out to its
+   edge + 0.3 m; the shoulder falls on the easing and the bank stands outside it, as on a plain stretch. The legs carry
+   the road and the distance along it, and take the stretch's road snow in RK.touch. Test: scenarios/w1_roadfit.mjs. */
+RK.fit = { legs: [], rings: 0, nodes: 0 };
+const FIT_Y = 0.8;
+function fitK(A, s) { return A.plow ? clamp(A.plow(s), 0, 1) : 0.9; }
+function plowFit() {
+  if (!W.plowQuiet || !W.yardAt) return;
+  const Y = W.yardAt, legs = RK.fit.legs;
+  const put = (A, s, x, z, x2, z2, r, k) => { const L = W.plowQuiet(x, z, x2, z2, r, k); if (L) { L.road = A; L.s = s; legs.push(L); } };
+  for (const A of RK.roads) for (const sp of A.spans) {
+    const R = sp.rings, m = R.length, need = new Float32Array(m);          // 0, or the half width to clear at this ring
+    for (let k = 0; k < m; k++) { const g = R[k], q = g.q, e = A.hw * g.hs + g.flare, pk = fitK(A, q.s);
+      if (pk > 0.05 && e > 0.6 && Math.min(Y(q.x + q.nx * e, q.z + q.nz * e), Y(q.x - q.nx * e, q.z - q.nz * e)) < FIT_Y * pk) { need[k] = e + 0.3; RK.fit.rings++; } }
+    for (let k = 0; k < m; k++) { if (!need[k]) continue;
+      let j = k; while (j + 1 < m && need[j + 1] && j - k < 2) j++;         // up to three rings (4 m) a leg
+      let r = 0; for (let i = k; i <= j; i++) r = Math.max(r, need[i]);
+      const a = R[k].q, b = R[j].q; put(A, (a.s + b.s) / 2, a.x, a.z, b.x, b.z, r, fitK(A, (a.s + b.s) / 2));
+      k = j > k && j + 1 < m && need[j + 1] ? j - 1 : j; }                 // a run goes on from this leg's last ring
+  }
+  for (const nd of RK.nodes || []) { if (nd.dead || !nd.tpl || !nd.sec) continue;
+    const a0 = nd.arms.slice().sort((p, q) => fitK(q.road, q.sJ) - fitK(p.road, p.sJ))[0], pk = fitK(a0.road, a0.sJ); if (pk <= 0.05) continue;
+    /* the outline is walked in ~1 m steps, not only at its points: a corner without a fillet is ONE straight chamfer from
+       arm edge to arm edge, both ends on plowed ground and the middle of it across the unplowed corner between the arms */
+    let n = 0; for (const sc of nd.sec) for (let i = 0; i < sc.P.length; i++) { const p = sc.P[i], o = sc.P[Math.max(0, i - 1)], st = Math.max(1, Math.ceil(Math.hypot(p.x - o.x, p.z - o.z) / 1.1));
+      for (let j = 1; j <= st; j++) { const x = o.x + (p.x - o.x) * j / st, z = o.z + (p.z - o.z) * j / st; if (Y(x, z) >= FIT_Y * pk) continue; put(a0.road, a0.sJ, nd.x, nd.z, x, z, 1.0, pk); n++; } }
+    if (n) RK.fit.nodes++; }
+}
 RK.touchAll = () => { for (const ch of RK.chunks) ch.dirty = true; };
 RK.tick = function (dt) {
   if (!RK.ready || !api) return;

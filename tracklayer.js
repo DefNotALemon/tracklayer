@@ -583,8 +583,12 @@ function plowRefresh(legs, keep) {
   }
   return keys.size;
 }
-function addPlow(Y) {
-  YARDS.push(Y);
+/* quiet (art lane, ART.md item 1): a plow leg that is cleared like any other but is not LISTED in YARDS. The road kit
+   (tlx-roadkit.js plowFit) adds a few hundred of these where its paved surface is wider than the road's own lane (a
+   turning place, a junction's corners, a flared mouth); they are not lanes anybody routes along, draws on the chart or
+   counts, so everything that reads YARDS sees the map as it was. */
+function addPlow(Y, quiet) {
+  if (!quiet) YARDS.push(Y);
   const R = Y.r + Y.f, xa = Math.min(Y.x, Y.x2) - R, xb = Math.max(Y.x, Y.x2) + R, za = Math.min(Y.z, Y.z2) - R, zb = Math.max(Y.z, Y.z2) + R;
   for (let j = Math.floor((za + HALF) / YBK_S); j <= Math.floor((zb + HALF) / YBK_S); j++) for (let i = Math.floor((xa + HALF) / YBK_S); i <= Math.floor((xb + HALF) / YBK_S); i++) { const k = ybk(i, j); let b = YBK.get(k); if (!b) YBK.set(k, b = []); b.push(Y); }
   for (let cz = Math.floor((za + HALF) / (CH * CELL)); cz <= Math.floor((zb + HALF) / (CH * CELL)); cz++)
@@ -19238,6 +19242,7 @@ function initExpansion() {
       laneRoute, townStreetNear, doors: KIT.doors, STATIONS, clearTree, map: { canvas: mapBg, scale: M2SRC, u: x => gU(x) * M2SRC, v: z => gV(z) * M2SRC /* a place's pixel on the canvas: a painter never does the sum itself (16.3a3c) */ },
       // road snow (3.2): re-read the plow map round legs whose Y.k changed (addLane returns its legs)
       replow: plowRefresh,
+      plowQuiet: (x, z, x2, z2, r, k) => { const Y = { x, z, x2, z2, r, f: LANE_FALL, k, fit: 1 }; addPlow(Y, true); return Y; },   /* the road kit's own clearing (addPlow's note): returns the leg, set its k and replow([leg]) as the roads do */
       // the plow blade (4.1a): cut a line of cells down, heap what came off beside it
       bladeSnow, heapSnow,
       // driveways (4.2b): a strip that snows in over plowed ground; set leg.k (0..1) and replow([leg])

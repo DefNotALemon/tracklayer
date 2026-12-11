@@ -108,13 +108,17 @@ method (p10 delta) for any material, mesh or post change.
 Ranked by how bad it reads to a player in the first ten minutes. `[ ]` open, `[x]` fixed (hash). Each: what is wrong,
 the still(s), where, and how "fixed" is measured. World-sense and look interleave.
 
-1. [ ] **Flat-shaded snow wedges and slabs on the streets and the road.** Two pale trapezoid slabs lie on the town
-   street either side of the sled, and a dark grey prism stands in the snow beside the road out; they read as
-   untextured geometry, in the first minute of play. Stills `82_play_street_chase_day/_fp_day/_storm`,
-   `82_play_road_chase_day/_dusk/_night`. Where: the longest Kjøllefjord street leg within `TOWN_R` of the depot
-   (start of the `play_street` stop) and fv888 at 30 % of its length. First find what they are (plow heaps? junction
-   bank caps? a roof in shadow?). Fixed = at those two stops no flat single-colour polygon over 1 m shows in the
-   chase view by day, dusk, night; banks are rounded, shaded like the snow around them, dirty at the road side.
+1. [x] **Flat-shaded snow wedges and slabs on the streets.** (script v344, HASH_I1) Two pale trapezoid slabs lay on the
+   town street either side of the sled in the first minute of play (`82_play_street_*`). They were the fine snow patch
+   standing THROUGH the road kit's surface: the kit drapes on `surf()`, the plow only cleared a capsule of the street's
+   nominal half width, and a turning place, a junction's corners (here a corner with no fillet: one straight chamfer
+   across the unplowed block between two arms) and a flared mouth are wider than that. Now the kit asks for its own
+   clearing (`plowFit` in tlx-roadkit.js: quiet plow legs, not listed in YARDS, following the stretch's road snow).
+   Measured by `scenarios/w1_roadfit.mjs` over every road chunk on the map: asphalt on unplowed ground 116.5 -> 2.4 m²,
+   snow through the hard surface 346 -> 219 m² (Kaigata's west end 40.9 -> 0.3 m²). Stills
+   `~/.hermes/cache/scratch/tlloop/art/i1/` (`who.jpg` before, `who_after.jpg`, `cmp.jpg` pairs).
+   The "dark grey prism beside the road out" (`82_play_road_*`, fv888 at 30 %) was not this: it is a boulder, a 2 m
+   flat-shaded icosahedron in shadow at (-975, -923). It belongs to item 8 and is named there.
 2. [ ] **The hospital, the church and the helipad stand in untouched dunes.** The two biggest buildings in
    Kjøllefjord have no street, yard, path or sign, and the helipad's yellow H is painted over drifts. Still
    `01_depot_air_day` (target -1300, -385; the buildings are the near pair south of the grid). Fixed = each has a
@@ -146,7 +150,8 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
    a road) from the nearest road or street to each yard; cabins keep a ski/sled trail only.
 8. [ ] **Rocks are white icosahedra, trees are stacked cones and lollipops.** A boulder is a faceted white d20
-   (`65_openfell_eyee_day`, `64_shore_air_day`); spruce are three flat tiers with white collars, some far too big
+   (`65_openfell_eyee_day`, `64_shore_air_day`; the 2 m one beside fv888 at (-975, -923) is the "dark prism" of
+   `82_play_road_chase_*`, in the first ride out of town: rocks first when this item is split); spruce are three flat tiers with white collars, some far too big
    beside others (`65_openfell_eyen_day`, `62_forest_eyes_day`); birch end in white discs (`62_forest_eyee_day`).
    REALISM.md R6. Fixed = dark rock with a snow cap and facets broken by noise; conifers with drooping boughs and
    snow load, 6-14 m; fell birch crooked and many-stemmed, 2-5 m; triangles of the forest views not above the W0
@@ -170,9 +175,22 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
 14. [ ] **Chimney smoke is a chain of dark grey balls** in a storm (`04_mehamn_eye_storm`, `07_lebesby_eye_storm`).
     Fixed = pale, soft, bent by the wind, lost in the snowfall.
 15. [ ] **The day sky is an empty gradient** and the low sun a large clipped disc (`06_skjanes_eye_day`,
-    `28_relay_eye_day`). Fixed = thin high cloud and a sun whose disc is small with a soft glow; storms unchanged.
+    `28_relay_eye_day`). Stars show in the day sky (`04_mehamn_door_day`, beta 0616 #3). Fixed = thin high cloud and a sun whose disc is small with a soft glow; storms unchanged.
 16. [ ] **Interiors are flat-colour boxes** (`90/91/92_interior_*`): REALISM.md R4's interior part; far from the
     first ten minutes for most players, so last.
+
+17. [ ] **The Gamvik road's causeway has white wedges standing through its edge.** Where the road crosses the water
+    on a narrow bank (1484, -2832) the 4 m ground grid's facets stand up to 0.56 m through the ribbon's left edge
+    (`art/i1/probe/spot_1484_-2832.jpg`; `w1_roadfit` lists it first: 24 m²). Not snow and not the plow: the bank
+    is narrower than the road. Fixed = the bank is graded to the road's full width + shoulder (tlx-roads.js `bed()`),
+    `w1_roadfit`'s whole-map poke under 120 m² and its ratchet lowered to match.
+18. [ ] **The junction on the quay's edge and the seam across Kaigata.** The four-arm junction 40 m north of the depot
+    (-1302, -428) lies half on the quay's edge (14 m² of its patch under the ground's surface, 2.4 m² of asphalt off
+    plowed ground). And at Kaigata's west end a ruler-straight tone step crosses the street where the junction patch
+    meets the stub's turning place (`art/i1/after_tour/82_play_street_chase_day.jpg`, under the sled), and the stub
+    itself is 8 m of street going nowhere past Skolegata. Fixed = the junction stands clear of the quay edge; no
+    straight tone step across a street in the play_street stills; the stub either goes somewhere or is gone (decide
+    with item 4's street plan).
 
 Carried from `loop/OPEN.md` build order 1-2 (they count as look defects and jump to the top if confirmed open): the
 visible line 9-12 m out where the snow changes, and mountains keeping one snow colour at every distance. W0 did not
@@ -185,3 +203,5 @@ tour has no view made to catch them: the next pass shoots `g3_snowlod` and `g3_v
 - The Low preset, the 640x360 itch size, the December polar-night start as the player really gets it (only
   `play_00_newgame_asis` was shot), Mehamn's ferry landing, vehicles and people up close: no views yet.
 - Frame time was not measured (only calls and triangles): another lane's browsers were running.
+- Beta 0616 (the tour re-run on v343) agrees with items 3 and 11 and asks for a frame-time line in `views_*.json`
+  (median ms over 30 frames per still): add it to `w0_tour.mjs` in the pass that first changes something drawn.

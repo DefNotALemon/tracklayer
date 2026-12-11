@@ -542,7 +542,13 @@ function kit(W) {
           let i = 0; while (i < segs.length - 1 && segs[i + 1].s0 <= s) i++; if (segs[i].street) return 0.25;
           const st = rt.st; if (!st) return 0; const si = Math.min(st.s.length - 1, Math.max(0, Math.floor((off + s) / ROADS.seg))); return st.s[si] || 0;
         };
-        const r = K.add({ id, kind: "fv", pts: pp, segs: segs.map(g => Object.assign(g, { mark: g.mark })), snow, meta: { route: rt.id, closed } });
+        /* how hard the road's own lane is plowed at s, for the kit's clearing of what it paves wider than the lane (TLXRK plowFit): the numbers snowApply gives the legs */
+        const plow = s => {
+          if (closed) return 0;
+          let i = 0; while (i < segs.length - 1 && segs[i + 1].s0 <= s) i++; if (segs[i].street) return 1;
+          const st = rt.st; if (!st) return ROADS.plow; const si = Math.min(st.s.length - 1, Math.max(0, Math.floor((off + s) / ROADS.seg))); return ROADS.plow * (1 - Math.round((st.s[si] || 0) * 20) / 20);
+        };
+        const r = K.add({ id, kind: "fv", pts: pp, segs: segs.map(g => Object.assign(g, { mark: g.mark })), snow, plow, meta: { route: rt.id, closed } });
         if (r) { r.markAt = s => { let m = segs[0].mark; for (let i = 1; i < segs.length; i++) if (s >= segs[i].s0) m = segs[i].mark; return m === 3 && bendAt(s) ? 4 : m; }; R.rk.push({ id, rt, off, len: run[run.length - 1].s - off }); }
       }
       run = [];
