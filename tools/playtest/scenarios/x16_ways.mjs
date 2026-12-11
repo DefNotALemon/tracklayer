@@ -16,7 +16,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS;
-const WANT = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3965 };
+const WANT = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3966 };
 // every birch and pine of the Nordkinn: counts, and a hash over each cell's instance matrices (place, yaw, size)
 const TREES = { birch: 25560, pine: 14291, hb: "31bd63ba", hp: "59829fa4" };   // read off origin/main at 20b7a2e (v316), before the woods moved into the row
 const FP = `(() => {

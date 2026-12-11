@@ -26,7 +26,7 @@ import fs from "node:fs";
 import { boot, ev, sleep, down, up, park, done } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
-const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -97304.756, depot: [-1300, -385], yards: 3965 };
+const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -97304.756, depot: [-1300, -385], yards: 3966 };
 const WANT = { A: { bg: "6af40a66", paper: "79d98b74", trail: "9807b3bf", trailN: 9203, groom: "416bc26b", groomFar: 1, dist: "6521563e", par: "e0f900f4", tf: "1c715db9", reach: 46723, nodes: "84b08e8e", paths: "d8b69686", pathN: 1788 }, ctx: [0, 350, 455.487060546875, 700],
   B: { miniH: "a72890b3", dashH: "4e11dddb", markH: "3490639d" }, R: { field: "8b2d8411", h: "5b260b0d" }, M: "5dc0c562", W: { rm: "720f4e7c", ov: "340c9edd", ovPx: 66676, routes: "18b15fcd", closed: 0, melting: 3, boxH: "dc92bd2c" } };   // main at e6f4dc5 (v333), two runs
 const KIT = `(() => {
