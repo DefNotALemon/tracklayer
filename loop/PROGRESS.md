@@ -22,6 +22,65 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 17:50 — 16.3b3b the machine left behind keeps its place: a sled or truck you walk away from in a streamed land stays where it was parked (it was dragged to the window's edge); script v345 (G4) — 2def5ee
+
+Lane A. Triage: reports 0616 and 0617 read (both the art lane's, W0 tour rerun and ART item 1; no BLOCKER or BUG
+on lane A's systems or the base game; 0616 #3 "BUG-ish" is ART.md's own list). Last triaged report 615 -> 617. The
+pass took the next unticked slice, 16.3b3b, as designed on 11 Dec.
+
+**Cause** (as found in 16.3b2b3): on foot the machine in hand (`P`) is still stepped by `physStep`, and
+`collide()` ends by clamping `P` to the window less 24 m. When the window follows the walker off the machine, that
+clamp carries the machine along at the window's edge, on ground read clamped at the edge line.
+
+**Built**:
+- tracklayer.js, block comment "the machine left behind": `LEFT` and `leftTick()`, asked in `physStep` before
+  anything steps `P`. In a streamed land, on foot and not mid-swing, a `P` outside the window less 23 m is left:
+  speeds zeroed once, then not stepped. It is the machine again when the window covers it by 40 m (or the rider
+  is no longer on foot): set on the ground the window has there (`rideSurf + 0.3` and `towSnap` for the sled;
+  `surf` and the new `VEH.settle()` for a truck or boat, which does what `swapTo` does to set one down).
+- Not drawn: `sledGone()` in `tutTick`'s `sledRoot.visible` (the left sled, and the sled's parked record
+  `VEH.sled` when it lies outside the window while a truck is in hand); tlx-vehicles.js (v52) hides the machine in
+  hand while `VEH.left()`.
+- `mount()` while left: "Sled 7.0 km on your right, where you left it. Go back to it first."
+- Nothing new for "the compass still points to it": the on-foot line (`sledWhere`), the yellow column
+  (`sledPinTick`) and the Map's pin (`tabVehPts`) all read `P`, which is now the true place. Asserted.
+- README (Travel): one sentence. `x16_jump` section 3's printed note about the dragged sled is now an assert.
+
+**Decided**:
+- The "left" line is 23 m inside the window, one metre outside `collide`'s own bound: a sled ridden to the land's
+  very edge stands at exactly that bound, and the rider getting off there must not see it vanish (section 5).
+- Parked trucks that are not the machine in hand needed nothing: tlx-vehicles already does not pose or draw one
+  more than 500 m from the camera, and the window's edge is never nearer than 2 km to the rider.
+
+**Before -> after** (`x16_left.mjs`, 36 checks):
+- the walker put 7 km east of the landing: the sled moved 2.9 km (x -2870 -> 24, the v342 entry) -> 0.00 m, its
+  x, z, height and heading the same to the bit, 2.5 s later too;
+- the same sled left by the window's own two staged moves (walker put 3.7 km then 4.7 km east, no jump): 0.00 m;
+- back beside it: under the window, drawn, 0.00 m from its spot, 0.00 m from the snow's top, got on;
+- a pickup (its record written by the test: the proving ground has no forecourt to buy on) left 5 km behind:
+  0.00 m, not drawn, the sled's record not drawn and not moved; back: drawn, 0.00 m, -0.42 m from the snow's top
+  (wheels in the snow, as any parked truck), got into;
+- at home: a walker 3.9 km from the sled and a sled on the Nordkinn's edge: never left, the fingerprint the same.
+
+**Looked at** (`tlloop/a_left/out1`, `out2`): the walker 7 km out with the line and the toast (no machine in the
+frame); back on the sled at the landing; in the pickup at the landing. Seen in the first still and NOT traced: the
+round minimap is all dark 7 km east after the jump (x16_jump's line says its relief is the window's; it may be the
+night-side fell at that zoom). For the beta tester.
+
+**Not done / not checked**:
+- the drawn tilt of a left machine is not held (updVisuals eases it to the ground read out there: roll 0.00 ->
+  0.19 in the run); it is not drawn, and the sled is set level on its return;
+- a rig hitched to the machine left behind keeps its own record and is still drawn where it stands, on ground
+  read at the window's edge: not tried (no rig in the proving ground's tests);
+- a boat left afloat: `VEH.settle` calls the boat kind's own `reset` (as a swap does); not tried;
+- walking the whole way (4 km on foot) was not done: the walker was put down, with staged moves in between;
+- where a streamed land's machines stand after a reload is as before (not this slice);
+- frame time: nothing is drawn or stepped that was not before.
+
+**Gate** (one run, `TL_WT` this worktree, log dir `tlgate/tracklayer-expansion`; each line exit 0, fails 0, page errors none): smoke, x1_save, x16_left (36 ok), x16_jump, x16_stream, x16_home, x16_props, x2_pickup, x2_pickupswap, x16_carry. The script's own exit was 1 only because x2_pickupswap boots the page twice and prints "page errors: none" twice (the known quirk). Origin did not move during the gate.
+
+**Next**: 16.3b3c (fine snow let go).
+
 ## 2026-12-11 16:55 — beta fix 0615 #2: the rocks-by-chunk test no longer fails on a busy machine (it follows each rock geometry to its dispose instead of reading the renderer's count); test only, no game change (G4) — 48e656c
 
 Lane A. Triage: report 0615 read (16.3b3a, lane A's). Last triaged report 614 -> 615. #1 OK, #3 a note. #2 is a
