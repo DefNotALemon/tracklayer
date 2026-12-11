@@ -1,0 +1,187 @@
+# ART.md: the art bible and the ranked defect list (art & world lane, lane B)
+
+Lemon, 11 Dec 2026: "i want major directive agents to pick a lane with tracklayer and dial it in, artistically. i just
+want it to look good, and for the world to make sense". Spec and pass order: `loop/REALISM.md` "Art & world lane".
+This file is the lane's state: every pass takes the top open item of the ranked list, fixes it completely, re-shoots
+the same tour views, and ticks it here with the hash.
+
+## The tour (how every later pass shoots the same views)
+
+`tools/playtest/scenarios/w0_tour.mjs` (a stills tool, no asserts). Weather pinned, date 120 days after a new game
+(1 March: a real day and night), pixel ratio 1.5, governor off, HUD hidden except in `PART=play`.
+
+    OUT=<dir> PART=towns1|towns2|roads|nature|play [CONDS=day,dusk,night,storm] [ONLY=<regex>] \
+      tools/playtest/run.sh tools/playtest/scenarios/w0_tour.mjs <dir>
+
+- `towns1`: quay, garage, Dyfjord, Mehamn, Gamvik, Skjånes, Lebesby. `towns2`: Ifjord, wind farm, both herder cabins,
+  three homes (Strandbu, Fjellstua, Neset), the lighthouse, the three fuel stations. `roads`: every route at 1/4, 1/2,
+  3/4. `nature`: fell top, forest, lake ice, shore, open fell, quay edge. `play`: the player's own screen (chase and
+  first person, HUD on) at the quay, a town street and the road out, three interiors, and the untouched first screen.
+- Views per place: `eye` (1.7 m), `air` (35 m), `door` (1.7 m, 14 m from the nearest lit door, day only). A full run
+  is 5 parts, 3-5 minutes each, ~320 stills. `views_<part>.json` lists each still's camera, target (world x/z), draw
+  calls and triangles.
+- A before/after for one item: `ONLY=<place> CONDS=day,night` on `git archive origin/main` (`TL_SRC`) and on the
+  worktree, into `~/.hermes/cache/scratch/tlloop/art/<item>/before|after`, then `sheet.py`, `imgstats.py`, vision.
+- W0 baseline (11 Dec 2026, script v342): `~/.hermes/cache/scratch/tlloop/art/w0/` (stills), `art/sheets/s1..s16.jpg`
+  (contact sheets), `art/w0_imgstats.txt`. Scratch is pruned when idle: re-shoot rather than trust it is there.
+- Known tool limits: the sled is parked ~9 m behind the `eye` camera with its headlight on, so a white pool on the
+  snow in an `eye_night` still can be the tour's own sled (check with the sled moved before calling it a defect).
+  The W0 baseline's `towns2` and `roads` sets were shot before the visor-frost fix (a cold rider smears the edges of
+  the frame): the smear round stills 28-31 and 53-58 is the tool, not the game. Fixed in the scenario since.
+
+## Part A. The art bible
+
+What the game is going for: **a real Finnmark winter, photographed.** Low sun, long blue shadows, a small amount of
+strong colour (painted wood, a red jacket, a lamp) against a lot of white and blue. Calm, cold, wide. Not a toy
+landscape, not a postcard with the saturation turned up.
+
+### Reference stills (what "good" already is; W0 baseline names)
+- `04_mehamn_eye_night`: lit windows, aurora, blue snow, stars. The night look to keep.
+- `07_lebesby_eye_dusk`, `21_ifjord_eye_dusk`: pink-to-violet sky, warm rim on snow, mountains with rock showing.
+- `47_rd_dyfjord_1_eye_day`, `48_rd_dyfjord_2_eye_day`: the road model on a shelf between fell and fjord. The roads
+  are the best-looking thing on the map: worn wheel paths, gravel shoulder, plow bank, red poles.
+- `82_play_street_chase_day`: house cladding, trim, snow on roofs, the rider's jacket and pack. The figure and the
+  houses up close hold up.
+
+### Palette (sky and snow-in-light are measured from `04_mehamn_eye_*`; shade, lamp and pool values are targets, not yet measured)
+| | day (sun 12°) | dusk (sun 2°) | night | storm |
+|---|---|---|---|---|
+| sky zenith | `#7b9bcb` | `#6878a9` | `#050914` | `#a5b1c1` |
+| sky horizon | `#c0bfc1` pale, slightly warm | `#ad9b9b` to orange-pink at the sun | `#2c3342` | `#a8abb0` |
+| snow in light | `#e4e7e9` (never pure white: keep under 240) | `#e7d4cd` warm pink | `#2f3e5e` | `#d2d5db` |
+| snow in shade | clear blue, about `#9fb8dc` | violet-blue | `#1a2438` | none (no shadows) |
+| lamps and windows | not lit | warm `#ffcf8a`, the only warm thing | warm, pools on snow no brighter than `#c8b8a0` | lit, veiled |
+
+- Painted wood: falu red, ochre yellow, maritime blue, white, tarred brown; saturated but dusty (sat under 60 %),
+  white trim. Roofs dark under snow. Never a pure primary.
+- Asphalt mid grey `#a6acb4` under frost, darker in the wheel paths; gravel shoulder warm grey-brown `#b6b1ab`.
+- Rock: dark cool grey with lichen warmth, showing where it is steep or wind-scoured. Never white.
+- Sea: dark blue-grey, darker than the sky at the horizon; no visible repeat.
+- Light temperature: sun warm (about 4500 K low, 5500 K at noon), sky fill cold blue; night moon cold; lamps 2700 K.
+  One warm source in a cold frame is the picture; two competing warm sources is a mistake.
+
+### Material rules
+- Snow is the main surface of the game: it must have three scales at once (terrain form, wind drift 2-10 m, surface
+  grain under 0.5 m) and none of them may repeat visibly or run in parallel stripes to the horizon.
+- Every man-made thing sits IN the snow: a drift against the windward wall, a scoured hollow in the lee, a plowed or
+  trodden way to its door, a bank where the plow left it. Nothing is placed on top of an untouched dune.
+- No primitive reads as a primitive at 2.5 m (REALISM.md bar, point 1): no flat-shaded wedge, slab, cone or
+  icosahedron standing for a snowbank, a rock or a tree.
+- Nothing glows that is not a lamp, a window or a screen; a lit window shows a room or a curtain, not a white card.
+- Lemon's standing asks stay: no kerbs, no fences, roads as RD1 built them, rocks visible above snow, UI size rules.
+
+### Scale table (metres; check a new or changed asset against these)
+| thing | size |
+|---|---|
+| adult | 1.75 tall (the player figure is drawn at 85 %: do not "fix") |
+| door | 2.0 x 0.9; window sill 0.9 up |
+| house | 6-12 wide, eaves 2.5-3.5, ridge 5-7 |
+| sled | 3.2 x 1.2 (drawn at 90 %) |
+| car / pickup | 4.5 x 1.8 x 1.5 / 5.4 x 2.0 x 1.9 |
+| road | 6.4 plowed, poles 2.3 tall, in pairs, 25-50 m apart |
+| lamp post | 6-8 |
+| fell birch | 2-5, crooked, many-stemmed; spruce/pine 6-14, only low and sheltered |
+| boulder | 0.5-3, dark, half buried |
+| plow bank | 0.5-1.5 high, rounded, dirty at the road side |
+
+### Placement rules (the world makes sense)
+1. A village is on the water: houses within ~150 m of the shore, a quay or boat sheds at the shoreline, the road
+   coming in along the shore or down the valley. Finnmark villages are fishing places.
+2. Every building faces a road, a street or a plowed track, 6-15 m back from it, door toward it. A lone home has a
+   track from the nearest road to its yard.
+3. Public buildings (hospital, church, school, shop, garage) stand on a plowed yard on a street, with a sign.
+4. A helipad is a flat cleared pad with a windsock next to the building it serves.
+5. Trees: none above the tree line (read the height the terrain code uses before quoting one) or on exposed capes; birch scrub in sheltered valleys,
+   conifers only in the south (Lebesby, Ifjord).
+6. Roads join honestly (RD1b junction patches), end at a yard or a turning place, and a closed road is still a
+   visible road: a barrier, poles, a drifted-in bed.
+7. Lights, smoke, tracks and parked things only where people live and work.
+
+### Cost baseline (W0, pixel ratio 1.5, High; per frame, from `views_*.json`)
+Kjøllefjord 1 000-1 550 draw calls and 3.1-4.3 M triangles; villages 250-1 200 calls, 2.8-3.5 M; Lebesby/Ifjord
+(forest) 180-620 calls but 5-8.6 M triangles; open fell ~250-470 calls, 2.8-3.2 M. An item may not raise the calls
+or triangles of its own views by more than 5 % without a cheaper path; measure the frame time with `rd1_perf`'s
+method (p10 delta) for any material, mesh or post change.
+
+## Part B. The ranked defect list
+
+Ranked by how bad it reads to a player in the first ten minutes. `[ ]` open, `[x]` fixed (hash). Each: what is wrong,
+the still(s), where, and how "fixed" is measured. World-sense and look interleave.
+
+1. [ ] **Flat-shaded snow wedges and slabs on the streets and the road.** Two pale trapezoid slabs lie on the town
+   street either side of the sled, and a dark grey prism stands in the snow beside the road out; they read as
+   untextured geometry, in the first minute of play. Stills `82_play_street_chase_day/_fp_day/_storm`,
+   `82_play_road_chase_day/_dusk/_night`. Where: the longest Kjøllefjord street leg within `TOWN_R` of the depot
+   (start of the `play_street` stop) and fv888 at 30 % of its length. First find what they are (plow heaps? junction
+   bank caps? a roof in shadow?). Fixed = at those two stops no flat single-colour polygon over 1 m shows in the
+   chase view by day, dusk, night; banks are rounded, shaded like the snow around them, dirty at the road side.
+2. [ ] **The hospital, the church and the helipad stand in untouched dunes.** The two biggest buildings in
+   Kjøllefjord have no street, yard, path or sign, and the helipad's yellow H is painted over drifts. Still
+   `01_depot_air_day` (target -1300, -385; the buildings are the near pair south of the grid). Fixed = each has a
+   plowed yard joined to the street grid by a road-kit surface, a sign, and the pad is a flat cleared disc with a
+   windsock; `g1_lanes`-style check that a lane reaches each door.
+3. [ ] **Villages are a handful of houses dropped on open snow, away from the water.** Mehamn (7), Gamvik (5),
+   Dyfjord (4), Skjånes (3), Lebesby (5), Ifjord (3): no street between the houses, no yards from the air, no quay,
+   boat shed or anything of a harbour, houses half buried in drifts on a ridge. Mehamn and Gamvik are real fishing
+   harbours. Stills `03_dyfjord_air_day`, `04_mehamn_air_day`, `05_gamvik_air_day`, `06_skjanes_air_day`,
+   `07_lebesby_air_day`, `21_ifjord_air_day` (targets: Dyfjord -2250,-2050; Mehamn 661,-3146; Gamvik 2255,-3362;
+   Skjånes 3450,650; Lebesby -3050,1450; Ifjord -2388,3477). Too big for one pass: split one village per pass,
+   Mehamn first (it has the ferry landing and a station). Fixed per village = from the air a street with plowed
+   yards joins every house to the road, the houses stand within 150 m of the shore with a quay or sheds at the
+   water, drifts sit against walls instead of over doors. Belongs with REALISM.md RD plan (RD4): read it first.
+4. [ ] **Kjøllefjord is a grid of same-size houses in rows.** From above it reads as a camp, not a town on a bay.
+   Still `01_depot_air_day`, `02_garage_air_day`. Fixed = the plan follows the shoreline and the slope (REALISM.md
+   RD3, the Kjøllefjord street plan), house sizes and set-backs vary, the quay front has sheds and racks. Big:
+   split by street. Do after 3's first village so the village kit is reused.
+5. [ ] **The sea shows a regular grid to the horizon.** Every view with water has a moiré lattice (`64_shore_air_day`,
+   `01_depot_air_day`, `47_rd_dyfjord_1_air_day`, `66_quayedge_air_day`). Fixed = no repeat visible from 1.7 m or
+   35 m, day or dusk; `signstat`/FFT of the sea band has no peak at the tile period; frame time unchanged.
+6. [ ] **The shore is a flat slab with straight edges.** At the waterline the snow ends in a featureless flat sheet
+   with ruler-straight and stair-stepped edges and a flat mauve-grey band beside it; no tideline rocks, ice foot or
+   beach. Stills `64_shore_air_day` (W0: -3796,-628; since: -3364,668), `44_rd_gamvik_1_air_day`,
+   `45_rd_gamvik_2_air_day`. Fixed = the shore has a dark rock/ice-foot band of varying width, the snow edge is
+   irregular, nothing straight longer than 10 m at any water edge in the tour.
+7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
+   herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
+   `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
+   a road) from the nearest road or street to each yard; cabins keep a ski/sled trail only.
+8. [ ] **Rocks are white icosahedra, trees are stacked cones and lollipops.** A boulder is a faceted white d20
+   (`65_openfell_eyee_day`, `64_shore_air_day`); spruce are three flat tiers with white collars, some far too big
+   beside others (`65_openfell_eyen_day`, `62_forest_eyes_day`); birch end in white discs (`62_forest_eyee_day`).
+   REALISM.md R6. Fixed = dark rock with a snow cap and facets broken by noise; conifers with drooping boughs and
+   snow load, 6-14 m; fell birch crooked and many-stemmed, 2-5 m; triangles of the forest views not above the W0
+   baseline (they are already the heaviest views on the map: 5-8.6 M).
+9. [ ] **Night: the headlight and some walls burn to pure white.** The headlight pool is a clipped white blob with
+   sparkles (`82_play_street_chase_night`, `82_play_road_fp_night`), and a whole wall panel glows as a white card on
+   the quay building (`81_play_quay_chase_night`, `81_play_quay_fp_night`). Fixed = no area over 0.5 % of the frame
+   at 250+ in those stills; the lit panel reads as a door or window with a room behind it.
+10. [ ] **The closed Ifjordfjellet road cannot be seen.** At 1/4, 1/2, 3/4 of the route there is no bed, pole or
+    barrier, only dunes (`56/57/58_rd_ifjordfjellet_*`). Fixed = a drifted-in road bed with poles standing out of it
+    and a barrier with a sign at each end.
+11. [ ] **From above, the snow is one pattern of big parallel dunes everywhere.** The same 20-40 m ripple with hard
+    blue shadows covers town, fell, forest and shore alike (`04_mehamn_air_day`, `23_sandfjord_air_day`,
+    `65_openfell_air_day`); it reads as sand. At eye level it is fine. Fixed = drift size and direction vary with
+    exposure (strong on open fell, soft in forest and in the lee of houses, none on plowed ground), no straight
+    stripe longer than ~60 m; eye-level stills not flatter (imgstats local contrast not below W0).
+12. [ ] **Lake ice looks like the snow beside it.** `63_lakeice_*` (-1636, 908): local contrast 0.75, nothing says
+    lake. Fixed = wind-swept ice showing dark through thin snow in streaks, a shore line, drift tails.
+13. [ ] **The fell top is big flat facets.** `61_felltop_*` (-1396, 2252; 475 m): 4 m polygons with hard edges and
+    polygon-edged rock patches. Fixed = steep ground shaded smooth with rock breaking through by slope and noise.
+14. [ ] **Chimney smoke is a chain of dark grey balls** in a storm (`04_mehamn_eye_storm`, `07_lebesby_eye_storm`).
+    Fixed = pale, soft, bent by the wind, lost in the snowfall.
+15. [ ] **The day sky is an empty gradient** and the low sun a large clipped disc (`06_skjanes_eye_day`,
+    `28_relay_eye_day`). Fixed = thin high cloud and a sun whose disc is small with a soft glow; storms unchanged.
+16. [ ] **Interiors are flat-colour boxes** (`90/91/92_interior_*`): REALISM.md R4's interior part; far from the
+    first ten minutes for most players, so last.
+
+Carried from `loop/OPEN.md` build order 1-2 (they count as look defects and jump to the top if confirmed open): the
+visible line 9-12 m out where the snow changes, and mountains keeping one snow colour at every distance. W0 did not
+see either in the tour's stills at pixel ratio 1.5 (far hills read white with haze in `01_depot_air_day`), but the
+tour has no view made to catch them: the next pass shoots `g3_snowlod` and `g3_vista` and ranks them here.
+
+### Not yet looked at (W0 took one pass; finish before trusting the ranking)
+- Sheets `s8` (towns2 in storm) and `s14` (nature at dusk, night, storm) were built but not looked at.
+- `towns2` and `roads` need a re-shoot without the visor frost; `nature` after the lake/shore picks changed.
+- The Low preset, the 640x360 itch size, the December polar-night start as the player really gets it (only
+  `play_00_newgame_asis` was shot), Mehamn's ferry landing, vehicles and people up close: no views yet.
+- Frame time was not measured (only calls and triangles): another lane's browsers were running.
