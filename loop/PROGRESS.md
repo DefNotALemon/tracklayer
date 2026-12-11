@@ -58,6 +58,14 @@ it on v342 in 0613, and no game file changed here).
 final logic, light: two); no stills.
 
 **Next**: 16.3b3 (props by chunk, what is let go; with the sled left outside the window from the v342 entry).
+## 11 Dec 2026 16:25 — Art & world lane W0: the full-map tour and loop/ART.md (art bible + first ranked list) (G4-style, G8 art lane B) — d6eea5d
+- **What:** lane B's first pass as the art & world lane (Lemon 11 Dec). No game change. `tools/playtest/scenarios/w0_tour.mjs` shoots the same ~320 views every time (`PART=towns1|towns2|roads|nature|play`, `CONDS`, `ONLY`; weather pinned, 1 March, pixel ratio 1.5, HUD hidden except `play`; `views_<part>.json` has each still's camera, target, calls and triangles). `loop/ART.md` holds the art bible and the ranked defect list the lane now works from, top item first.
+- **Looked at with vision:** 14 of 16 contact sheets (`~/.hermes/cache/scratch/tlloop/art/sheets/`) and five single stills. Not looked at: `s8` (towns2 storm), `s14` (nature dusk/night/storm). imgstats of all 316 stills in `art/w0_imgstats.txt` (day mean 184 / local 3.6, dusk 169 / 3.1, night 79 / 3.5, storm 181 / 1.2).
+- **Top of the list:** (1) flat-shaded snow slabs on the town street and a dark prism beside the road out, seen in the first minute; (2) hospital, church and helipad in untouched dunes with no street or yard; (3) villages are a few houses on open snow away from the water, no street, no harbour; (4) Kjøllefjord is a grid of same-size houses; (5) the sea shows a grid to the horizon; (6) the shore is a flat slab with straight edges. Roads (RD1), the night sky, dusk light and the figure and houses up close are the reference for "good".
+- **Cost baseline:** Kjøllefjord 1 000-1 550 calls, 3.1-4.3 M triangles; forest views (Lebesby, Ifjord) 5-8.6 M triangles. Frame time not measured (another lane's browsers were running).
+- **Tool faults found and fixed in the scenario:** a cold rider's visor frost smeared the edges of later stills (the W0 `towns2` and `roads` sets have it; warmth is now held at 100); the "birch" spot was a frozen lake (bio 1), now `lakeice`; the shore pick sat at the map edge.
+- **Gate:** smoke, x1_save, w0_tour (`ONLY=depot CONDS=day`): exit 0, fails 0, page errors none.
+- **Next pass:** look at s8/s14, re-shoot towns2/roads/nature without the frost, shoot `g3_snowlod` and `g3_vista` to rank OPEN.md's two old snow defects, then item 1.
 
 ## 2026-12-11 15:10 — beta fix 0608 #2/#4: the far line's test no longer fails on a shared machine (the picture held to one level of 255, what the game holds to the bit; the sheet's longest step judged only on a quiet machine); test only, no game change (G4) — e5b9bf6
 
