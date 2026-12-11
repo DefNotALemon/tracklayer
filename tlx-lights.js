@@ -1188,7 +1188,7 @@ function dsTick(dt) {
       DS.key = key; DS.s = q.p; DS.v = 0; DS.tp = q.p; DS.tt = now; DS.bOn = false; DS.qa = null; DS.go = null; DS.rest = false; DS.qt = null; DS.qpose = null; DS.tk = 0;
     }
     const vWas = DS.v;
-    if (q.p !== DS.tp) { const e = now - DS.tt; DS.v = q.p > DS.tp && e > 0.2 && e < 3 ? (q.p - DS.tp) / e : 0; DS.tp = q.p; DS.tt = now; }
+    if (q.p !== DS.tp) { const e = now - DS.tt; DS.v = q.p > DS.tp && e > 0.2 && e < 3 ? (q.p - DS.tp) / e : 0; if (DS.v >= 40) DS.v = 0;   /* (a clock that skipped hours: not a pace to carry on at. It ran the sled you watch to the end of its run for a second and a half, then back) */ DS.tp = q.p; DS.tt = now; }
     const el = now - DS.tt; if (el > 1.6) { if (DS.v > 0.5 && DS.shown) DS.rest = true; DS.v = 0; }   /* (seen to stop on the trail: weather, owed wages) */
     const ideal = DS.tp + DS.v * Math.min(el, 1.15);
     if (Math.abs(ideal - DS.s) > 70) DS.s = ideal; else DS.s = Math.max(DS.s, DS.s + (ideal - DS.s) * Math.min(1, dt * 5));

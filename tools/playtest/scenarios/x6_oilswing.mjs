@@ -191,10 +191,18 @@ h = 0; while (h < 14 && (await D()).st !== "unload") { await pass(0.25); h += 0.
 d = await D(); ok(d.st === "unload" && d.lamp === "kinnarodden", "F: unwatched, the driver reached Kinnarodden and is stopped there");
 const r1 = (await J(`TLX.lights.SW.runs`));
 const E2 = await J(`(() => { const L = TLX.lights, R = L.route("kinnarodden"), un = L.unPlan("kinnarodden"), e = L.posAt(R, R.len), s = un.side; return { ox: e.x + e.tz * s * 6.5 - e.tx * 1.5, oz: e.z - e.tx * s * 6.5 - e.tz * 1.5, x: e.x, z: e.z }; })()`);
-await ev(`(() => { const q = TLX.lights.drv(), U = TLX.lights.UN; q.u = (U.brake + U.off + 0.25) / U.hourS; TLX.state("lights").hT = GS.hour; return true; })()`);
+// (0611 #1: the clock is put 4 s on by hand, and a jump under 5 s is one the sled you watch runs through at five times
+// the pace: whether a frame fell between the arrival and this line decided if the test saw a brake and a swing. The
+// sled's key is cleared in the same step, as B and D do, so what is seen starts from the clock's new place every run.)
+// (F_GAP=<ms> waits between the arrival and the jump, F_OLD=1 leaves the key alone: together they show the race.)
+if (process.env.F_GAP) await sleep(+process.env.F_GAP);
+await ev(`(() => { const q = TLX.lights.drv(), U = TLX.lights.UN; q.u = (U.brake + U.off + 0.25) / U.hourS; TLX.state("lights").hT = GS.hour; ${process.env.F_OLD ? "" : `TLX.lights.sled().key = "";`} return true; })()`);
 await stand(E2.ox, E2.oz, Math.atan2(E2.x - E2.ox, E2.z - E2.oz)); await rec(true);
-await sleep(2600); fr = await frames();
-const fo = fr.filter(f => f.m === "off");
-console.log("F modes", seqOf(fr).join(" > "), "off frames", fo.length);
-ok(fo.length > 3 && (await J(`TLX.lights.SW.runs`)) === r1 && fr.every(f => !f.on) && fo.every(f => (f.rider ? 1 : 0) + (f.fig ? 1 : 0) === 1), "F: first seen part-way through getting off: seated, then standing; no swing started from the middle");
+for (let i = 0; i < 60; i++) { await sleep(200); if (i > 8 && (await J(`TLX.lights.sled().mode`)) !== "off") break; }   // (to the end of the getting off, however slow the frames)
+fr = (await frames()).filter(f => f.m);   // (a frame taken before the sled's first tick in view has no mode yet)
+const fo = fr.filter(f => f.m === "off"), fSeat = fo.filter(f => f.rider).length, fStand = fo.filter(f => f.fig).length, iStand = fo.findIndex(f => f.fig);
+const rF = await J(`TLX.lights.SW.runs`);
+console.log("F modes", seqOf(fr).join(" > "), "off frames", fo.length, JSON.stringify({ runs: [r1, rF], on: fr.filter(f => f.on).length, seated: fSeat, standing: fStand, first: fr[0] && [fr[0].m, fr[0].st, fr[0].rider, fr[0].fig], seq: fr.map(f => f.m[0] + (f.rider ? "r" : "") + (f.fig ? "f" : "") + (f.on ? "!" : "")).join(" ") }));
+ok(fo.length > 3 && rF === r1 && fr.every(f => !f.on) && fo.every(f => (f.rider ? 1 : 0) + (f.fig ? 1 : 0) === 1), "F: first seen part-way through getting off: one figure in every frame, no swing started from the middle");
+ok(fr.length > 0 && fr[0].m === "off" && fr[0].rider === 1 && fSeat > 0 && fStand > 0 && fo.slice(iStand).every(f => f.fig), `F: seated first (${fSeat} frames), then standing (${fStand}), and never back; no brake or seat run through on the way: ` + seqOf(fr).join(" > "));
 await done(fails ? 1 : 0);
