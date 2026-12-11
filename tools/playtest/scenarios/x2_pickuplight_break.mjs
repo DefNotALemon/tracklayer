@@ -29,10 +29,18 @@ for (const d of [0.08, 0.15, 0.25, 0.35, 0.5, 0.8]) {
 }
 // bogged, then dragged onto plowed ground
 await ev(`(() => { BOG.on = true; BOG.acc = 5; return 1; })()`);
-const lane = await J(`(() => { let best = null; for (const Y of YARDS) { if (Y.x2 === undefined || Math.hypot(Y.x - depot.x, Y.z - depot.z) > TOWN_R || Y.r > 5) continue; const L = Math.hypot(Y.x2 - Y.x, Y.z2 - Y.z); if (!best || L > best.L) best = { x: Y.x, z: Y.z, L }; } return best; })()`);
-await ev(`(() => { P.x = ${lane.x} + 2; P.z = ${lane.z} + 2; P.vx = P.vz = 0; recenter(P.x, P.z, true); return 1; })()`);
+const lane = await J(`(() => { let best = null; for (const Y of YARDS) { if (Y.x2 === undefined || Math.hypot(Y.x - depot.x, Y.z - depot.z) > TOWN_R || Y.r > 5) continue; const L = Math.hypot(Y.x2 - Y.x, Y.z2 - Y.z); if (!best || L > best.L) best = { x: Y.x, z: Y.z, x2: Y.x2, z2: Y.z2, r: Y.r, L }; } return best; })()`);
+/* (beta 0613 #3) the truck used to be put 2 m off the lane's first point facing north whatever way the lane ran: on the
+   street the picker finds since the v227 grid (it runs east-west) that stood it across the street with its front tyres
+   in the bank beside it (front sink 0.31 m, pack ahead 0.50), where the game rightly keeps it bogged. Now it stands on
+   the street's middle, 40% along it, facing along it, and the lines below say what is under each tyre */
+await ev(`(() => { const dx = ${lane.x2} - ${lane.x}, dz = ${lane.z2} - ${lane.z}; P.x = ${lane.x} + dx * 0.4; P.z = ${lane.z} + dz * 0.4; P.yaw = Math.atan2(dx, dz); P.vx = P.vz = 0; recenter(P.x, P.z, true); P.y = surf(P.x, P.z) + 0.1; return 1; })()`);
+await sleep(300);
+const pre = await J(`{ bog: BOG.on, yard: yardAt(P.x, P.z) }`);
 await waitGame(3);
-const b1 = await J(`{ bog: BOG.on, hint: $("wnHint").textContent }`);
+const b1 = await J(`{ bog: BOG.on, hint: $("wnHint").textContent, yard: yardAt(P.x, P.z), pack: P.pack, sink: TLXV.rt() ? TLXV.rt().sink : null }`);
+console.log("lane:", JSON.stringify(lane), "on arrival:", JSON.stringify(pre));
+ok(b1.yard >= 0.5, `the truck stands on plowed ground (yardAt ${b1.yard.toFixed(2)})`);
 console.log("after moving a bogged truck onto a lane:", JSON.stringify(b1));
 ok(!b1.bog, "bog clears on plowed ground");
 // pad: light trigger from rest on light snow

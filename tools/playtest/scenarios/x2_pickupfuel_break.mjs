@@ -22,13 +22,27 @@ const cap = await ev("GS.cap");
 ok(cap > 60 && cap <= 80, `truck tank cap ${cap} L (spec 70)`);
 
 // leave the forecourt (the garage tops you up free and warms you): a flat open spot 600 m out
-await ev(`(() => { for (let r = 600; r < 1500; r += 25) for (let k = 0; k < 40; k++) { const x = P.x + Math.sin(k * 0.157) * r, z = P.z + Math.cos(k * 0.157) * r; if (!isSea(x, z) && !isWater(x, z) && !obNear(x, z, 40) && slopeAt(x, z, 8) < 0.06) { P.x = x; P.z = z; P.vx = P.vz = 0; recenter(x, z, true); return 1; } } return 0; })()`);
+/* (beta 0613 #2) the open fell out there lies under half a metre of powder, which bogs the pickup where it stands as 2.3
+   designed (0.0 m in 8 s, on v332 as on v342): this step is about the tank, so the truck gets a strip of a hand's depth
+   of fresh snow to drive on (15 cm, 12 m wide, 130 m ahead of the nose, which x2_pickuplight_break shows it pulls
+   away in), with the run ahead checked for water, slope and anything standing. The strip is laid again every quarter
+   second of the drive: cells laid more than a few metres from the truck are back at the land's own depth within 2 s
+   (printed below: 0.15 m as laid, 0.056 m at 20 m two seconds on), and under 12 cm this spot (biome 1) drives as ice */
+const spot = await J(`(() => { const clear = (x, z) => !isSea(x, z) && !isWater(x, z) && !obNear(x, z, 40) && slopeAt(x, z, 8) < 0.06; for (let r = 600; r < 1500; r += 25) for (let k = 0; k < 40; k++) { const x = P.x + Math.sin(k * 0.157) * r, z = P.z + Math.cos(k * 0.157) * r; if (clear(x, z) && clear(x, z + 30) && clear(x, z + 60) && clear(x, z + 90) && clear(x, z + 120)) return [x, z]; } return null; })()`);
+ok(!!spot, "a flat open run of 120 m found away from shelter");
+if (!spot) { console.log("page errors:", errors.length ? errors.join(" | ") : "none"); await done(1); }
+const strip = move => ev(`(() => { const x = ${spot[0]}, z = ${spot[1]}; if (${move}) { BOG.on = false; BOG.acc = 0; P.x = x; P.z = z; P.yaw = 0; P.vx = P.vz = 0; recenter(x, z, true); P.y = surf(x, z) + 0.1; }
+  for (let ix = Math.floor((x - 6 + HALF) / CELL); ix <= Math.ceil((x + 6 + HALF) / CELL); ix++) for (let iz = Math.floor((z - 8 + HALF) / CELL); iz <= Math.ceil((z + 130 + HALF) / CELL); iz++) { const c = getChunk(ix >> 5, iz >> 5), k = (iz & 31) * CH + (ix & 31), d0 = c.d[k]; c.f[k] = 0.15; c.d[k] = 0.15; writeCell(ix, iz, d0, 0.15, 0.15); }
+  if (${move}) { recenter(x, z, true); P.y = surf(x, z) + 0.1; } return 1; })()`);
+const rd = () => J(`(() => { const o = {}; for (const a of [3, 20, 60]) { const ix = Math.round((${spot[0]} + HALF) / CELL), iz = Math.round((${spot[1]} + a + HALF) / CELL); o["d" + a] = +depthAt(ix, iz).toFixed(3); } o.bog = BOG.on; o.bio = bioAt(P.x, P.z); o.ice = P.ice; return o; })()`);
+await strip(true); console.log("strip as laid:", JSON.stringify(await rd()));
 await waitGame(2);
+console.log("strip 2 s on:", JSON.stringify(await rd()));
 console.log("away from shelter, near =", await ev("!!GS.near"));
 // 1. burn: drive 8 s at a trot, fuel must fall but stay finite
 await ev(`GS.fuel = GS.cap; true`);
 const sx = await ev("P.x"), sz = await ev("P.z"); const bog0 = await ev("BOG.on");
-await down("KeyW"); await waitGame(8); await up("KeyW");
+await down("KeyW"); { const t0 = await clock(); while ((await clock()) - t0 < 8) { await sleep(250); await strip(false); } } await up("KeyW");   /* the strip is laid again as it drives, as x2_pickuplight_break does */
 const mv = Math.hypot((await ev("P.x")) - sx, (await ev("P.z")) - sz);
 console.log(`8 s of W: moved ${mv.toFixed(1)} m, bog before ${bog0}, bog after ${await ev("BOG.on")}, toast ${await ev('Array.from(document.querySelectorAll("#toasts *")).map(e => e.textContent).join(" | ")')}`);
 ok(mv > 15, `W drives the truck off the forecourt spot (${mv.toFixed(1)} m in 8 s)`);
