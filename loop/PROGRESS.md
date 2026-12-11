@@ -22,6 +22,56 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 08:40 — 6.3c1 lens polishing: a burning lamp soots its lens, a sooted lens is docked, you or the keeper polish it (option "Lens polishing"; 6.3c split in three); tlx-lights v11 (G4) — 63c075e
+
+Lane B. Report 0601 is lane A's (16.3b2b1): nothing new for lane B, so the pass took the next unticked slice, 6.3c
+("Options: lens polishing, passing ships, extra upkeep tasks"). It had no design and is three options: split in
+EXPANSION.md into 6.3c1 (this), 6.3c2 (passing ships) and 6.3c3 (extra upkeep tasks), one option a slice; 6.3c1's
+design is written there.
+
+**What the player sees.** The Lights card has a lens reading (clear / sooting up N% / sooted N%, stipend docked N%)
+and, past 40%, a LENS SOOTED chip and what the week has lost. One note when it passes 40%. At the foot of the stair
+or the ladder the use control reads POLISH once the lens is 15% sooted: about 8 game seconds standing at it, hands up
+on the rails, and the lens is clear; use again comes down with nothing done; a lamp that is out is lit first. A
+working keeper wipes a lens at 30% or over on a round. A small light's halo is dimmer and smaller with the soot.
+Monday's statement and note name the dock. Switch off: no soot, no dock, no POLISH, no lens words.
+
+**How.** tlx-lights.js only (no tracklayer.js change, so no `?v=` bump of it). `LENS` table; per lamp `soot` and
+`dim` (saved; older saves read 0). `burn()` adds soot per piece of the clock and sums the docked share into `dim`;
+the stipend everywhere is on `paidH` = `lit - dim`. `POL` / `startPolish` / `polTick` / `posePolish` beside the pump;
+the POLISH entry is in the same footx provider (keyboard, pad L3, touch). `keeperRound` wipes. `flashTick` scales the
+halo.
+
+**Numbers** (`x6_lens.mjs`, Finnkirka): 19.0 lamp hours -> 9.50% soot; one 30 h jump -> 12.00% for its 24 dark
+hours; a dark lamp: none in 18 dark hours. From 39% over 48.3 lamp hours: 63.1%, 2.674 lamp hours docked (the dock
+line's own area: 2.674), paid for 45.58 of 48.25. Monday on 100 hours with 20 docked: $480, $120 on the statement.
+By hand: 7.9 game seconds. Halo with a black lens: 45% as bright, 3.76 m across against 5. Six days with a keeper
+(117 lamp hours): the lens never read over 29.1% (sampled every 4 h), nothing docked. Keeper owed wages: 47.6% after
+30 h from 36%, and the note. Not played, worked from the line: Slettnes kept in oil with no keeper and never
+polished loses about $42 of $1,596 in its first week and about $410 in its second.
+
+**Gate** (on main at v338): smoke, x1_save, x6_lens (new, A-J, 47 asserts), x6_keeper, x6_smalllights,
+x6_oildriver, x6_types, x16_awaylamp, x16_monday, x16_books: each exit 0, fails 0, page errors none. x6_lamp failed
+once in the gate ("D: the tower no longer flashes": 1 of 40 samples saw the blink) and passed alone afterwards (42
+ok) with the change below; it was not run a third time.
+
+**Tests changed, and why.** `x6_lamp` G and H set the lens clear first: its earlier sections burn about 45 lamp
+hours at Slettnes, which now leaves the lens past the POLISH offer at the stair ("lit: the stair has nothing more to
+offer") and, by H's 48 h, at the dock (pay was asserted as exactly 12 x hours). `x6_lamp` D waits 0.6 s before it
+samples the tower's blink: the sample came straight after the clock was run on in one call, before a frame had
+switched the blink off. I did not check whether that fails on main too; nothing in this slice touches that path
+(`out()` and the relay's blink line are unchanged).
+
+**Stills looked at** (`tlloop/b63c1/shots`): `x6n_e_polish` (the walker at the hut's ladder, facing it, both hands
+raised toward the rails; the hands stop about a forearm short of the ladder), `x6n_g_clear` / `x6n_g_black` (the
+halo plainly smaller and fainter with a black lens; in twilight, night factor 0.14, not full dark).
+
+**Left open.** The Slettnes tower's own flash and beam do not dim with the soot (they are tracklayer.js's); the
+lamp globe of a small light stays as bright, only its halo changes. The climb and the lantern room are not shown:
+you stand at the foot of the ladder while the hint says you are polishing (as LIGHT is a toast). The Staff card's
+keeper note does not mention the lens. Pads: only the Xbox L3 path was pressed; the touch run was the in-page
+pointer event on the use button. Next for lane B: 6.3c2 (passing ships: design not written), 6.3c3, then milestone 7.
+
 ## 2026-12-11 03:50 — 6.3b2d the oil driver's sled turns round on a loop it drives and gathers pace from a stop (the last part of "the driver seen in the world": 6.3b2 and 6.3b done); tlx-lights v10 (G4) — 3a51492
 
 Lane B. Reports 0598-0600 are lane A's systems (16.3b1, 2.5, 4.x): nothing for lane B, so the pass took the next
