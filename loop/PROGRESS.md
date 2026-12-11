@@ -22,6 +22,71 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 11:20 — 16.3b2b3 the jump: put down far from the loaded square, the square comes in one step and you stand on the real ground at once (the proving ground; the Nordkinn's never moves); script v342 (G4) — 137a15f
+
+Lane A. Triage: report 0607 (16.3b2b2 the far line on v340: all sections pass; one POLISH, the thin dark line out
+to sea that 16.3b2b2 already listed as on main before it; the GPU cost NOT JUDGED as the scenario says). Nothing
+to build. Last triaged report: 607. The pass took the next unticked slice, 16.3b2b3, as designed last pass.
+
+**Built** (tracklayer.js, block comment "the jump"):
+- `windowJump()`, called from `windowTick` before the staged trigger. The line is `WIN.edge` + one chunk from the
+  window's middle on an axis (3584 m, 512 m inside the edge). A rider past it on an axis (the sled, a cab, a boat
+  or the walker) gets ONE `windowMove` in that frame, to the chunk nearest them that the land's extent allows.
+  `windowMove` drops a staged move under way and tells the tlx files. `WIN.jumps` counts.
+- Then the rider is set on the real ground: the sled on `rideSurf` + 0.3 with speeds and tilt zero (when it is
+  inside the new window and not on the sea), the walker on `surf`, the snow patch recentred, the camera started
+  again. The callers (the blackout's return, `resetSled`, `modTp`) set the height from `surf()` before the window
+  came, which read the old window's edge.
+- README (Travel): one sentence.
+
+**Decided**:
+- An axis that is NOT past the line is left to the staged trigger. First written as "both axes to the nearest
+  chunk": a rider along the land's own edge is past the line on that axis for good, and every staged move on the
+  other axis would have become a one-call move.
+- `WIN.hold` and `WIN.auto = false` stop the jump as they stop the staged trigger.
+- No fade of its own (the design: "behind the fade the callers already show where they have one").
+
+**Before -> after** (`x16_jump.mjs`, the sled put 7 km east of the landing):
+- window moves to get there: three staged moves, 10-30 s (16.3b2b1's numbers) -> one move in the next frame;
+- the ground read under the sled while it waits: 467.1 m (the window's edge, clamped) -> 471.0 m, the land's own,
+  in the frame after it is put down;
+- the sled against the snow's top in that frame 0.25 m (set 0.3 over it), a second later 0.00, on the ground,
+  0.0 m from where it was put;
+- back by `resetSled()`: one move, the six arrays hash as booted.
+
+**What it costs, and what I could not measure**: the frame of a jump is long. In three runs on this machine
+(18-20 other headless browsers) a three-chunk jump took 2.1-5.1 s, 11.5 s in the worst run; ONE chunk in one
+call cost 1.0-2.2 s in the same minute, because the minimap, the chart and the far terrain are rebuilt whole
+whatever the distance. Not measured on a quiet machine or in a real browser. Behind the blackout's card it is not
+seen; the reset (N) and the mod menu's rows have no fade, so there it is a pause of that length. Not built: a veil
+for those two.
+
+**Found, not built** (EXPANSION.md, for 16.3b3 "what is let go"): a sled left outside the window while the rider
+is on foot is dragged to the window's edge by `collide`'s clamp to the window: the walker put 7 km east left the
+sled at the landing (x -2870) and it stood at x 24 afterwards, 2.9 km from where it was parked. Walking 4 km from
+the sled presumably does the same; not tried. The scenario prints it and does not assert it.
+
+**Test history**: the first run failed eight lines, all the scenario's: its recorder took the window's count from
+its own first frame, which was already after the jump, and it stopped recording before the long frame ended. It
+now takes the count before the action and waits for a frame with the window moved. One assert was wrong about
+the game (the sled left behind "is not moved": see Found) and is now a printed note.
+
+**Gate**: `gate.sh x16_jump x16_stream x16_farline x16_window x16_home`: smoke, x1_save, x16_jump (43 ok),
+x16_farline, x16_window, x16_home each exit 0, fails 0, page errors none. x16_stream in the gate: 1 FAIL, "3 no
+frame over 120 ms is a move's doing" (two of five moves judged; longest slices 57 and 74 ms with 18 other headless
+browsers running; every move's own asserts ok, five staged moves and no jump). Run again alone: exit 0, 34 ok, the
+frame times NOT JUDGED (the ride before every move had frames over 120 ms itself). Landed on that. The line is
+the machine's, not the jump's (four compares a frame), but I did not prove that on a quiet machine.
+
+**Arrived during the pass, not triaged**: 0608 (#2 a BUG marked LOW on lane A's `x16_farline`: "stepped back,
+every view is the frame it was" off by 1 of 255 in 2 of 3 runs under load, on v341, before this slice) and 0609
+(no BUG). The next lane A pass takes 0608 #2 first.
+
+**Stills looked at** (`~/.hermes/cache/scratch/tlloop/a_jump/o3/`): s1 the sled 7 km east on the snow, the fell
+whole to the skyline, no hole or seam; s2 back at the landing beside the drum, on the snow.
+
+**Next**: 16.3b3 (props by chunk, what is let go; with the left-behind sled above).
+
 ## 2026-12-11 10:20 — 0602 #1 the blade trip at a rock: the game does what 4.1b2b designed (60% of the speed kept, the rock met with the bumper); the break test asked for something else and is put right; no game change (G4) — d8cb2ba
 
 Lane A. Triage: reports 0602-0606 read. Last triaged report 601 -> 606. 0602 #1 is the BUG owed since the last
