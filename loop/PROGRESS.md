@@ -22,6 +22,56 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 16:55 — beta fix 0615 #2: the rocks-by-chunk test no longer fails on a busy machine (it follows each rock geometry to its dispose instead of reading the renderer's count); test only, no game change (G4) — 48e656c
+
+Lane A. Triage: report 0615 read (16.3b3a, lane A's). Last triaged report 614 -> 615. #1 OK, #3 a note. #2 is a
+BUG on the test (`x16_props` geometry-count lines fail at random on a loaded machine): taken, as a BUG on landed
+work goes before the next slice (16.3b3b).
+
+**Reproduced** (the scenario run three at a time, other lanes' browsers on the machine too):
+- the report's two lines compare `renderer.info.memory.geometries` with its value before the move. That number
+  is every geometry the renderer has drawn so far, of every kind. Before the move it read 258-290 in different
+  runs; over the 7 km trip it rose by up to 44;
+- a third line the report saw pass also fails: "24 chunks built and dropped standing still" read 260 -> 279 and
+  264 -> 277 in two of three loaded runs (277 -> 277 and 278 -> 278 alone);
+- a fourth, not in the report: "no chunk's build took a long frame" (bar 60 ms on the longest build) read 88,
+  114 and 143 ms in three of nine loaded runs. The middle build of the 24 stayed at 1.8-2.1 ms.
+
+**Is it a leak?** No sign of one. The 7 km trip made three times in a row read 277, 277, 277 / 295, 295, 295 /
+278, 278, 278 / 308, 308, 308 after each trip home (four runs, three of them loaded): the first trip adds, the
+same trip again adds nothing. So the rise is not the window's moves. What the late geometries are was NOT
+traced (the renderer does not list them).
+
+**Changed** (`tools/playtest/scenarios/x16_props.mjs` only):
+- `__geoSee` / `__geoState` in the page kit: an `onChunk` enter listener (replayed for the boot's chunks) takes
+  each chunk's own rock geometry and listens for its `dispose`. Section 4's leak line and a new line in section 6
+  assert: made minus disposed = the meshes the window's chunks hold, none alive without a chunk, no chunk's
+  geometry unseen or already disposed. Exact, so no tolerance.
+- the two comparisons with the count before the move are gone; the renderer's number is printed, marked not
+  judged. Textures, rock meshes on the scene and buckets are compared as before.
+- the build-time line: the middle one of the trip's builds under 20 ms, at least 24 builds heard, and at most
+  two of them over 60 ms. The longest is printed.
+- The tester's suggested fix (compare trip 2 with trip 1) was tried first and held in four runs, but the
+  standing-still line showed the count can rise at any moment under load, so it was not kept.
+
+**Does the new check catch a leak?** Yes: on a copy of the tree with `c.im.geometry.dispose()` taken out of
+`propsDrop` (scratch only, `TL_SRC`), section 4 fails "12 made, 0 disposed, 28 alive for 12 meshes, 16 without
+a chunk" and section 6 "48 made, 0 disposed, 36 without a chunk".
+
+**Before -> after** (loaded, three at a time): 2 of 3 runs failed -> 0 of 3 failed (39 checks each). Alone it
+passed before and passes now.
+
+**Not checked**: what the late-drawn geometries are; whether a real GPU frees the memory when three says the
+geometry is disposed (the check hears three's own dispose event, which is what makes the renderer let go in
+r128; the old line read the renderer's count, which could not tell). No game file changed, no `?v=` bump.
+
+**Gate** (exit 0 and fails 0 on each line, page errors none): smoke, x1_save, x16_props, on this worktree
+rebased onto 2bdcbbb (the art lane's road fix, script v344, landed during the pass). Two earlier gate runs of
+this pass do not count: the shell had `TL_WT` set to lane B's worktree, so `gate.sh` tested lane B's tree, and
+`land.py` first ran there too (it committed nothing: lane B's tree was clean and stayed clean; lane B's
+`$TMPDIR/tlgate/tracklayer-expansion-b/{smoke,x1_save,x16_props}.log` were overwritten by those runs). Lane A's
+passes must give `TL_WT` themselves. Report 0616 (the art lane's) arrived during the pass: not triaged here.
+
 ## 11 Dec 2026 16:50 — Art lane item 1: the plow clears what the road kit paves (no snow slabs through the street at turning places and junctions) (G4-style, G8 art lane B) — 34629c1
 - **Item:** ART.md #1, "flat-shaded snow wedges and slabs on the streets and the road". Lane B, art & world.
 - **Cause (found by hiding scene nodes one at a time and reading the pixel, `art/i1/probe3.mjs`):** the slabs were the fine snow patch standing through the road kit's surface. The kit drapes its ribbon on `surf()`; the plow (`addLane`) only clears a capsule of the road's nominal half width. At Kaigata's west end the junction patch's north-west and south-west corners have no fillet (the 8 m stub's bulb makes `pr.fil` false): each is one straight chamfer from arm edge to arm edge, both ends on plowed ground, the middle across a 0.65 m unplowed block. A raycast was useless here (the patch and the far terrain are displaced in their vertex shaders). The "dark prism beside the road out" was something else: a 2 m boulder (the 60-vertex flat-shaded rock InstancedMesh) at (-975, -923); moved to item 8.
