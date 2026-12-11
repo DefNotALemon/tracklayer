@@ -22,6 +22,57 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 16:30 — 16.3b3a rocks by chunk: the proving ground's fell has its rocks all the way east, the same rocks every visit and every boot (the Nordkinn's untouched); script v343 (G4) — 41f9aee
+
+Lane A. Triage: report 0614 (the 0611 #1 oil sled fix on v342 verified, three scenarios pass; one NOTE, nothing to
+build). Last triaged report: 614. The pass took the next unticked slice, 16.3b3, and split it in three in
+EXPANSION.md first: 16.3b3a rocks by chunk (this pass), 16.3b3b the machine left behind keeps its place (the
+16.3b2b3 finding: a sled left outside the window is dragged to its edge), 16.3b3c the fine snow let go.
+
+**Built** (tracklayer.js, block comment "props by chunk"):
+- `PROPS`: one record per 2048 m chunk the window covers (4 x 4). `propsBuild(cx, cz)` lays a chunk's rocks from
+  `mulberry32(propSeed(cx, cz))` by `buildProps`' own rule; every try draws all its numbers whether kept or not;
+  5000 tries, at most 1100 kept; tries stay 16 m inside the chunk's edges (a node on the window's edge line has
+  its own height, the node beside it its own snow, so nearer than that a rock's height would depend on where the
+  window was). One `InstancedMesh` a chunk with its own copy of the geometry and its own culling sphere.
+- `propsBoot()` from `buildProps` (the old window-wide rock loop does not run in a streamed land), `propsSync()`
+  from `windowTell` (drops the chunks the window left: obstacles out of `obGrid`, emptied buckets deleted, mesh
+  disposed; queues the new ones nearest the rider first), `propsTick()` from `windowTick` (one chunk a frame).
+- `api.world.onChunk(enter, leave)`.
+- README (Travel): the "bare of rocks past 5 km" sentence replaced.
+
+**Decided**:
+- Its own geometry copy per chunk, not shared attributes as `buildRockField` has: in r128 disposing one geometry
+  deletes the shared buffers and the other geometries' vertex array objects keep pointing at them. Not tried in
+  a browser; decided from reading how r128 caches them. 60 vertices a chunk.
+- Density: the cap of 6500 over the booted window gave about 250 rocks a km2 on the high fell round the landing;
+  5000 tries and a cap of 1100 a chunk gives that everywhere. The booted window now holds 7626 rocks (6500
+  before); a window that is all high fell holds 17337.
+- Trees and logs are not by chunk: the proving ground has no woods, so nothing could be tested. Written into
+  the slice as waiting for a streamed land that has them (16.4 / 17).
+
+**Before -> after** (`x16_props.mjs`, 38 checks):
+- rocks east of the booted window's edge (x 2048) after the window moves one chunk east: 0 -> 4398;
+- within 600 m of a sled put down 7 km east of the landing: 290;
+- the same 16 chunks, to the bit (place, size, height), on a second boot, after a move out and back, and a
+  chunk read from four different windows;
+- 24 chunks built and dropped standing still: the renderer's geometry count 283 -> 283;
+- a chunk's build: 3.3 ms at most by hand, 9.0 ms at most in play (headless, a shared machine);
+- the Nordkinn: 30503 rock obstacles, hash 45a0fd8f, as on origin/main before the change.
+
+**Not checked**: the frame cost on a real GPU (16 draw calls for the rocks where there was 1, each culled by its
+chunk's sphere; up to 17337 instances where there were 6500); a rider put down by the mod menu on the very spot
+of a rock (the booted scatter had the same hazard). One still looked at: rocks on the fell at x 2400-3600, grey
+with snow on top, standing on the snow.
+
+**For lane B** (ART.md item 8, rocks read as white icosahedra): the chunk rocks use the same shape and paint as
+`buildProps`' rocks so the two lands match today; their look is one place, `PROPS.geo` / `PROPS.mat` in
+`propsBuild`.
+
+**Gate** (one run, exit 0, each line exit 0, fails 0, page errors none): smoke, x1_save, x16_props, x16_home,
+x16_jump, x16_stream, x16_window, x16_proving, x16_buckets, x16_farline, x16_region. Origin moved during it by the
+art lane's W0 (loop/ART.md and a scenario, no game file): no second gate.
+
 ## 2026-12-11 15:45 — beta fix 0613 #2/#3: the pickup's two older break tests pass again (both stood the truck wrongly; the game does what 2.3 designed); test only, no game change (G4) — 0ddc243
 
 Lane A. Triage: report 0613 read (2.3 pickup, milestone 2: lane A's). Last triaged report 612 -> 613. Both BUGs
