@@ -637,6 +637,15 @@ parked within 40 m of the sign (what it tows and carries comes with it). A truck
 behind. The screen goes dark, the clock runs on to her arrival, and you are stood at the other port
 with the sled beside you; the fare is taken on arrival. Delays move the times, a cancelled call
 doesn't sail, and a foot passenger at Mehamn is never left behind for want of cash.
+Mehamn kai has a **timber pier** running 64 m out from the landing into the inlet, and the ferry
+herself is there to see: she comes up the inlet bow first, swings round where it is wide, backs down
+to the pier and lies alongside it with her lines ashore, southbound from 17:00 to 17:45 (the boarding
+window) and northbound from 11:15 to 11:45 (so a passenger from Kjøllefjord steps off beside her),
+then leaves bow first with a wake behind her. Near Mehamn a line tells you when she is alongside and
+when she casts off, and you hear her horn. You can walk the pier out to its head (a ramp leads up
+onto the planks; a red and white boom at the waterline leaves a gap for people, sleds and trucks
+stay ashore); boarding is still from the sign. A cancelled call does not come, a late one comes
+late. With the option off there is no ship; the pier stays.
 
 **Hunger and thirst** are two more stats (0-100, both start full). They drain slowly with game time (about 90 and 60
 minutes from full to empty, so a delivery run never feels like a survival game) and refill at the quay and the garage the
