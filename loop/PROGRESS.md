@@ -128,6 +128,55 @@ x4_bladetrip_kinds's ground, not re-run here).
 
 **Next lane A pass**: read report 0607 (16.3b2b2 far line on v340; it arrived while this pass was gating and is
 NOT triaged), then 16.3b2b3 (the jump of more than a chunk), designed in EXPANSION.md.
+## 2026-12-11 11:45 — beta fix 0605 #1: the oil sled's turning loop keeps a metre from anything standing unless it is beside the run's own squeeze; tlx-lights v13 (G4) — 7c259d7
+
+Lane B. Report 0607 read (lane A's far line, no BLOCKER or BUG; Last triaged report 606 -> 607). Owed from the last
+entry: 0605 #1, a BUG on 6.3b2d (`x6_oilgo` A failing on main in the tester's run). It went before 6.3c2b.
+
+**What the tester saw, and what could be reproduced.** In the tester's run on 9006fa1 `goPlan` gave the sled "as it
+came in" at the quay a 36.3 m loop onto the Finnkirka run that the scenario's own check called bad (3 points too
+close to something standing). Here the same file passed on 9006fa1 (a `git archive`) and on main, twice: in every
+run here that case finds no loop, as designed. The report's suspect, 63c075e (lens polishing), does not touch the
+planner. **Why the tester's run built a different loop from the same place was NOT found** (the things standing
+within 26 m of the quay spot did not change over two game days in a probe; nothing else was tried).
+
+**What was found instead**, by asking the planner for loops from 2,120 places and headings round both ends of the
+three runs and putting each through the scenario's check: on main 3 of 1,868 loops break the rule, all at the
+Finnkirka run's quay end, the same kind the tester saw (one of them also "bad: 3"). Two causes in `goTry`:
+- the squeeze's allowance (0.3 m instead of 1.1 m, meant for where the run itself passes close to something) was
+  given whenever the run's nearest point had something within 1.7 m, however far from the run the loop was: two
+  loops 5.9 and 8.5 m out passed inside a metre of something;
+- the test used the distance from the run of the step BEFORE the point being tested, so a loop leaving the run
+  beside something went one step unchecked (one loop, 0.41 m off the run, inside 0.25 m of something).
+
+**Fix** (tlx-lights.js `goTry`, table `GO`; `tlx-lights.js?v=13`, no tracklayer.js change): the allowance holds only
+within `GO.sq` (4 m) of the run, and the distance is the tested point's own (sideways off the run's line, or past
+its end).
+
+**Numbers** (`x6_oilgo.mjs`, one new assert in A, 27 ok lines): the scan on main's code 3 bad of 1,868 loops (the new
+assert FAILS there: run with `TL_SRC` on an archive of be88184); on the landed code 0 of 1,813 loops from 2,104
+places (an earlier run of nearly the same code: 0 of 1,867 from 2,120; why 16 places fewer stood clear in the last
+run was not looked into). The loops from the sled's own
+places are unchanged: 45.5 / 44.5 / 45.5 m at the lights, 36 / 45.4 / 16.9 / none / 36 / 45.4 m at the quay.
+
+**Gate** (one run each, NOSTILLS). On the landed code: smoke (gate.sh), x1_save (21 ok) and x6_oilgo (27 ok), each
+exit 0, fails 0, page errors none. On the code one line earlier (the distance was sideways only; the last edit added
+"or past its end"), not run again after it: x6_oilgo_reload_break_beta, x6_oildriver, x6_oildriver_break, x6_oilsled,
+x6_oilfoot: exit 0, fails 0. Two gate.sh runs were cut off by the 10-minute limit with 23-25 other test browsers
+running; the files were then run one at a time.
+**Two lane B files fail, on main's code as well as on this tree** (each run once on an archive of be88184):
+- `x6_oilsled_break` A "sled in view, finite, rider up": `vis: false`, the sled 3-4 km from where the test looks
+  (twice here, once on main; main's run also failed C "reload mid-storm");
+- `x6_oilswing` F "first seen part-way through getting off: seated, then standing" (once here, once on main).
+Neither was looked into: they are the next lane B pass's first job, before 6.3c2b.
+
+**Not done / not measured.** No stills were taken or looked at: the loops the sled is seen driving are the same to
+the decimetre, so there is nothing new to see in them; the three loops that were wrong were never drawn. A first
+form of the second fix (distance to the old nearest point, not sideways) refused the Finnkirka loop from the parked
+place and was thrown out. 9 of the scan's loops (places the sled does not stop at) end 0.2-0.5 rad off the run's
+line, the same 9 before the fix: printed by the scenario, not asserted, listed in EXPANSION.md. The rebase before
+landing pulled lane A's test-only commit and reports 0608 / 0609 (0608 #2 is a flake BUG on lane A's `x16_farline`;
+neither is triaged here): no gate re-run after it.
 
 ## 2026-12-11 09:45 — 14.5a2b the gangway: walking up it to her door is going aboard, at both ports; tlx-ferry v3, script v341 (G4) — 1dbc95c
 
