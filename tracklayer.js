@@ -160,7 +160,7 @@ const REGIONS = {
   proving: {
     id: "proving", name: "The proving ground", lat: 62, stream: true /* its window follows the rider (16.3b1 windowMove, 16.3b2b1 windowTick) */, extent: 8192 /* the land is 16 km a side round (0, 0): the window's edges never pass it (16.3b2a, windowLim) */, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
-    land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
+    land: provingLand, base: provingBase, beyond: provingBeyond /* the land's height anywhere, window or not: what the far line is drawn from (16.3b2b2) */, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
     build: { quay: false, boards: false, views: false, rare: false, town: false, villages: false, stations: false, schools: false, re: false, npcs: false, fish: false, hospital: false, lanes: false, rocks: false }
   }
@@ -171,8 +171,10 @@ function provingLand(x, z) {
   LF.lobe = 0;
   return clamp((x + 3000 - (fbm(z / 760 + 31.7, 5.5, 3) - 0.5) * 520 - (fbm(z / 190 - 8.1, 2.25, 2) - 0.5) * 90) / 3400, -1, 1.4);
 }
-function provingBase(x, z) {
-  const b = landAt(x, z);
+function provingBase(x, z) { return provingH(x, z, landAt(x, z)); }
+// the same land past the window's edge, where landAt has no grid: the coast field itself (the far line, 16.3b2b2)
+function provingBeyond(x, z) { return provingH(x, z, provingLand(x, z)); }
+function provingH(x, z, b) {
   if (b <= 0) return -3 + b * 60;
   const h = 300 * Math.pow(b, 1.3) + (fbm(x / 430 + 16.01, z / 430 - 3.3, 4) - 0.5) * 80 * sstep(0.05, 0.4, b) + (fbm(x / 115 + 4.4, z / 115 + 9.9, 3) - 0.5) * 12 * sstep(0.01, 0.08, b);
   return Math.max(h, 0.6);
@@ -1231,7 +1233,8 @@ function farMeshY(x, z) {
      landing's bench, recorded by benchGround) that touches any of that is taken back to raw ground over its whole
      rectangle and laid again;
    3 the melt's thresholds are built again if they had been built, the far terrain's vertices are refilled in place
-     (farFill) and the sea's plane is centred under the window;
+     (farFill) and the sea's plane is centred under the window (until the far line is built: from then it is the
+     rider's, 16.3b2b2);
    4 the window's rasters (block comment above rasterOrigin): the trail texture and the minimap's trail are shifted,
      the minimap's relief, the chart's contours and route grid are rebuilt, the chart's paper and routes are dropped to
      be redrawn when next shown, and a melt under way is swept again.
@@ -1240,9 +1243,9 @@ function farMeshY(x, z) {
    In play the move is the staged one (16.3b2b1, block comment "the trigger in play and the staged move": the same
    plan, the same result, over a hundred frames); this function is the move in one call (half a second to a second
    for a chunk headless), kept for the tests and as the reference the staged one is held to.
-   NOT yet (16.3b2b2, 16.3b3): a land with lakes (a lake's level and its cells are the window's at boot);
-   the land beyond the window's edge is not drawn, so the sea's plane shows there; fine chunks and vehicles left
-   outside the window stay as they are. Returns what it did, or false where the land is not streamed. */
+   NOT yet (16.3b3): a land with lakes (a lake's level and its cells are the window's at boot); fine chunks and
+   vehicles left outside the window stay as they are. The land beyond the window's edge is drawn by the far line
+   (16.3b2b2, block comment "the far line"). Returns what it did, or false where the land is not streamed. */
 function gridShift(a, n, c, di, dj) {            // a: n x n nodes of c values; new (i, j) takes old (i + di, j + dj) where the old square had one
   const w = n * c, i0 = Math.max(0, -di), i1 = Math.min(n, n - di);
   if (i1 <= i0) return;
@@ -1358,7 +1361,7 @@ function windowFar() {                                                   // the 
   G.computeVertexNormals(); G.computeBoundingSphere(); if (G.boundingBox) G.computeBoundingBox();
 }
 function windowRasters(dcx, dcz) {                                       // the sea's plane, the shader's origin, the trail texture and the minimap's trail
-  if (sea) { sea.position.x = WO.x; sea.position.z = WO.z; }
+  if (sea && !SKIRT.mesh) { sea.position.x = WO.x; sea.position.z = WO.z; }   /* with the far line built the plane is the rider's (skirtTick, 16.3b2b2) */
   rasterOrigin();
   { const k = TR / WORLD * WIN.step; gridShift(trailData, TR, 4, dcx * k, dcz * k); gridClear(trailData, TR, 4, dcx * k, dcz * k); trR0 = 0; trR1 = TR - 1; trD0 = TR; trD1 = -1; trFull = true; trailDirty = true; trailTex.needsUpdate = true; }
   { const k = MB / WORLD * WIN.step, t = WIN.tmp || (WIN.tmp = Object.assign(document.createElement("canvas"), { width: MB, height: MB })), g = t.getContext("2d");
@@ -1481,8 +1484,79 @@ function* windowStage(J) {
   J.commit = performance.now() - tc; J.phase = "after"; J.step = "told"; yield;
   windowTell(dcx, dcz);
 }
+/* ---- the far line (16.3b2b2) ----
+   What is drawn past the window's edge in a streamed land. The air hides the ground out there (at the clearest noon a
+   point 2560 m off, the nearest the edge ever is to a rider, keeps 0.9% of its own colour), but not its OUTLINE: the
+   sky above the horizon is not the fog's colour, so land standing over the skyline shows as a haze-coloured shape
+   against it at any distance, and where the far terrain stopped at the square that shape stopped too. Measured before
+   this (the same view drawn before and after a move, nothing else changed): from low ground looking up the fell a
+   band of skyline one to three rows deep (of 360) and up to 300 columns wide appeared at a commit, 82 of 255 where the
+   low sun stood behind it.
+   So: a coarse sheet of the land itself, SKIRT.N x SKIRT.N nodes SKIRT.S m apart (257 x 64 m: 8.2 km each way), centred
+   on the RIDER, not on the window. Its heights are the row's own function (RG.beyond: the land anywhere, no grid), so
+   a node's height never depends on where the window or the rider has been. It is drawn in the fog's own colour, flat,
+   whatever its distance (no light, no normals, no fog sum: out there the air leaves nothing else of the ground, and
+   it is the outline that is seen): the sky dome's uFog, written the way the dome writes it (display values, alpha 0
+   into the post chain's target, so no tone curve). It does not go through the scene's fog on purpose. The post chain
+   lays fog on from the depth buffer, takes anything past 10 km of view depth for sky, and at a pixel the outline only
+   partly covers its depth sample may be the sky's: a sheet in a colour of its own (first built as fogged snow) came
+   out as a bright line along the skyline and at its corners. Its fragments inside the window's square are thrown
+   away in the shader (uWO, the far terrain's own uniform, set in the
+   commit's frame), so the far terrain and the sheet change hands in one frame with no hole and no overlap but a 16 m
+   lap at the edge. Because it rides with the rider its own rim slides by 64 m steps: nothing of it jumps at a commit.
+   The sea's plane rides with the rider as well (it was the window's, and its far rim, a thin dark line in the haze
+   where the chain's fog misses the edge pixels, stepped 2 km at a commit): by whole quads of its own mesh (136.5 m, of
+   which a chunk is fifteen), so every vertex stands where a vertex stood and the swell does not change.
+   skirtTick() (from windowTick, once a frame): when the rider's 64 m cell changes, the heights are shifted, the
+   uncovered rows and columns read from the function (a few hundred reads), the positions written again. The whole
+   sheet is filled on the first tick and after a jump of more than its width.
+   The Nordkinn (not streamed) has no sheet: nothing here runs there. Not here: the land's own edge (16.4: the land
+   function has none, so the sheet shows fell past the extent; and a rider who reaches the window's edge there sees
+   the sheet close to, a flat haze-coloured ground), and a land with lakes or sea ice out there. */
+const SKIRT = { S: 64, N: 257, mesh: null, h: null, ci: 0, cj: 0, n: 0, fills: 0, ms: 0, snow: 0.7, uE: { value: HALF - 16 } };   // uE: the half side of the square cut out of it (the window's, less the lap)
+function skirtY(x, z) { const h = RG.beyond(x, z); return h < SEA ? Math.min(h, SEA - 1.5) : h + SKIRT.snow; }
+function skirtBuild() {
+  const N = SKIRT.N, geo = new THREE.BufferGeometry(), su = sky.material.uniforms;
+  SKIRT.h = new Float32Array(N * N);
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * N * 3), 3));
+  geo.setIndex(new THREE.BufferAttribute(buildGridIndex(N), 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uFog: su.uFog, uChain: su.uChain, uWO: farU.uWO, uSkE: SKIRT.uE },   // the dome's own fog colour and chain switch, the far terrain's own origin
+    vertexShader: "varying vec2 vSkW;\nvoid main() { vSkW = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform vec3 uFog; uniform float uChain; uniform vec2 uWO; uniform float uSkE; varying vec2 vSkW;
+      void main() {
+        if (abs(vSkW.x - uWO.x) < uSkE && abs(vSkW.y - uWO.y) < uSkE) discard;
+        gl_FragColor = vec4(uFog, 1.0 - uChain); }`
+  });
+  const m = SKIRT.mesh = new THREE.Mesh(geo, mat);
+  m.frustumCulled = false; m.matrixAutoUpdate = false; m.raycast = function () { }; m.name = "farline";
+  scene.add(m);
+}
+function skirtTick(force) {
+  const K = SKIRT;
+  if (!RG.stream || !RG.beyond || !far) return;
+  if (!K.mesh) { skirtBuild(); force = true; }
+  const w = FOOT.on ? FOOT : P, S = K.S, N = K.N, ci = Math.round(w.x / S), cj = Math.round(w.z / S);
+  // the sea's plane rides with the rider too, a whole quad of its own mesh at a time (so its swell is the same swell)
+  if (sea) { const q = WORLD * 1.6 / 96; sea.position.x = Math.round(w.x / q) * q; sea.position.z = Math.round(w.z / q) * q; }
+  if (!force && ci === K.ci && cj === K.cj) return;
+  const t0 = performance.now(), di = ci - K.ci, dj = cj - K.cj, h = K.h, x0 = (ci - (N >> 1)) * S, z0 = (cj - (N >> 1)) * S;
+  const whole = force || Math.abs(di) >= N || Math.abs(dj) >= N;
+  if (!whole) gridShift(h, N, 1, di, dj);
+  for (let j = 0; j < N; j++) {
+    const z = z0 + j * S, row = whole || j + dj < 0 || j + dj >= N;
+    // a row the old sheet had keeps all but the |di| columns the shift uncovered
+    const a = row ? 0 : di > 0 ? N - di : 0, b = row ? N : di > 0 ? N : -di;
+    for (let i = a; i < b; i++) h[j * N + i] = skirtY(x0 + i * S, z);
+  }
+  const pa = K.mesh.geometry.attributes.position, p = pa.array;
+  for (let j = 0, v = 0; j < N; j++) for (let i = 0; i < N; i++, v++) { p[v * 3] = x0 + i * S; p[v * 3 + 1] = h[v]; p[v * 3 + 2] = z0 + j * S; }
+  pa.needsUpdate = true;
+  K.ci = ci; K.cj = cj; K.n++; if (whole) K.fills++; K.ms = performance.now() - t0;
+}
 function windowTick() {
   if (!RG.stream) return;
+  skirtTick();
   let J = WIN.job;
   if (!J) {
     if (!WIN.auto) return;

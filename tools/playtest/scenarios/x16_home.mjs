@@ -24,7 +24,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS;
-const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3965 };
+const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3966 };
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -38,7 +38,7 @@ const KIT = `(() => {
     A.forEach((a, q) => a.set(keep[q]));
     return { diff, sum: diff.reduce((s, v) => s + v, 0) };
   };
-  window.__farChk = () => {
+  window.__farChk = () => { skirtTick();   /* the sea's plane and the far line follow the rider on the frame's tick: read them as the next frame will have them (16.3b2b2) */
     const G = far.geometry, A = G.attributes, p = A.position.array, nm = A.normal.array, n = (GN - 1) / 2 + 1, r = __rnd(5);
     let bad = 0, nan = 0;
     for (let q = 0; q < 4000; q++) {
@@ -46,7 +46,7 @@ const KIT = `(() => {
       if (p[v * 3] !== gX(i * 2) || p[v * 3 + 2] !== gZ(j * 2) || p[v * 3 + 1] !== Math.fround(y)) bad++;
       if (!(nm[v * 3 + 1] > 0)) nan++;
     }
-    return { bad, nan, sx: sea.position.x - WO.x, sz: sea.position.z - WO.z, ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z };
+    return { bad, nan, sx: sea.position.x - (SKIRT.mesh ? Math.round((FOOT.on ? FOOT : P).x / (WORLD * 1.6 / 96)) * (WORLD * 1.6 / 96) : WO.x), sz: sea.position.z - (SKIRT.mesh ? Math.round((FOOT.on ? FOOT : P).z / (WORLD * 1.6 / 96)) * (WORLD * 1.6 / 96) : WO.z) /* 16.3b2b2: with the far line the sea's plane is the rider's, a quad of its mesh at a time */, ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z };
   };
   WIN.auto = false;   /* 16.3b2b1: this test moves the window by hand with the rider parked; the trigger in play is x16_stream's */
   window.__inExt = () => Math.abs(WO.x) + HALF <= RG.extent && Math.abs(WO.z) + HALF <= RG.extent;
@@ -90,7 +90,7 @@ const b1 = await J(`(() => { const f = __farChk(), e = WIN.edits[0]; let out = 0
     west: WO.x - HALF, east: WO.x + HALF, seaW: isSea(WO.x - HALF + 300, 0), landE: !isSea(WO.x + HALF - 300, 0), hE: groundAt(WO.x + HALF - 300, 0) }; })()`);
 ok(Math.abs(b1.dx) < 1536 && Math.abs(b1.dz) < 1536 && b1.want === null, `1 the landing (${b1.lx.toFixed(0)}, ${b1.lz.toFixed(0)}) is ${Math.abs(b1.dx).toFixed(0)} m from the window's middle (it was 2.7 km): nothing is wanted there`);
 ok(b1.shore !== null && b1.shore >= 45 && b1.shore <= 125 && Math.abs(b1.bench) < 0.02, `1 it stands on its shore as before (${b1.shore} m from the tideline) on its level bench (${b1.bench.toFixed(3)} m off)`);
-ok(b1.f.bad === 0 && b1.f.nan === 0 && b1.f.sx === 0 && b1.f.sz === 0 && b1.f.ux === 0 && b1.f.uz === 0, `1 the far terrain is the arrays' (bad ${b1.f.bad}, normals ${b1.f.nan}), the sea's plane and the shader's origin are on the window`);
+ok(b1.f.bad === 0 && b1.f.nan === 0 && Math.abs(b1.f.sx) < 140 && Math.abs(b1.f.sz) < 140 && b1.f.ux === 0 && b1.f.uz === 0, `1 the far terrain is the arrays' (bad ${b1.f.bad}, normals ${b1.f.nan}), the sea's plane is under the rider, the shader's origin on the window`);
 ok(b1.seaW && b1.landE && b1.hE > 100, `1 the window runs from x ${b1.west} (open sea) to x ${b1.east} (the fell, ${b1.hE.toFixed(0)} m up)`);
 ok(b1.out === 0 && b1.obs > 0, `1 every rock and boulder stands inside the window (${b1.obs} obstacles, ${b1.out} outside)`);
 ok(Math.abs(b1.px) < 30 && Math.abs(b1.pz) < 30, "1 the rider starts at the landing");
