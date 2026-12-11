@@ -108,7 +108,7 @@ method (p10 delta) for any material, mesh or post change.
 Ranked by how bad it reads to a player in the first ten minutes. `[ ]` open, `[x]` fixed (hash). Each: what is wrong,
 the still(s), where, and how "fixed" is measured. World-sense and look interleave.
 
-1. [x] **Flat-shaded snow wedges and slabs on the streets.** (script v344, HASH_I1) Two pale trapezoid slabs lay on the
+1. [x] **Flat-shaded snow wedges and slabs on the streets.** (script v344, 34629c1) Two pale trapezoid slabs lay on the
    town street either side of the sled in the first minute of play (`82_play_street_*`). They were the fine snow patch
    standing THROUGH the road kit's surface: the kit drapes on `surf()`, the plow only cleared a capsule of the street's
    nominal half width, and a turning place, a junction's corners (here a corner with no fillet: one straight chamfer
