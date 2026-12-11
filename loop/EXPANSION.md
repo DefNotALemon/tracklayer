@@ -1940,6 +1940,12 @@ vehicle is a parked record `{ uid, id, x, z, yaw, fuel, cond, load }` in `TLX.st
             commit); the scan covers the rule, not that difference. Known roughness, not asserted: 9 of the
             scan's loops (places the sled does not stop at) meet the run at a bend and end 0.2-0.5 rad off its
             line (the same 9 before the fix).
+            Beta fix 0611 #1 and `x6_oilsled_break` A (tlx-lights v14, 11 Dec): when the clock skipped the trip on by
+            kilometres in one step (hours skipped, a test's `pass`; seen in tests only, not in play), the sled you watch took the skip for
+            a pace (thousands of m/s), stood at the end of its run for 1.6 s and then went back to the clock's
+            place. A step that reads as 40 m/s or more is no pace now (the limit the stop's own checks already
+            use). `x6_oilswing` F put its clock 4 s on by hand, which the sled you watch runs through at five times
+            the pace when a frame falls in between: the test clears the sled's key in the same step, as B and D do.
             AT A LIGHT the loop is the last part of the stop's own clock: `unAt` ends on > seat 0.5 > **turn**
             (`UN.turn` 12 s; `unTot` is 12 s longer where the light has a loop, kept on the carry plan as `un.T`:
             two drums are now 1.62 game hours at Slettnes, 2.25 Finnkirka, 2.0 Kinnarodden). AT THE QUAY nothing is

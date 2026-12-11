@@ -79,6 +79,54 @@ never be under 40 ms on this machine; if so that line is in effect retired here 
 Not settled this pass: the threshold wants a run on a machine with nothing else on it.
 
 **Next**: 16.3b3 (props by chunk, what is let go; with the sled left outside the window from the v342 entry).
+## 2026-12-11 15:55 — beta fix 0611 #1 and the x6_oilsled_break failure: the oil sled you watch no longer takes a skipped clock for a pace; x6_oilswing F made the same every run; tlx-lights v14 (G4) — 001e86b
+
+Lane B. Reports 0608-0612 read (Last triaged report 607 -> 612): 0608 #2 (lane A's `x16_farline` flake) and 0609, 0610,
+0612 are lane A's or hold nothing; 0611 #1 is lane B's (`x6_oilswing` F failing three runs of three for the tester).
+With it the two failures the last lane B entry left as this pass's first job (`x6_oilsled_break` A, `x6_oilswing` F).
+They turned out to be two different things.
+
+**`x6_oilsled_break` A ("sled in view": `vis: false`, the sled 3-4 km from where the test looks): a game defect.**
+Reproduced here on the first run (the sled's own pace read `v: 3100` m/s). The sled you watch carries on between the
+clock's one-second steps at the pace of the last step. When the clock put the trip on by kilometres in one step (the
+test's `pass`; in play, any skip of hours), that step was read as a pace of thousands of m/s: the sled was drawn at the
+end of its run for 1.6 s, then put back at the clock's place. The test read where it was during those 1.6 s and stood
+the walker there. **Fix** (tlx-lights.js `dsTick`, one line; `tlx-lights.js?v=14`, no tracklayer.js change): a step
+that reads as 40 m/s or more is not a pace (the same limit the stop's own "not a clock that skipped" checks use), so
+the sled is at the clock's place at once. Before -> after: A fails (run once here on main's code, and twice in the
+last entry) -> passes, `v: 0`, in view (two runs).
+
+**`x6_oilswing` F (0611 #1): the test's race, no game change.** F puts the stop's clock 4.05 s on by hand. A jump
+under 5 s is one the sled you watch eases through (five times the pace), so if a frame fell between the driver's
+arrival and that line, the test saw brake > seat > off in half a second with a swing started; if none fell, the sled
+began at the clock's new place and the test passed. Shown both ways with two switches left in the file: with
+`F_GAP=800 F_OLD=1` (a wait before the jump, the old form) F fails exactly as the tester saw (`brake > seat > off`,
+a swing run, `runs` 4 -> 5); with `F_GAP=800` and the new form it passes. The new form clears the sled's key in the
+same step as the jump, as sections B and D already do, and F now waits for the getting off to end and asserts what
+its title always said: seated first, then standing, never back, no brake or seat on the way (27 seated frames then
+11 standing in one run, 39 then 25 in another). The old line could pass with the driver never seen standing (10
+frames, all seated, in this pass's first run).
+The tester's reading ("the seated figure is replaced by the standing one in one step, a visible pop") is what the
+design does when a stop is FIRST SEEN part-way through the getting off: seated until half-way, standing after, no
+swing from the middle. That is 6.3b2c as built, not changed here.
+
+**Gate** (`gate.sh`, NOSTILLS, one run each on this tree): smoke, x1_save, x6_oilswing (68 ok lines), x6_oilsled_break,
+x6_oilsled, x6_oildriver, x6_oilgo, x6_oilfoot: each `exit 0, fails 0, page-errors-none 1`.
+The rebase before landing pulled only lane A's test-only change to `x16_farline.mjs`, report 0613 and docs: nothing
+was run again after it.
+The one-line game fix's comment was reworded while the gate ran (no code in it changed).
+
+**Not done / not measured.** The skipped-clock dart was seen only through the tests' numbers: no still of it, and it
+was not tried in play (it needs the sled within 900 m, out on a trip, when the clock jumps; asleep indoors you would
+not see it). No stills were taken this pass: nothing drawn changed outside that case. One run of `x6_oilswing` with a
+second copy running beside it failed B "no jump on the way in" at 1.71 m a frame against a 1.6 m limit (0.82, 1.45 and 0.91 m in
+three other runs, one on main's code and two on this tree's): the frame rate's doing, the limit is close under load; not
+changed.
+
+**Next lane B pass**: NOT 6.3c2b. While this pass gated, Lemon's 11 Dec directive landed (eacff82): lane B is now the
+art & world lane and works only from `loop/REALISM.md` "Art & world lane", W0 first; the rest of 6, 7, 8 (6.3c2b
+ships seen next) is lane C's after its own list. This fix was finished and gated on a system lane B owned when the
+pass began, so it was landed rather than left.
 
 ## 2026-12-11 11:20 — 16.3b2b3 the jump: put down far from the loaded square, the square comes in one step and you stand on the real ground at once (the proving ground; the Nordkinn's never moves); script v342 (G4) — 137a15f
 
