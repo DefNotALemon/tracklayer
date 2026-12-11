@@ -22,6 +22,43 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 15:45 — beta fix 0613 #2/#3: the pickup's two older break tests pass again (both stood the truck wrongly; the game does what 2.3 designed); test only, no game change (G4) — 0ddc243
+
+Lane A. Triage: report 0613 read (2.3 pickup, milestone 2: lane A's). Last triaged report 612 -> 613. Both BUGs
+taken; #1 is an OK line.
+
+**0613 #3, `x2_pickuplight_break` "bog clears on plowed ground": the test, not a regression.** Probed first
+(`~/.hermes/cache/scratch/tlloop/a_0613/p1.log`): the picker's longest town lane is the street from (-1350, -373)
+to (-1216, -373), r 2.4, running east-west. The test put the truck at the first point + (2, 2) and never set its
+yaw, which was 0 (north) from the depth ladder, so it stood across the street: front tyres' sink 0.307 and 0.308 m,
+rear 0.053 and 0.058 m, pack ahead 0.50, `yardAt` 0.9 at the truck but 0 eight metres north. The v189 rule as
+re-measured on 27 Nov (mean sink under 10 cm, no tyre over 14, pack over 0.7) rightly says that is not plowed
+ground. Now the truck stands 40% along the street on its centre line, facing along it, with `P.y` set; a new line
+asserts `yardAt >= 0.5` there. Run: yardAt 1.00, pack 0.85, tyres 2.6-3.4 cm, bog false, hint empty.
+
+**0613 #2, `x2_pickupfuel_break` "W drives the truck off the forecourt spot": the test, as the report said.** The
+first flat open spot 600 m out is under half a metre of powder and the pickup bogs where it stands (the depth
+ladder in the other test: 0.5 m bogs at 2.9 s without moving). The step is about the tank, so the truck now gets a
+strip of 15 cm fresh snow (12 m wide, 130 m ahead) on a run checked every 30 m to 120 m for water, slope and
+anything standing, and the strip is laid again every quarter second of the drive.
+- Two things found on the way, both the game's own and left alone: cells laid away from the truck are back at the
+  land's own depth within 2 s (printed by the test: 0.15 m as laid at 3, 20 and 60 m; two seconds on 0.15 at 3 m,
+  0.056 at 20 m, 0.055 at 60 m). I did not find which code does it. And with a 12 cm strip the truck made only
+  13.6 m in 8 s on this spot (biome 1, where under 12 cm drives as ice): hence 15 cm, the depth the other test's
+  ladder shows it pulls away in.
+- Runs: 12 cm laid once: 13.6 m, FAIL. 15 cm laid once: 44.8 m. 15 cm laid again as it drives (what landed):
+  38.4 m alone, all 15 lines ok.
+
+**Gate** (2-4 other headless browsers): smoke, x1_save, x2_pickupfuel_break, x2_pickuplight_break each exit 0,
+fails 0 (the two break tests print "page errors: none" twice, as they did before: `page-errors-none 2`). `x2_pickup`
+was in the gate's list too and the call hit the terminal's limit before it ran: NOT run this pass (the tester ran
+it on v342 in 0613, and no game file changed here).
+
+**Not checked**: either test more than once after its last edit apart from the gate's run (fuel: two runs of the
+final logic, light: two); no stills.
+
+**Next**: 16.3b3 (props by chunk, what is let go; with the sled left outside the window from the v342 entry).
+
 ## 2026-12-11 15:10 — beta fix 0608 #2/#4: the far line's test no longer fails on a shared machine (the picture held to one level of 255, what the game holds to the bit; the sheet's longest step judged only on a quiet machine); test only, no game change (G4) — e5b9bf6
 
 Lane A. Triage: reports 0608-0612 read. Last triaged report 607 -> 612. 0608 #2 (BUG, LOW) and #4 are lane A's
