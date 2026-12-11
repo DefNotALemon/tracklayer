@@ -53,7 +53,7 @@ const WO = { x: 0, z: 0 };
 // (16.3b2a) edge: how far from the window's middle a rider is before the window should follow; hold: a test's switch that keeps it where it is; fns: who is told of a move (api.world.onWindow)
 // (16.3b2b1) budget: the ms of a frame a staged move may take; auto: the trigger in play (a test parks the rider far from a hand-moved window with it off);
 // job: the staged move under way; sp: its spare arrays; last: what the last staged move cost; t1: this frame's deadline
-const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null, edge: 1536, hold: false, fns: [], budget: 4, auto: true, job: null, sp: null, last: null, t1: 0, staged: 0 };
+const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null, edge: 1536, hold: false, fns: [], budget: 4, auto: true, job: null, sp: null, last: null, t1: 0, staged: 0, jumps: 0 };
 /* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
    YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
    floor((x + HALF) / size), absolute like a fine cell's index: they never move with WO, so a moved window leaves every
@@ -1554,9 +1554,36 @@ function skirtTick(force) {
   pa.needsUpdate = true;
   K.ci = ci; K.cj = cj; K.n++; if (whole) K.fills++; K.ms = performance.now() - t0;
 }
+/* ---- the jump (16.3b2b3) ----
+   A rider PUT DOWN far from where the window is (a blackout's return to the landing from 7 km out, the reset to the
+   last safe place, the mod menu's rows) was brought in by a chain of staged moves, three or four of them, ten to
+   thirty seconds stood on ground read clamped at the window's edge. windowJump() (from windowTick, before the staged
+   trigger): a rider within 512 m of the window's edge on an axis, or outside it (WIN.edge + a whole chunk: the staged
+   trigger would have fired a chunk ago, so riding cannot get there: it leaves 37 s at 200 km/h and a staged move is
+   3-10 s), gets ONE windowMove in that frame, on that axis to the chunk nearest the rider the extent allows (an axis
+   that is not past the line is left to the staged trigger: a ride along the land's own edge must not turn into
+   one-call moves). A staged move under way is dropped by windowMove. Then the rider is set on the real ground: the
+   callers set P.y / FOOT.y from surf() before the window came, which read the old window's edge. Speeds zero (they
+   were the callers' zero already, or a fall through ground that was not there). At the extent the nearest chunk is
+   the window's own, nothing is asked, and this costs four compares a frame. WIN.jumps counts them. */
+function windowJump() {
+  const w = FOOT.on ? FOOT : P, s = WIN.step, lim = WIN.edge + s, px = Math.abs(w.x - WO.x) > lim, pz = Math.abs(w.z - WO.z) > lim;
+  if (!px && !pz) return false;
+  const L = windowLim(), tx = px ? clamp(Math.round(w.x / s) * s, -L, L) : WO.x, tz = pz ? clamp(Math.round(w.z / s) * s, -L, L) : WO.z;
+  const dcx = Math.round((tx - WO.x) / s), dcz = Math.round((tz - WO.z) / s);
+  if ((!dcx && !dcz) || !windowMove(dcx, dcz)) return false;
+  WIN.jumps++;
+  const inW = (x, z) => Math.abs(x - WO.x) < HALF && Math.abs(z - WO.z) < HALF;
+  if (inW(P.x, P.z) && !isSea(P.x, P.z)) { P.y = rideSurf(P.x, P.z) + 0.3; P.vx = P.vy = P.vz = 0; P.yr = 0; P.pitch = P.roll = 0; towSnap(); }
+  if (FOOT.on) { FOOT.y = surf(FOOT.x, FOOT.z); FOOT.sp = 0; }
+  recenter(w.x, w.z, true);
+  camState.init = false;
+  return true;
+}
 function windowTick() {
   if (!RG.stream) return;
   skirtTick();
+  if (WIN.auto && !WIN.hold && windowJump()) return;
   let J = WIN.job;
   if (!J) {
     if (!WIN.auto) return;
