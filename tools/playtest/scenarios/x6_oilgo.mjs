@@ -96,6 +96,25 @@ const AQ = await J(`(() => { const L = TLX.lights, u = L.quaySpot(), o = []; ${C
 for (const l of AQ) console.log("A quay", l.id, l.nm, JSON.stringify(l.T), l.why ? JSON.stringify(l.why) : "");
 // (as it came in for Finnkirka it stands nose to the sheds with a post behind: no circle fits, and it turns on the spot as before)
 ok(AQ.filter(l => l.nm === "parked").every(l => good(l.T)) && AQ.every(l => !l.T || good(l.T)) && AQ.filter(l => l.nm !== "parked" && good(l.T)).length >= 2, "A: from the quay there is a way out onto every run parked side on, and as it came in where a circle fits: " + AQ.map(l => l.T ? `${l.T.len} m` : `${l.id} ${l.nm}: none`).join(", "));
+// (beta 0605 #1) the same rule from anywhere the sled might stand: 49 places round each end of each run, 8 headings each.
+// Every loop goPlan gives back must pass the check above: none through the sea, none nearer a standing thing than a
+// metre except where the run itself squeezes past one. (Before the fix three of the Finnkirka run's quay-end loops
+// failed it: two, 6 and 8.5 m from the run, passed inside a metre of something, and one went a step unchecked as it
+// left the run.)
+{ const S = { n: 0, plans: 0, bad: 0, odd: 0, ex: [] };
+  for (const id of ["slettnes", "finnkirka", "kinnarodden"]) for (const end of [0, 1]) {
+    const r = await J(`(() => { const L = TLX.lights, R = L.route("${id}"), dir = ${end ? -1 : 1}, e = L.posAt(R, ${end} ? R.len : 0), o = { n: 0, plans: 0, bad: 0, odd: 0, ex: [] }; ${CHK}
+      for (let dx = -9; dx <= 9; dx += 3) for (let dz = -9; dz <= 9; dz += 3) { const a = { x: e.x + dx, z: e.z + dz }; if (isSea(a.x, a.z) || isWater(a.x, a.z) || obNear(a.x, a.z, 1.2)) continue;
+        for (let k = 0; k < 8; k++) { o.n++; let T = null; try { T = L.goPlan("${id}", dir, a, k * Math.PI / 4, null); } catch (er) { T = null; } if (!T) continue; o.plans++; const c = chk(T, R, dir);
+          if (c.bad) { o.bad++; if (o.ex.length < 3) o.ex.push(["${id}", ${end}, dx, dz, k, c.bad, c.len]); } else if (!(c.rMin > 2.75 && c.off < 0.15 && c.he < 0.09 && c.len < 70)) { o.odd++; if (o.ex.length < 6) o.ex.push(["odd", "${id}", ${end}, dx, dz, k, c.rMin, c.off, c.he, c.len]); } } }
+      return o; })()`);
+    S.n += r.n; S.plans += r.plans; S.bad += r.bad; S.odd += r.odd; S.ex.push(...r.ex);
+  }
+  console.log("A scan", JSON.stringify(S));
+  ok(S.n > 1800 && S.plans > 1500 && S.bad === 0, `A: from ${S.n} other places and headings round the ends of the runs, ${S.plans} loops found and none of them through water or within a metre of anything standing away from the run's own squeezes (${S.bad} bad${S.bad ? ": " + JSON.stringify(S.ex.filter(e => e[0] !== "odd")) : ""})`);
+  // (not asserted: a few of these loops, from places the sled does not stop at, meet the run at a bend of it and end up to
+  // half a radian off its line. Listed as a known roughness in EXPANSION.md; the sled's own places are asserted above.)
+  console.log(`note A: ${S.odd} of those loops end off the run's line or under the turning circle`); }
 const E = await J(`(() => { const L = TLX.lights, R = L.route("finnkirka"), un = L.unPlan("finnkirka"), e = L.posAt(R, R.len), s = -un.T.side, lx = e.tz * s, lz = -e.tx * s; return { x: e.x, z: e.z, len: R.len, ox: e.x + lx * 9 - e.tx * 4, oz: e.z + lz * 9 - e.tz * 4, cx: e.x + lx * 13 - e.tx * 16, cz: e.z + lz * 13 - e.tz * 16, dEnd: un.T.dEnd, LT: un.T.len - un.T.L0 }; })()`);
 await ev(`(() => { const q = TLX.lights.drv(), L = TLX.lights, U = L.UN; q.u = (L.unTot(L.unPlan("finnkirka"), q.n) - U.turn - U.on - U.swOn - 1.2) / U.hourS; TLX.state("lights").hT = GS.hour; return true; })()`);
 await stand(E.ox, E.oz, Math.atan2(E.x - E.ox, E.z - E.oz));

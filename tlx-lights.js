@@ -653,6 +653,7 @@ const GO = { acc: 2.4, dec: 4,   // m/s2: gathering pace / easing off for a bend
   r: [5, 3.6, 2.8],              // m: turning circles tried, the widest first
   look: [7, 4], ds: 0.25,        // m: the pursuit's look-ahead on the run (the longer is the smoother; the shorter cuts the run's corners less) / the step the loop is drawn in
   clear: 1.1, tight: 0.3,        // m kept from anything standing; where the run itself squeezes past something, as close as it does
+  sq: 4,                         // m: "where the run squeezes past" is within this of the run. Further out the loop keeps the full clearance (beta 0605 #1: a loop 6-9 m from the run took the squeeze's 0.3 m past something standing, because the run's nearest point had something beside it)
   qLate: 3,                      // s: at the quay the loop starts this much later (the loading is what you see there), and is finished on the way out
   over: 1.5,                     // s: the loop is paced to end this long after the trip leaves, so the sled is rolling, not waiting, when it does
   max: 70,                       // m: a loop longer than this is no loop
@@ -668,7 +669,8 @@ function goTry(W, R, dir, a, yaw, b, r, side, look) {
     if (on > 0) { const k = Math.min(1, on / 2.4); pts[pts.length - 1] = [x + (pr.x - x) * k, z + (pr.z - z) * k]; if (on >= UN.back + 3) break; }
     const kap = Math.abs(al) > 1.2 ? (Math.abs(al) > 2.6 ? side : Math.sign(al)) / r : clamp(2 * Math.sin(al) / look, -1 / r, 1 / r);
     h += kap * GO.ds / 2; x += Math.sin(h) * GO.ds; z += Math.cos(h) * GO.ds; h += kap * GO.ds / 2; turn += Math.abs(kap) * GO.ds; kMax = Math.max(kMax, Math.abs(kap));
-    if (i * GO.ds > 1.4 && (W.isSea(x, z) || W.isWater(x, z) || (lat > 0.35 && W.obNear(x, z, W.obNear(pr.x, pr.z, GO.clear + 0.6) ? GO.tight : GO.clear)) || W.slopeAt(x, z, 3) > 0.5)) { GO.why = (GO.why || []).concat([[r, side, look, i, W.isSea(x, z) ? "sea" : W.isWater(x, z) ? "water" : W.slopeAt(x, z, 3) > 0.5 ? "steep" : "ob", +(x - a.x).toFixed(1), +(z - a.z).toFixed(1), +lat.toFixed(1)]]); return null; }
+    const l2 = Math.max(Math.abs((x - pr.x) * pr.tz - (z - pr.z) * pr.tx), Math.hypot(x - pr.x, z - pr.z) - GO.ds);   /* how far off the run the point just stepped to is: sideways off its line, or past its end (lat is the step before's: a loop leaving the run beside something standing went a step unchecked) */
+    if (i * GO.ds > 1.4 && (W.isSea(x, z) || W.isWater(x, z) || (l2 > 0.35 && W.obNear(x, z, l2 < GO.sq && W.obNear(pr.x, pr.z, GO.clear + 0.6) ? GO.tight : GO.clear)) || W.slopeAt(x, z, 3) > 0.5)) { GO.why = (GO.why || []).concat([[r, side, look, i, W.isSea(x, z) ? "sea" : W.isWater(x, z) ? "water" : W.slopeAt(x, z, 3) > 0.5 ? "steep" : "ob", +(x - a.x).toFixed(1), +(z - a.z).toFixed(1), +lat.toFixed(1)]]); return null; }
     pts.push([x, z]);
   }
   if (on < UN.back + 3) { GO.why = (GO.why || []).concat([[r, side, look, pts.length, "long"]]); return null; }
