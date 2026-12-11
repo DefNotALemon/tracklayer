@@ -48,6 +48,7 @@ const KIT = `(() => {
     }
     return { bad, nan, sx: sea.position.x - WO.x, sz: sea.position.z - WO.z, ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z };
   };
+  WIN.auto = false;   /* 16.3b2b1: this test moves the window by hand with the rider parked; the trigger in play is x16_stream's */
   window.__inExt = () => Math.abs(WO.x) + HALF <= RG.extent && Math.abs(WO.z) + HALF <= RG.extent;
   return true; })()`;
 const FP = `(() => ({ hg: __h32(ground), hf: __h32(freshG), hbio: __h8(bio), sites: SITES.length, yards: YARDS.length, rg: RG.id, stream: RG.stream, wo: [WO.x, WO.z], edits: WIN.edits.length, moves: WIN.n, lim: windowLim(), ext: TLX.api.world.extent, wstream: TLX.api.world.stream }))()`;

@@ -34,6 +34,7 @@ const KIT = `(() => {
   window.__hash = () => [__h32(ground), __h32(freshG), __h8(bio), __h8(lakeId), __h8(lakeT), __h32(landG)].join(" ");
   // the canonical world at the origin the window is at: genWorld afresh, then the land's ground edits. Compared with
   // what the arrays hold (counts of differing values per array, and where the first few are), then put back.
+  WIN.auto = false;   /* 16.3b2b1: this test moves the window by hand with the rider parked; the trigger in play is x16_stream's */
   window.__canon = () => {
     const A = __A(), keep = A.map(a => a.slice()); genWorld(); for (const e of WIN.edits) benchApply(e);
     const where = [];

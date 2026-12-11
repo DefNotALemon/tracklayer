@@ -51,7 +51,9 @@ const WORLD = 8192, HALF = 4096, GRES = 4, GN = WORLD / GRES + 1;   // coarse te
 const WO = { x: 0, z: 0 };
 // the moving window (16.3b1, block comment "the window moves"): its step, how often it has moved, the last move's cost, the ground edits to lay again
 // (16.3b2a) edge: how far from the window's middle a rider is before the window should follow; hold: a test's switch that keeps it where it is; fns: who is told of a move (api.world.onWindow)
-const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null, edge: 1536, hold: false, fns: [] };
+// (16.3b2b1) budget: the ms of a frame a staged move may take; auto: the trigger in play (a test parks the rider far from a hand-moved window with it off);
+// job: the staged move under way; sp: its spare arrays; last: what the last staged move cost; t1: this frame's deadline
+const WIN = { step: 2048, n: 0, ms: 0, edits: [], tmp: null, edge: 1536, hold: false, fns: [], budget: 4, auto: true, job: null, sp: null, last: null, t1: 0, staged: 0 };
 /* ---- the buckets' keys (16.3a3a). Three tables sort things by place into square buckets: obGrid (obstacles, 16 m),
    YBK (plowed yards and lanes, 64 m) and the pine / birch draw cells (512 m). A bucket's column and row are
    floor((x + HALF) / size), absolute like a fine cell's index: they never move with WO, so a moved window leaves every
@@ -156,7 +158,7 @@ const REGIONS = {
      lakes, and none of the Nordkinn's builders. Its one place is the landing. Never offered in normal play: the only
      way in is a save whose x.region says "proving" (the harness; 16.2 adds the mod menu's Travel page). */
   proving: {
-    id: "proving", name: "The proving ground", lat: 62, stream: true /* its window may move (16.3b1: windowMove; nothing in play moves it yet) */, extent: 8192 /* the land is 16 km a side round (0, 0): the window's edges never pass it (16.3b2a, windowLim) */, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
+    id: "proving", name: "The proving ground", lat: 62, stream: true /* its window follows the rider (16.3b1 windowMove, 16.3b2b1 windowTick) */, extent: 8192 /* the land is 16 km a side round (0, 0): the window's edges never pass it (16.3b2a, windowLim) */, seed: 1601, sail: 6 /* hours of sea from the Nordkinn (16.2a) */,
     lobes: [], fjord: [], bays: [], shelf: [], lakes: [],
     land: provingLand, base: provingBase, sites: provingSites, landing: { x: -2700, z: 0, yaw: Math.PI / 2 }, wild: provingWild, woods: null,
     town: "the proving ground", quayName: "The landing", badge: "THE LANDING", tab: "PROVING GROUND", at: "the landing", on: "In the proving ground",
@@ -220,7 +222,7 @@ function landingSpot(sx, sz, R) {
    a region's sites function, which runs after genWorld and before anything is built or the far terrain is baked. */
 function benchGround(cx, cz, h, r0, r1) { const e = { cx, cz, h, r0, r1 }; WIN.edits.push(e); benchApply(e); }
 function benchApply(e) {
-  const cx = e.cx, cz = e.cz, h = e.h, r0 = e.r0, r1 = e.r1;
+  const cx = e.cx, cz = e.cz, h = e.h, r0 = e.r0, r1 = e.r1, ground = GEN.ground, bio = GEN.bio;
   const i0 = Math.max(0, Math.floor(gU(cx - r1) / GRES)), i1 = Math.min(GN - 1, Math.ceil(gU(cx + r1) / GRES)), j0 = Math.max(0, Math.floor(gV(cz - r1) / GRES)), j1 = Math.min(GN - 1, Math.ceil(gV(cz + r1) / GRES));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const k = j * GN + i, w = 1 - sstep(r0, r1, Math.hypot(gX(i) - cx, gZ(j) - cz));
@@ -258,6 +260,10 @@ function fjordDist(x, z) { let d = 1e9; for (let i = 0; i < FJORD.length - 1; i+
 // land field: above zero is land, below is sea. Roughly 1 in the middle of the plateau.
 // the coastline is low-frequency, so it is sampled on a 16 m grid and interpolated
 const LGRES = 16, LGN = WORLD / LGRES + 1, landG = new Float32Array(LGN * LGN * 2);
+/* What genWorld's passes write and landAt reads (16.3b2b1): the window's own arrays (LIVE), except inside a slice of a
+   staged move, when GEN points at the spare set and WO at the origin the window is going to (stageView). Nothing else
+   reads GEN: the game reads the arrays by name, and they are only ever the loaded window. */
+const LIVE = { ground, freshG, bio, lakeId, lakeT, landG }, GEN = Object.assign({}, LIVE);
 const LF = { lobe: 0 };
 function landF(x, z) {
   const nx = x / HALF, nz = z / HALF;
@@ -273,7 +279,7 @@ function landF(x, z) {
 }
 function landAt(x, z) {
   let gx = clamp(gU(x) / LGRES, 0, LGN - 1.001), gz = clamp(gV(z) / LGRES, 0, LGN - 1.001);
-  const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = (iz * LGN + ix) * 2, j = i + LGN * 2;
+  const landG = GEN.landG, ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = (iz * LGN + ix) * 2, j = i + LGN * 2;
   const a = landG[i], b = landG[i + 2], c = landG[j], d = landG[j + 2];
   const la = landG[i + 1], lb = landG[i + 3], lc = landG[j + 1], ld = landG[j + 3];
   LF.lobe = la + (lb - la) * fx + (lc - la) * fz + (la - lb - lc + ld) * fx * fz;
@@ -373,11 +379,11 @@ function genWorld() {
    comes to lie on one, is done again after a move); a node it marked as wood before is open fell again until it says
    otherwise, so a second run over the same nodes gives what the first gave. */
 function genLand(i0, i1, j0, j1) {
-  const landF = RG.land;
+  const landF = RG.land, landG = GEN.landG;
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = (j * LGN + i) * 2; landG[k] = landF(i * LGRES - HALF + WO.x, j * LGRES - HALF + WO.z); landG[k + 1] = LF.lobe; }
 }
 function genGround(i0, i1, j0, j1) {
-  const baseH = RG.base, LAKES = RG.lakes;
+  const baseH = RG.base, LAKES = RG.lakes, ground = GEN.ground, bio = GEN.bio, lakeId = GEN.lakeId, lakeT = GEN.lakeT;
   for (let j = j0; j <= j1; j++) {
     const z = gZ(j);
     for (let i = i0; i <= i1; i++) {
@@ -403,7 +409,7 @@ function genGround(i0, i1, j0, j1) {
   }
 }
 function genSnow(a0, a1, b0, b1) {
-  const WD = RG.woods;
+  const WD = RG.woods, ground = GEN.ground, bio = GEN.bio, freshG = GEN.freshG;
   for (let j = b0; j <= b1; j++) {
     const z = gZ(j);
     for (let i = a0; i <= a1; i++) {
@@ -1231,9 +1237,10 @@ function farMeshY(x, z) {
      be redrawn when next shown, and a melt under way is swept again.
    Left where they are, being absolute: the fine snow's chunks and their trenches, the track print, the obstacle, yard
    and pine buckets, every site, vehicle and saved place.
-   NOT yet (16.3b2, 16.3b3): nothing in play calls this (the test and a later slice's trigger do); it is done in one
-   call (half a second to a second for one chunk in the headless test: the staged strip of decision 3 is 16.3b2); the tlx files' own grids
-   (the boat kind's sea fill) are not told; a land with lakes (a lake's level and its cells are the window's at boot);
+   In play the move is the staged one (16.3b2b1, block comment "the trigger in play and the staged move": the same
+   plan, the same result, over a hundred frames); this function is the move in one call (half a second to a second
+   for a chunk headless), kept for the tests and as the reference the staged one is held to.
+   NOT yet (16.3b2b2, 16.3b3): a land with lakes (a lake's level and its cells are the window's at boot);
    the land beyond the window's edge is not drawn, so the sea's plane shows there; fine chunks and vehicles left
    outside the window stay as they are. Returns what it did, or false where the land is not streamed. */
 function gridShift(a, n, c, di, dj) {            // a: n x n nodes of c values; new (i, j) takes old (i + di, j + dj) where the old square had one
@@ -1262,8 +1269,8 @@ function gridClear(a, n, c, di, dj) {            // zero what gridShift left sta
    own, lets the mover's arithmetic be tried anywhere: the land function has no edge).
    windowWant(x, z) is decision 3's trigger as a question: a rider more than WIN.edge (1536 m) from the window's middle
    on an axis wants the window one chunk that way, unless the extent forbids it; null when nothing is wanted. After
-   the move the rider is 512 m the other side of the middle, so it does not ask back. NOTHING IN PLAY ASKS IT YET:
-   a move is still one call of half a second or more, and the trigger lands with the staged strip (16.3b2b).
+   the move the rider is 512 m the other side of the middle, so it does not ask back. windowTick asks it every
+   frame for the rider's place and starts the staged move (16.3b2b1).
    Who is told: api.world.onWindow(fn) is called with ({ x, z }, dcx, dcz) after every move (the boat kind fills its sea again). */
 function windowLim() { return Math.max(0, Math.floor((RG.extent - HALF) / WIN.step)) * WIN.step; }
 function windowHome() {
@@ -1278,15 +1285,13 @@ function windowWant(x, z) {
   const cx = ax(x - WO.x, WO.x), cz = ax(z - WO.z, WO.z);
   return cx || cz ? [cx, cz] : null;
 }
-function windowMove(dcx, dcz, any) {
-  dcx = Math.round(dcx) || 0; dcz = Math.round(dcz) || 0;
-  if (!RG.stream || (!dcx && !dcz)) return false;
-  if (!any) { const L = windowLim(); if (Math.abs(WO.x + dcx * WIN.step) > L || Math.abs(WO.z + dcz * WIN.step) > L) return false; }   /* past the land's extent (16.3b2a) */
-  const t0 = performance.now(), N1 = GN - 1, di = dcx * WIN.step / GRES, dj = dcz * WIN.step / GRES;
-  for (const a of [ground, freshG, bio, lakeId, lakeT]) gridShift(a, GN, 1, di, dj);
-  gridShift(landG, LGN, 2, di * GRES / LGRES, dj * GRES / LGRES);
-  WO.x += dcx * WIN.step; WO.z += dcz * WIN.step;
-  // the strips no old node covers, on each grid (rectangles of new indices, inclusive)
+/* What a move by (di, dj) nodes has to generate again, as rectangles of new indices (inclusive), read with WO already
+   at the new origin: land = the coast grid's strips; dirty = the ground's (the strips, the old and the new edge
+   lines, the whole rectangle of every edit that touches any of it); snow = the lines the snow alone is done again on;
+   redo = the edits to lay again; grow(r) = r and one node round it. One plan for the mover in one call and the staged
+   one (16.3b2b1), so the two cannot come apart. */
+function windowPlan(di, dj) {
+  const N1 = GN - 1;
   const strips = (n, d, e) => {
     const R = [];
     if (Math.abs(d) >= n || Math.abs(e) >= n) return [[0, n - 1, 0, n - 1]];
@@ -1294,7 +1299,7 @@ function windowMove(dcx, dcz, any) {
     if (e > 0) R.push([0, n - 1, n - e, n - 1]); else if (e < 0) R.push([0, n - 1, 0, -e - 1]);
     return R;
   };
-  for (const r of strips(LGN, di * GRES / LGRES, dj * GRES / LGRES)) genLand(r[0], r[1], r[2], r[3]);
+  const land = strips(LGN, di * GRES / LGRES, dj * GRES / LGRES);
   const dirty = strips(GN, di, dj), snow = [], whole = dirty.length === 1 && dirty[0][1] - dirty[0][0] === N1 && dirty[0][3] - dirty[0][2] === N1;
   const col = i => { if (i >= 0 && i <= N1) return [i, i, 0, N1]; }, row = j => { if (j >= 0 && j <= N1) return [0, N1, j, j]; };
   const hit = (a, b) => a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
@@ -1316,36 +1321,196 @@ function windowMove(dcx, dcz, any) {
       redo.push(e); if (!whole) dirty.push(c); more = true;
     }
   }
+  return { land, dirty, snow, redo, grow };
+}
+function windowMove(dcx, dcz, any) {
+  dcx = Math.round(dcx) || 0; dcz = Math.round(dcz) || 0;
+  if (!RG.stream || (!dcx && !dcz)) return false;
+  if (!any) { const L = windowLim(); if (Math.abs(WO.x + dcx * WIN.step) > L || Math.abs(WO.z + dcz * WIN.step) > L) return false; }   /* past the land's extent (16.3b2a) */
+  WIN.job = null;                                                        /* a staged move under way is dropped: this call does everything one does (16.3b2b1) */
+  const t0 = performance.now(), di = dcx * WIN.step / GRES, dj = dcz * WIN.step / GRES;
+  for (const a of [ground, freshG, bio, lakeId, lakeT]) gridShift(a, GN, 1, di, dj);
+  gridShift(landG, LGN, 2, di * GRES / LGRES, dj * GRES / LGRES);
+  WO.x += dcx * WIN.step; WO.z += dcz * WIN.step;
+  const pl = windowPlan(di, dj);
+  for (const r of pl.land) genLand(r[0], r[1], r[2], r[3]);
   let nodes = 0;
-  for (const r of dirty) { genGround(r[0], r[1], r[2], r[3]); nodes += (r[1] - r[0] + 1) * (r[3] - r[2] + 1); }
-  for (const r of dirty) { const g = grow(r); genSnow(g[0], g[1], g[2], g[3]); }
-  for (const r of snow) genSnow(r[0], r[1], r[2], r[3]);
-  for (const e of redo) benchApply(e);
+  for (const r of pl.dirty) { genGround(r[0], r[1], r[2], r[3]); nodes += (r[1] - r[0] + 1) * (r[3] - r[2] + 1); }
+  for (const r of pl.dirty) { const g = pl.grow(r); genSnow(g[0], g[1], g[2], g[3]); }
+  for (const r of pl.snow) genSnow(r[0], r[1], r[2], r[3]);
+  for (const e of pl.redo) benchApply(e);
   // the pictures of the square
   if (MELT.grid) { MELT.grid = false; MELT.gridG = null; for (const _ of meltGridG(false)); }
-  if (far) {
-    const G = far.geometry, A = G.attributes;
-    farFill(A.position.array, A.color.array, A.aMelt.array, A.aMeltT.array);
-    for (const k of ["position", "color", "aMelt", "aMeltT"]) { A[k].updateRange.offset = 0; A[k].updateRange.count = -1; A[k].needsUpdate = true; }
-    G.computeVertexNormals(); G.computeBoundingSphere(); if (G.boundingBox) G.computeBoundingBox();
-  }
+  windowFar();
+  windowRasters(dcx, dcz);
+  if (ready || CT.ready) { buildMapBg(); ctBuild(); }
+  windowCharts();
+  WIN.n++; WIN.ms = performance.now() - t0;
+  windowTell(dcx, dcz);
+  return { x: WO.x, z: WO.z, nodes, ms: WIN.ms };
+}
+// a moved window's pictures, each a step of windowMove and of the staged move's commit
+function windowFar() {                                                   // the far terrain refilled in place, in one go
+  if (!far) return;
+  const G = far.geometry, A = G.attributes;
+  farFill(A.position.array, A.color.array, A.aMelt.array, A.aMeltT.array);
+  for (const k of ["position", "color", "aMelt", "aMeltT"]) { A[k].updateRange.offset = 0; A[k].updateRange.count = -1; A[k].needsUpdate = true; }
+  G.computeVertexNormals(); G.computeBoundingSphere(); if (G.boundingBox) G.computeBoundingBox();
+}
+function windowRasters(dcx, dcz) {                                       // the sea's plane, the shader's origin, the trail texture and the minimap's trail
   if (sea) { sea.position.x = WO.x; sea.position.z = WO.z; }
   rasterOrigin();
   { const k = TR / WORLD * WIN.step; gridShift(trailData, TR, 4, dcx * k, dcz * k); gridClear(trailData, TR, 4, dcx * k, dcz * k); trR0 = 0; trR1 = TR - 1; trD0 = TR; trD1 = -1; trFull = true; trailDirty = true; trailTex.needsUpdate = true; }
   { const k = MB / WORLD * WIN.step, t = WIN.tmp || (WIN.tmp = Object.assign(document.createElement("canvas"), { width: MB, height: MB })), g = t.getContext("2d");
     g.clearRect(0, 0, MB, MB); g.drawImage(mapTrail, 0, 0); tctx.clearRect(0, 0, MB, MB); tctx.drawImage(t, -dcx * k, -dcz * k); }
-  if (ready || CT.ready) { buildMapBg(); ctBuild(); }
+}
+function windowCharts() {                                                // the chart's paper and routes dropped, a melt under way swept again
   CT.rm0 = null; CT.routes = {}; CT.baseKey = ""; CT.gen = (CT.gen || 0) + 1;
   if (MELT.kq > 0) { MELT.route = {}; MELT.ovOn = false; MELT.sweep = meltSweep(MELT.kq); }
   MELT.moved = true;
-  WIN.n++; WIN.ms = performance.now() - t0;
-  for (const f of WIN.fns) { try { f({ x: WO.x, z: WO.z }, dcx, dcz); } catch (e) { console.error("onWindow", e); } }   /* 16.3b2a: the tlx files' own pictures of the square */
-  return { x: WO.x, z: WO.z, nodes, ms: WIN.ms };
 }
-// the far terrain's vertices from the window's arrays: buildFar's fill, and a moved window's refill in place
-function farFill(pos, col, mlt, mlT) {
-  const step = 2, n = (GN - 1) / step + 1;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+function windowTell(dcx, dcz) {                                          // 16.3b2a: the tlx files' own pictures of the square
+  for (const f of WIN.fns) { try { f({ x: WO.x, z: WO.z }, dcx, dcz); } catch (e) { console.error("onWindow", e); } }
+}
+/* ---- the trigger in play and the staged move (16.3b2b1) ----
+   windowTick() runs once a frame in a streamed land. With no move under way it asks windowWant for the rider's place
+   (the sled, the cab or the boat is P; on foot it is FOOT) and an answer starts a move. The move is the same move as
+   windowMove's, done over many frames so that none of them is long:
+   1 "copy": the six arrays are copied into a spare set (WIN.sp.w, 46 MB, made on a land's first move) and shifted there,
+     one array a frame;
+   2 "stage": inside each slice stageView points GEN at the spares and WO at the new origin, and windowPlan's
+     rectangles are generated into them a few rows at a time (genLand, genGround, genSnow, then the edits), stopping
+     when the frame's WIN.budget ms are spent; the view is taken back before the slice returns, so nothing else in the
+     frame ever sees it. The far terrain's five attributes are then filled from the spares into spare attribute arrays
+     (WIN.sp.f, 55 MB): positions, colours, the melt's two, and the normals and bounding sphere by three's own
+     arithmetic (computeVertexNormals / computeBoundingSphere), in slices too; then the minimap's relief (mapBgRows
+     into a spare ImageData) and the chart's contours and route grid (ctMake), from the spares as well. The window
+     the rider is in is untouched all this while: the ride is on the old square until
+   3 "commit", one frame: the spares are copied over the live arrays, WO moves, the far mesh's attribute arrays are
+     swapped for the staged ones (the old ones are the next move's spares), the sea's plane, the shader's origin, the
+     trail texture and the minimap's trail follow, the relief and the chart are put in, the chart's paper is dropped.
+     Its own work is 3-6 ms; the renderer then sends the far terrain's 55 MB to the GPU in that frame's draw;
+   4 "after", the next frame: the tlx files are told (windowTell).
+   Measured headless with a dozen other browsers running (x16_stream): 85-170 frames for a chunk, 3.3-10 s, the
+   median slice 4.1 ms. The trigger leaves 2.5 km to the window's edge: 45 s at 200 km/h.
+   By the canon (block comment "the window moves") the world at an origin is genWorld() + the land's edits, so the
+   spare set, generated from a copy taken up to a few seconds before the commit, is the window whatever the frames in
+   between did. In a thaw (MELT.grid: the melt's thresholds are a picture of the window) the far terrain is not staged:
+   the commit frame rebuilds the thresholds and refills the mesh as windowMove does, a long frame, once.
+   A hand windowMove drops a staged move. WIN.auto = false is a test's switch: nothing in play starts a move.
+   WIN.last is what the last staged move cost: frames, the ms spent in its slices, the longest slice, the commit. */
+function stageView(J, on) {
+  if (on) { J.ox = WO.x; J.oz = WO.z; WO.x += J.dcx * WIN.step; WO.z += J.dcz * WIN.step; Object.assign(GEN, WIN.sp.w); }
+  else { WO.x = J.ox; WO.z = J.oz; Object.assign(GEN, LIVE); }
+}
+function* windowStage(J) {
+  const dcx = J.dcx, dcz = J.dcz, di = dcx * WIN.step / GRES, dj = dcz * WIN.step / GRES, over = () => performance.now() > WIN.t1;
+  const S = WIN.sp || (WIN.sp = { w: { ground: new Float32Array(GN * GN), freshG: new Float32Array(GN * GN), bio: new Uint8Array(GN * GN), lakeId: new Uint8Array(GN * GN), lakeT: new Uint8Array(GN * GN), landG: new Float32Array(LGN * LGN * 2) }, f: null });
+  yield; J.step = "copy";
+  for (const k in LIVE) { S.w[k].set(LIVE[k]); yield; if (k === "landG") gridShift(S.w[k], LGN, 2, di * GRES / LGRES, dj * GRES / LGRES); else gridShift(S.w[k], GN, 1, di, dj); yield; }
+  J.phase = "stage"; yield;
+  // from here to the commit every slice runs inside stageView: WO is the new origin, GEN the spares
+  const pl = windowPlan(di, dj); J.step = "land";
+  const run = function* (fn, r) { const st = Math.max(1, (768 / (r[1] - r[0] + 1)) | 0); for (let j = r[2]; j <= r[3]; j += st) { fn(r[0], r[1], j, Math.min(r[3], j + st - 1)); if (over()) yield; } };
+  for (const r of pl.land) yield* run(genLand, r);
+  J.step = "ground"; yield;
+  for (const r of pl.dirty) { yield* run(genGround, r); J.nodes += (r[1] - r[0] + 1) * (r[3] - r[2] + 1); }
+  J.step = "snow"; yield;
+  for (const r of pl.dirty) yield* run(genSnow, pl.grow(r));
+  for (const r of pl.snow) yield* run(genSnow, r);
+  for (const e of pl.redo) benchApply(e);
+  if (far && !MELT.grid) {
+    J.step = "far"; yield;
+    const G = far.geometry, n = (GN - 1) / 2 + 1, nv = n * n;
+    if (!S.f) { S.f = { position: new Float32Array(nv * 3), color: new Float32Array(nv * 3), aMelt: new Float32Array(nv * 3), aMeltT: new Float32Array(nv), normal: new Float32Array(nv * 3) }; yield; }
+    const F = S.f, p = F.position, nm = F.normal, idx = G.index.array, nt = idx.length / 3;
+    for (let j = 0; j < n; j += 4) { farFill(p, F.color, F.aMelt, F.aMeltT, j, Math.min(n - 1, j + 3)); if (over()) yield; }
+    J.step = "normals"; yield;
+    nm.fill(0); if (over()) yield;
+    for (let a = 0; a < nt; a += 8192) {                                 // three's computeVertexNormals: each face's cross product added to its three corners
+      for (let t = a, b = Math.min(nt, a + 8192); t < b; t++) {
+        const A = idx[t * 3] * 3, B = idx[t * 3 + 1] * 3, C = idx[t * 3 + 2] * 3;
+        const cx = p[C] - p[B], cy = p[C + 1] - p[B + 1], cz = p[C + 2] - p[B + 2], ax = p[A] - p[B], ay = p[A + 1] - p[B + 1], az = p[A + 2] - p[B + 2];
+        const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+        nm[A] += x; nm[A + 1] += y; nm[A + 2] += z; nm[B] += x; nm[B + 1] += y; nm[B + 2] += z; nm[C] += x; nm[C + 1] += y; nm[C + 2] += z;
+      }
+      if (over()) yield;
+    }
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let a = 0; a < nv; a += 16384) {                                // normalised; the positions' box on the way
+      for (let v = a * 3, b = Math.min(nv, a + 16384) * 3; v < b; v += 3) {
+        const x = nm[v], y = nm[v + 1], z = nm[v + 2], s = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+        nm[v] = x * s; nm[v + 1] = y * s; nm[v + 2] = z * s;
+        const px = p[v], py = p[v + 1], pz = p[v + 2];
+        if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
+      }
+      if (over()) yield;
+    }
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2; let rr = 0;
+    for (let a = 0; a < nv; a += 32768) {
+      for (let v = a * 3, b = Math.min(nv, a + 32768) * 3; v < b; v += 3) { const dx = p[v] - mx, dy = p[v + 1] - my, dz = p[v + 2] - mz, d = dx * dx + dy * dy + dz * dz; if (d > rr) rr = d; }
+      if (over()) yield;
+    }
+    J.far = { min: [x0, y0, z0], max: [x1, y1, z1], c: [mx, my, mz], r: Math.sqrt(rr) };
+  }
+  const maps = ready || CT.ready;
+  if (maps) {
+    J.step = "minimap"; yield;
+    if (!S.img) S.img = mapBg.getContext("2d").createImageData(MB, MB);
+    for (let j = 0; j < MB; j += 2) { mapBgRows(S.img.data, j, j + 1); if (over()) yield; }
+    J.step = "chart"; yield;
+    J.ct = yield* ctMake(over);
+  }
+  J.phase = J.step = "commit"; yield;
+  // the commit: one frame, the live window
+  const tc = performance.now();
+  for (const k in LIVE) LIVE[k].set(S.w[k]);
+  WO.x += dcx * WIN.step; WO.z += dcz * WIN.step;
+  if (MELT.grid) { MELT.grid = false; MELT.gridG = null; for (const _ of meltGridG(false)); J.far = null; }
+  if (far && J.far) {
+    const G = far.geometry, A = G.attributes, F = S.f;
+    for (const k of ["position", "color", "aMelt", "aMeltT", "normal"]) { const old = A[k].array; A[k].array = F[k]; F[k] = old; A[k].updateRange.offset = 0; A[k].updateRange.count = -1; A[k].needsUpdate = true; }
+    if (!G.boundingSphere) G.boundingSphere = new THREE.Sphere();
+    G.boundingSphere.center.set(J.far.c[0], J.far.c[1], J.far.c[2]); G.boundingSphere.radius = J.far.r;
+    if (G.boundingBox) { G.boundingBox.min.set(J.far.min[0], J.far.min[1], J.far.min[2]); G.boundingBox.max.set(J.far.max[0], J.far.max[1], J.far.max[2]); }
+  } else windowFar();
+  windowRasters(dcx, dcz);
+  if (maps) { mapBg.getContext("2d").putImageData(S.img, 0, 0); Object.assign(CT, J.ct); CT.ready = true; J.ct = null; }
+  windowCharts();
+  WIN.n++; WIN.staged++;
+  J.commit = performance.now() - tc; J.phase = "after"; J.step = "told"; yield;
+  windowTell(dcx, dcz);
+}
+function windowTick() {
+  if (!RG.stream) return;
+  let J = WIN.job;
+  if (!J) {
+    if (!WIN.auto) return;
+    const w = FOOT.on ? FOOT : P, a = windowWant(w.x, w.z);
+    if (!a) return;
+    J = WIN.job = { dcx: a[0], dcz: a[1], phase: "copy", step: "alloc", steps: {}, sl: [], frames: 0, ms: 0, max: 0, nodes: 0, commit: 0, far: null, t0: performance.now() };
+    J.gen = windowStage(J);
+  }
+  const t = performance.now(), view = J.phase === "stage", ph = J.phase, sp = J.step;
+  WIN.t1 = t + WIN.budget;
+  let r;
+  if (view) stageView(J, true);
+  try { r = J.gen.next(); } catch (e) { console.error("windowStage", e); r = { done: true }; WIN.auto = false; J.failed = String(e); }
+  finally { if (view) stageView(J, false); }
+  const d = performance.now() - t;
+  J.frames++; J.ms += d; if (ph !== "commit" && d > J.max) J.max = d;
+  { const q = J.steps[sp] || (J.steps[sp] = [0, 0, 0]); q[0]++; q[1] += d; if (d > q[2]) q[2] = d; if (ph !== "commit") J.sl.push(d); }   /* per step: frames, ms, the longest; and every slice's ms */
+  if (r.done) {
+    if (WIN.job === J) WIN.job = null;
+    WIN.last = { dcx: J.dcx, dcz: J.dcz, frames: J.frames, ms: J.ms, max: J.max, commit: J.commit, nodes: J.nodes, steps: J.steps, slices: J.sl, far: !!J.far, wall: performance.now() - J.t0, failed: J.failed || null, x: WO.x, z: WO.z };
+  }
+}
+// the far terrain's vertices from the window's arrays (rows j0..j1 of its 8 m grid; all of them by default): buildFar's
+// fill, a moved window's refill in place, and a staged move's fill of the spare attributes from the spare arrays (GEN)
+function farFill(pos, col, mlt, mlT, j0, j1) {
+  const step = 2, n = (GN - 1) / step + 1, ground = GEN.ground, freshG = GEN.freshG, bio = GEN.bio, lakeId = GEN.lakeId, lakeT = GEN.lakeT;
+  if (j0 === undefined) { j0 = 0; j1 = n - 1; }
+  for (let j = j0; j <= j1; j++) for (let i = 0; i < n; i++) {
     const gi = i * step, gj = j * step, k = gj * GN + gi, v = j * n + i;
     const d = freshG[k], b = bio[k];
     // the melt, done on the GPU out here: when this vertex melts out (the same 8 m grid as meltG), its snow, and its lake
@@ -4459,9 +4624,12 @@ const mapBg = document.createElement("canvas"), mapTrail = document.createElemen
 mapBg.width = mapBg.height = mapTrail.width = mapTrail.height = MB;
 const tctx = mapTrail.getContext("2d");
 const M2SRC = MB / WORLD, M2DISP = MS / MZOOM;
-function buildMapBg() {
-  const g = mapBg.getContext("2d"), img = g.createImageData(MB, MB), st = WORLD / MB;
-  for (let j = 0; j < MB; j++) for (let i = 0; i < MB; i++) {
+/* rows j0..j1 of the relief into an ImageData's bytes, read from GEN's arrays: the window's own (buildMapBg), or, in a
+   slice of a staged move, the spare set at the origin the window is going to (16.3b2b1) */
+function mapBgRows(D, j0, j1) {
+  const st = WORLD / MB, G = GEN.ground, FR = GEN.freshG, B = GEN.bio;
+  const groundAt = (x, z) => sampleG(G, x, z), bioAt = (x, z) => B[clamp(Math.round(gV(z) / GRES), 0, GN - 1) * GN + clamp(Math.round(gU(x) / GRES), 0, GN - 1)];
+  for (let j = j0; j <= j1; j++) for (let i = 0; i < MB; i++) {
     const x = (i + 0.5) * st - HALF + WO.x, z = (j + 0.5) * st - HALF + WO.z;
     const h = groundAt(x, z), b = bioAt(x, z), o = (j * MB + i) * 4;
     // hillshade from a sun in the north-west, so ridges and gullies read as relief
@@ -4472,14 +4640,14 @@ function buildMapBg() {
     if (b === 3) { const dp = clamp(-h / 40, 0, 1); r = lerp(34, 16, dp); gg = lerp(66, 36, dp); bl = lerp(96, 60, dp); }
     else if (b === 1) { r = 120 * shade; gg = 176 * shade; bl = 214 * shade; }
     else if (b === 2) { r *= 0.74; gg *= 0.7; bl *= 0.64; }
-    else if (sampleG(freshG, x, z) < 0.12) { r *= 0.5; gg *= 0.49; bl *= 0.5; }
+    else if (sampleG(FR, x, z) < 0.12) { r *= 0.5; gg *= 0.49; bl *= 0.5; }
     { const td = Math.hypot(x - depot.x, z - depot.z); if (td < TOWN_R + 30 && b !== 3 && b !== 1) { const w = clamp(1 - td / (TOWN_R + 30), 0, 1) * 0.55; r = lerp(r, r * 1.02 + 14, w); gg = lerp(gg, gg * 0.93 + 4, w); bl = lerp(bl, bl * 0.72, w); } }   // cozy: warm cream/amber in town, not snow-white
     const band = h % 40;                              // 40 m contour lines for depth
     if (band < st * Math.hypot(hx, hz) * 1.2 && h > 8 && b !== 1 && b !== 3) { r *= 0.86; gg *= 0.86; bl *= 0.88; }
-    img.data[o] = clamp(r, 0, 255); img.data[o + 1] = clamp(gg, 0, 255); img.data[o + 2] = clamp(bl, 0, 255); img.data[o + 3] = 255;
+    D[o] = clamp(r, 0, 255); D[o + 1] = clamp(gg, 0, 255); D[o + 2] = clamp(bl, 0, 255); D[o + 3] = 255;
   }
-  g.putImageData(img, 0, 0);
 }
+function buildMapBg() { const g = mapBg.getContext("2d"), img = g.createImageData(MB, MB); mapBgRows(img.data, 0, MB - 1); g.putImageData(img, 0, 0); }
 let lastMark = null;
 function drawMap() {
   const R = MS / 2, k = M2DISP / M2SRC;
@@ -7811,9 +7979,10 @@ const CT_LEVELS = [], CT_WATER = [-27, -20, -14, -9, -5, 0];
 for (let h = 25; h <= 450; h += 25) CT_LEVELS.push(h);
 const ctX = x => gU(x) * CT_REF / WORLD, ctZ = z => gV(z) * CT_REF / WORLD;   // world metres -> chart units (0..700) across the window
 // marching squares: every crossing of every level through an n x n field, as loose segments in grid units
-function ctMarch(F, n, levels) {
-  const out = levels.map(() => []), L = levels.length, bot = levels[0], top = levels[L - 1], q = new Float64Array(8);
-  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+function ctMarch(F, n, levels) { const out = levels.map(() => []); ctMarchRows(F, n, levels, out, 0, n - 2); return out.map(a => Float32Array.from(a)); }
+function ctMarchRows(F, n, levels, out, j0, j1) {                   // rows j0..j1 of cells, pushed onto out (one plain array a level)
+  const L = levels.length, bot = levels[0], top = levels[L - 1], q = new Float64Array(8);
+  for (let j = j0; j <= j1; j++) for (let i = 0; i < n - 1; i++) {
     const a = F[j * n + i], b = F[j * n + i + 1], c = F[j * n + n + i + 1], d = F[j * n + n + i];
     let lo = a, hi = a;
     if (b < lo) lo = b; else if (b > hi) hi = b;
@@ -7835,29 +8004,47 @@ function ctMarch(F, n, levels) {
       }
     }
   }
-  return out.map(a => Float32Array.from(a));
 }
-function ctBuild() {
+/* the chart's contours, waterlines, lake shores and route grid from GEN's arrays, as a generator that stops for the
+   frame whenever over() says so (a staged move builds the next window's chart this way, from the spare set, before its
+   commit: 16.3b2b1); ctBuild runs it through in one go and takes the result */
+function* ctMake(over) {
+  const ground = GEN.ground, bio = GEN.bio, R = {};
   const n = CT.N, sk = (GN - 1) / (n - 1), F = new Float32Array(n * n), LK = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const gi = i * sk, gj = j * sk, k = j * n + i;
-    F[k] = ground[gj * GN + gi];
-    let c = 0, t = 0;                                               // how much of this 16 m square is lake ice, for a smooth shore
-    for (let dj = -2; dj <= 2; dj++) { const z = gj + dj; if (z < 0 || z >= GN) continue; for (let di = -2; di <= 2; di++) { const x = gi + di; if (x < 0 || x >= GN) continue; t++; if (bio[z * GN + x] === 1) c++; } }
-    LK[k] = c / t;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const gi = i * sk, gj = j * sk, k = j * n + i;
+      F[k] = ground[gj * GN + gi];
+      let c = 0, t = 0;                                               // how much of this 16 m square is lake ice, for a smooth shore
+      for (let dj = -2; dj <= 2; dj++) { const z = gj + dj; if (z < 0 || z >= GN) continue; for (let di = -2; di <= 2; di++) { const x = gi + di; if (x < 0 || x >= GN) continue; t++; if (bio[z * GN + x] === 1) c++; } }
+      LK[k] = c / t;
+    }
+    if (over && !(j & 7) && over()) yield;
   }
-  CT.lv = ctMarch(F, n, CT_LEVELS);
-  const w = ctMarch(F, n, CT_WATER); CT.coast = w.pop(); CT.water = w;
-  CT.lakes = ctMarch(LK, n, [0.5])[0];
+  const march = function* (FF, levels) {
+    const out = levels.map(() => []);
+    for (let j = 0; j < n - 1; j += 8) { ctMarchRows(FF, n, levels, out, j, Math.min(n - 2, j + 7)); if (over && over()) yield; }
+    const res = [];
+    for (const a of out) { res.push(Float32Array.from(a)); if (over && over()) yield; }
+    return res;
+  };
+  R.lv = yield* march(F, CT_LEVELS);
+  const w = yield* march(F, CT_WATER); R.coast = w.pop(); R.water = w;
+  R.lakes = (yield* march(LK, [0.5]))[0];
   // the route grid, 32 m: 0 is the sea, lake ice is quick going, birch is slow
   const rn = CT.RN, rk = (GN - 1) / (rn - 1);
-  CT.rh = new Float32Array(rn * rn); CT.rm = new Float32Array(rn * rn); CT.tf = new Float32Array(rn * rn);
-  CT.dist = new Float64Array(rn * rn); CT.par = new Int32Array(rn * rn); CT.hp = new Int32Array(rn * rn); CT.pos = new Int32Array(rn * rn);
+  R.rh = new Float32Array(rn * rn); R.rm = new Float32Array(rn * rn); R.tf = new Float32Array(rn * rn);
+  R.dist = new Float64Array(rn * rn); R.par = new Int32Array(rn * rn); R.hp = new Int32Array(rn * rn); R.pos = new Int32Array(rn * rn);
+  if (over && over()) yield;
   for (let j = 0; j < rn; j++) for (let i = 0; i < rn; i++) {
     const g = j * rk * GN + i * rk, b = bio[g], h = ground[g];
-    CT.rh[j * rn + i] = h; CT.rm[j * rn + i] = b === 3 || h < 0.8 ? 0 : b === 1 ? 0.8 : b === 2 ? 1.7 : 1;
+    R.rh[j * rn + i] = h; R.rm[j * rn + i] = b === 3 || h < 0.8 ? 0 : b === 1 ? 0.8 : b === 2 ? 1.7 : 1;
   }
-  CT.ready = true;
+  return R;
+}
+function ctBuild() {
+  const it = ctMake(null); let r = it.next(); while (!r.done) r = it.next();
+  Object.assign(CT, r.value); CT.ready = true;
 }
 function ctNode(x, z) {                                           // nearest route node on dry land
   const n = CT.RN, st = WORLD / (n - 1);
@@ -19030,6 +19217,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   if (TT.on) titleTick(dt, t);
   if (!ready) return;
+  if (started && RG.stream) windowTick();                                // a streamed land's window follows the rider, a slice of the move a frame (16.3b2b1)
   readInput(dt);
   rescueTick(dt);
   TABLET.step(dt);
