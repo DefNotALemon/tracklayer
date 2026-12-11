@@ -2172,6 +2172,7 @@ function tick(dt) {
     R.rec = r;
     if (r.out && isCur) { r.out = null; r.outBy = null; }                        /* you are in it: it is not out */
     if (r.out) { outDraw(R, dt, night, cam); continue; }                         /* 5.4a2: a truck out with someone is not at its spot (not in the way, not to be got into); 5.4b1: drawn where they have it */
+    if (isCur && api.veh.left && api.veh.left()) { R.grp.visible = false; continue; }   /* 16.3b3b: left on foot outside a streamed land's window: a record at its place, not drawn */
     if (far) { R.grp.visible = false; continue; }
     R.grp.visible = true;
     if (R.impl) { R.impl.tick(R, r, isCur, dt); continue; }
@@ -2446,6 +2447,7 @@ TLX.register({
     carryIn();                                                                   /* 16.2b2a: the truck you drove aboard is this land's now, and you are in it */
     soundRecords();                                                              /* beta 0459 #3 / #4: one name each, and a place on the land */
     api.veh.block = blockWalker;
+    api.veh.settle = () => { const to = curRec(); if (!to) return; const R = runtime(to), P = api.P; if (KINDS[to.id]) R.impl.reset(R); else { for (let i = 0; i < 4; i++) { R.H[i] = P.y; R.dy[i] = 0; } R.yr = 0; R.sY = R.sV = 0; } };   /* 16.3b3b: the machine in hand is under the window again, on the ground it has there now (as swapTo sets one down) */
     if (a.ridex) a.ridex.unshift(stillLine);                                     /* why a held truck stands still, in the driving hint (0320 #1) */
     api.veh.mkt = MKTV;                                                          // Bytteboden's Vehicles category (2.7)
     Object.assign(api.veh, { rigOn, rigLive, rigAt, rigBall, rigFoot: anyFoot });  // the universal hitch (2.5); the sled trailer's use comes first (2.6a)

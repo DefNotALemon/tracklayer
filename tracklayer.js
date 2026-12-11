@@ -1585,6 +1585,36 @@ function windowJump() {
   camState.init = false;
   return true;
 }
+/* ---- the machine left behind (16.3b3b) ----
+   The window follows the rider. On foot the machine in hand (P: the sled, or the truck or boat nearest the walker)
+   stays where it was parked, and a walker who goes far enough (or is put down far away) takes the window off it.
+   Out there every ground read is the window's edge line, and collide() used to clamp P into the window: a sled left
+   at the landing by a walker put 7 km east stood 2.9 km from its place afterwards. Now, in a streamed land, a
+   machine the walker left that is outside the ride's bounds (the window less LEFT.out m: collide's own 24 m line, so
+   a sled ridden to the land's very edge and got off there is never "left") is LEFT: physStep does not step it, its
+   place, yaw and height are not touched, it is not drawn (tutTick for the sled, tlx-vehicles' tick for a truck or
+   boat), and getting on says how far it is. The sled's yellow column, the on-foot line and the Map's pin go on
+   reading P, which is the true place. When the window covers it again by LEFT.back m it is set on the ground the
+   window now has there and stepped as before. The sled as a parked record while a truck is in hand (VEH.sled) is
+   hidden by sledGone() the same way; other parked trucks are not drawn past 500 m already. Never on at home. */
+const LEFT = { on: false, out: 23, back: 40, n: 0 };
+function leftTick() {
+  if (!RG.stream) return false;
+  if (!LEFT.on) {
+    if (!FOOT.on || MNT.on || DMT.on || !outWorld(P.x, P.z, LEFT.out)) return false;
+    LEFT.on = true; LEFT.n++; P.vx = P.vy = P.vz = 0; P.yr = 0;
+    return true;
+  }
+  if (FOOT.on && !inWorld(P.x, P.z, LEFT.back)) return true;
+  LEFT.on = false;
+  if (inWorld(P.x, P.z, LEFT.out)) {                                      /* back under the window: on the ground it has there now */
+    P.vx = P.vy = P.vz = 0; P.yr = 0;
+    if (VEH.cur) { P.y = surf(P.x, P.z); if (VEH.settle) VEH.settle(); }
+    else if (!isSea(P.x, P.z)) { P.y = rideSurf(P.x, P.z) + 0.3; P.pitch = P.roll = 0; towSnap(); }
+  }
+  return false;
+}
+function sledGone() { return RG.stream && (VEH.sled ? outWorld(VEH.sled.x, VEH.sled.z, LEFT.out) : LEFT.on && !VEH.cur); }
 function windowTick() {
   if (!RG.stream) return;
   skirtTick();
@@ -3552,7 +3582,7 @@ const P = { x: SPAWN.x, y: 0, z: SPAWN.z, vx: 0, vy: 0, vz: 0, yaw: SPAWN.yaw, y
    driver object of the vehicle you are in (core, restat, visual, eye, mount, dismount, mountTick, dismountTick,
    nearMount, noun). VEH.sled is the sled's pose while you are in something else. VEH.tabs are extra garage tabs,
    VEH.block bounces a walker off every parked vehicle. All of it is filled in by tlx-vehicles.js. */
-var VEH = { cur: null, sled: null, tabs: [], block: null, floor: null, board: "get on the sled", noun: "Sled" };
+var VEH = { cur: null, sled: null, tabs: [], block: null, floor: null, board: "get on the sled", noun: "Sled", left: () => LEFT.on };
 function resetSled() {
   if (CRASH.on) return;                               // no resetting your way out of a crash
   if (HELP.on && HELP.kind === "sea") { toast(HELP.called ? "Hang on: the rescue sled is your way out, and it's coming." : `Hang on: the rescue sled is your way out. ${keyHint("help", "call it")}.`, "warn"); return; }
@@ -4464,6 +4494,7 @@ function gbReset() { GB.dir = 1; }
 // a crash (see the health-centre block): the sled carries on riderless, nobody on the controls, while the body flies
 function physStep(dt) {
   if (noControl()) { P.vx = P.vy = P.vz = 0; P.yr = 0; return; }   // garage/settings up, or dead: hands off, sled stops dead instead of coasting on whatever was held
+  if (leftTick()) return;                                           /* left outside a streamed land's window on foot: a parked record, not stepped (16.3b3b) */
   if (VEH.cur) { P.scr = 0; P.hard = P.hardT = P.hardS = 0; VEH.cur.core(dt); if (towLive()) towStep(dt); return; }   // in a vehicle: its own physics drives P (and pulls the rig if it's on this one)
   if (!CRASH.on) { if (CRASH.cool > 0) CRASH.cool -= dt; physCore(dt); return; }
   const th = input.thr, br = input.brk, st = input.steer, ln = input.lean, wh = input.wheelie;
@@ -11616,7 +11647,7 @@ let _tutB = -1;
 function tutEdge(y) { y = Math.round(y); if (y !== _tutB) { _tutB = y; document.body.style.setProperty("--tutB", y + "px"); } }
 // every frame (from rescueTick): the hidden sled, the step changes, the card
 function tutTick(dt) {
-  sledRoot.visible = !(tutHidden() && !GS.garageOpen);                // in the garage the showroom shows it on the forecourt
+  sledRoot.visible = !(tutHidden() && !GS.garageOpen) && !sledGone();  // in the garage the showroom shows it on the forecourt; left outside a streamed land's window it is not drawn (16.3b3b)
   const sk = $("tutSkip"); if (sk && sk.hidden !== TUT.stage >= 99) sk.hidden = TUT.stage >= 99;
   tutPadPoll();
   if (TUT.stage < 99 && !GS.dead) {
@@ -16414,6 +16445,7 @@ function mount() {
   if (!FOOT.on || MNT.on || DMT.on) return;
   if (FISH && FISH.on) return;
   if (tutHidden()) { toast("Your sled's still in the garage. Collect it there first.", "warn"); return; }
+  if (LEFT.on) { toast(`${sledWhere()}, where you left it. Go back to it first.`, "warn"); return; }   /* 16.3b3b */
   if (VEH.cur) { VEH.cur.mount(); return; }
   if (Math.hypot(FOOT.x - P.x, FOOT.z - P.z) > (FOOT.ski ? 4.5 : 3.6)) { toast(FOOT.ski ? "Glide in closer to the sled." : "Get back to the sled first.", "warn"); return; }
   // start getting on: walk to the board on your own feet (swgWalk), then the swing takes the body from there (SWG).

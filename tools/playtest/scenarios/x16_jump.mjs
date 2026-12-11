@@ -170,8 +170,7 @@ if (sec(3)) {
   ok(r.i >= 0 && r.i <= 2 && r.moves === 1 && r.jumps === 1 && r.staged === 0 && !r.anyJob && e.wo[0] === 4096, `3 the walker put down 7 km east (the sled left at the landing): one move in the next frame, WO (${e.wo}), no staged job`);
   ok(r.at && Math.abs(r.at.fy) < 0.3 && Math.abs(r.end.fy) < 0.3 && e.foot && Math.abs(e.g - e.b) < 1.5, `3 the walker stands on the snow in that frame (${f2(r.at ? r.at.fy : NaN)} m) and after (${f2(r.end.fy)} m), on the land's own ground`);
   ok(e.canon.sum === 0 && e.far.bad === 0 && e.far.ski === 0 && Math.abs(e.far.sx) < 140, `3 canonical (diff ${e.canon.sum}), the far terrain theirs, the far line and the sea's plane under the walker`);
-  console.log(`     found, not this slice's: the sled left outside the window is held at the window's edge by the ride's own bounds (x ${f1(LZ.sx)} -> ${f1(e.px)}, y ${f1(py0)} -> ${f1(e.py)}): what a machine left behind does is 16.3b3's "what is let go"`);
-  ok(Number.isFinite(e.py) && Number.isFinite(e.px), "3 the sled left behind is somewhere finite");
+  ok(Math.abs(e.px - LZ.sx) < 0.05 && Math.abs(e.py - py0) < 0.05, `3 the sled left behind is not moved (x ${f1(LZ.sx)} -> ${f1(e.px)}, y ${f1(py0)} -> ${f1(e.py)}; 16.3b3b: a record at its place, x16_left has the rest)`);
   // the walker back beside the sled
   await ev("__recStart()");
   await ev(`(() => { FOOT.x = SPAWN.x + 3; FOOT.z = SPAWN.z + 3; FOOT.y = surf(FOOT.x, FOOT.z); return true; })()`);
