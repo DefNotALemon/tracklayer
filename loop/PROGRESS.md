@@ -175,8 +175,9 @@ the decimetre, so there is nothing new to see in them; the three loops that were
 form of the second fix (distance to the old nearest point, not sideways) refused the Finnkirka loop from the parked
 place and was thrown out. 9 of the scan's loops (places the sled does not stop at) end 0.2-0.5 rad off the run's
 line, the same 9 before the fix: printed by the scenario, not asserted, listed in EXPANSION.md. The rebase before
-landing pulled lane A's test-only commit and reports 0608 / 0609 (0608 #2 is a flake BUG on lane A's `x16_farline`;
-neither is triaged here): no gate re-run after it.
+landing pulled lane A's 16.3b2b3 (tracklayer.js v342), its test-only commit and reports 0608-0610 (0608 #2 is a
+flake BUG on lane A's `x16_farline`; none is triaged here). After the push, on the landed tree: smoke and x6_oilgo
+again, each exit 0, fails 0, page errors none (the scan 0 of 1,813 again); x1_save was not run again.
 
 ## 2026-12-11 09:45 — 14.5a2b the gangway: walking up it to her door is going aboard, at both ports; tlx-ferry v3, script v341 (G4) — 1dbc95c
 
