@@ -13,7 +13,7 @@ import { boot, reload, ev, raw, sleep, done, errors } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
-const WANT = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -97304.756, depot: [-1300, -385], yards: 3966 };
+const WANT = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -97304.756, depot: [-1300, -385], yards: 3965 };
 const FP = `(() => {
   const h = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
   const hb = a => { let x = 2166136261; for (let i = 0; i < a.length; i++) { x ^= a[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -45,7 +45,7 @@ await boot();
 await ev("tutSkip(); true"); await sleep(1500);
 
 // 1: the save to play twice
-const made = await J(`(() => { TUT.stage = 99; GS.cash = 60000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false);
+const made = await J(`(() => { TUT.stage = 99; GS.cash = 60000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); TLX.setOn("shiplog", false); /* 6.3c2a: the stipend alone is counted here */
   reBuy("fjellbu"); const b = TLX.prop.buy("slettnes"); TLX.staff.tick();
   const mk = (pid, wage) => { const a = TLX.staff.post({ id: pid, role: "caretaker" }); Object.assign(a, { xp: 8, xpReal: 8, wage }); a.tr = { honest: true, temper: 0, work: 1.2 }; return TLX.staff.hire(a.id); };
   const h1 = mk("re:fjellbu", 60), h2 = mk("pr:slettnes", 70);

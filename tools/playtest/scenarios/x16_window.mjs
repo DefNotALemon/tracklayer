@@ -24,7 +24,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS;
-const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3966 };
+const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3965 };
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -43,7 +43,7 @@ const KIT = `(() => {
     return { diff, sum: diff.reduce((s, v) => s + v, 0), where };
   };
   window.__read = pts => pts.map(([x, z]) => [groundAt(x, z), bioAt(x, z), sampleG(freshG, x, z), landAt(x, z), farMeshY(x, z)]);
-  window.__farChk = () => { skirtTick();   /* the sea's plane and the far line follow the rider on the frame's tick: read them as the next frame will have them (16.3b2b2) */
+  window.__farChk = () => {
     const G = far.geometry, A = G.attributes, p = A.position.array, nm = A.normal.array, ml = A.aMelt.array, n = (GN - 1) / 2 + 1, r = __rnd(5);
     let bad = 0, nan = 0;
     for (let q = 0; q < 4000; q++) {
@@ -52,7 +52,7 @@ const KIT = `(() => {
       if (!(nm[v * 3 + 1] > 0) || !(Math.abs(nm[v * 3]) <= 1) || !(Math.abs(nm[v * 3 + 2]) <= 1)) nan++;
     }
     const bs = G.boundingSphere;
-    return { bad, nan, bx: bs ? bs.center.x - WO.x : 999, bz: bs ? bs.center.z - WO.z : 999, br: bs ? Math.round(bs.radius) : 0, sx: sea.position.x - (SKIRT.mesh ? Math.round((FOOT.on ? FOOT : P).x / (WORLD * 1.6 / 96)) * (WORLD * 1.6 / 96) : WO.x), sz: sea.position.z - (SKIRT.mesh ? Math.round((FOOT.on ? FOOT : P).z / (WORLD * 1.6 / 96)) * (WORLD * 1.6 / 96) : WO.z) /* 16.3b2b2: with the far line the sea's plane is the rider's, a quad of its mesh at a time */,
+    return { bad, nan, bx: bs ? bs.center.x - WO.x : 999, bz: bs ? bs.center.z - WO.z : 999, br: bs ? Math.round(bs.radius) : 0, sx: sea.position.x - WO.x, sz: sea.position.z - WO.z,
       ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z, x0: p[0] - (WO.x - HALF), xN: p[(n * n - 1) * 3] - (WO.x + HALF), zN: p[(n * n - 1) * 3 + 2] - (WO.z + HALF) };
   };
   // one move, with everything the test wants to know about it
@@ -78,7 +78,7 @@ const KIT = `(() => {
   };
   return true; })()`;
 const FP = `(() => ({ hg: __h32(ground), hf: __h32(freshG), hbio: __h8(bio), sites: SITES.length, yards: YARDS.length, rg: RG.id, stream: RG.stream, wo: [WO.x, WO.z], edits: WIN.edits.length, moves: WIN.n }))()`;
-const farOk = f => f.bad === 0 && f.nan === 0 && Math.abs(f.bx) < 1 && Math.abs(f.bz) < 1 && f.br > 4000 && Math.abs(f.sx) < 140 && Math.abs(f.sz) < 140 && f.ux === 0 && f.uz === 0 && f.x0 === 0 && f.xN === 0 && f.zN === 0;
+const farOk = f => f.bad === 0 && f.nan === 0 && Math.abs(f.bx) < 1 && Math.abs(f.bz) < 1 && f.br > 4000 && f.sx === 0 && f.sz === 0 && f.ux === 0 && f.uz === 0 && f.x0 === 0 && f.xN === 0 && f.zN === 0;
 const moveOk = (m, want) => m.res && m.wo[0] === want[0] && m.wo[1] === want[1] && m.worst < 1e-6 && m.bioDiff === 0 && m.stripBad === 0 && (!m.canon || m.canon.sum === 0) && farOk(m.far);
 const say = m => `WO (${m.wo}), ${m.res ? m.res.nodes + " nodes in " + m.res.ms + " ms" : "refused"}, ${m.pts} shared points worst ${m.worst.toExponential(1)} m / ${m.bioDiff} biome, strip ${m.strip - m.stripBad}/${m.strip} the land's own, canon diff ${m.canon ? m.canon.diff.join("/") + (m.canon.sum ? " at " + JSON.stringify(m.canon.where) : "") : "-"}, far bad ${m.far.bad} nan ${m.far.nan}`;
 

@@ -38,7 +38,7 @@ const warm = () => ev(`window.__warm = window.__warm || setInterval(() => { GS.w
 async function flash(id, secs = 7) { let n = 0, k = 0; const t0 = await clock(); while ((await clock()) - t0 < secs) { n += await ev(`TLX.lights.small("${id}").vis.blink.visible ? 1 : 0`); k++; await sleep(60); } return n / k; }
 
 await boot(); await warm();
-await ev(`tutSkip(); crashCancel(); WX.at = () => 0; GS.storm = 0; GS.hour = 34; GS.cash = 30000; GS.apps.realestate = 1; TLX.state("staff").apps = []; TLX.state("staff").next = 1e9; true`);
+await ev(`tutSkip(); TLX.setOn("shiplog", false); /* 6.3c2a: this file counts the stipend to the dollar; the ships have x6_ships */ crashCancel(); WX.at = () => 0; GS.storm = 0; GS.hour = 34; GS.cash = 30000; GS.apps.realestate = 1; TLX.state("staff").apps = []; TLX.state("staff").next = 1e9; true`);
 await sleep(1200); await park(); await goAway();
 
 // ---- A: the job exists once the light is yours

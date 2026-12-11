@@ -5,7 +5,7 @@ const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const bad = s => /NaN|undefined|Infinity|\[object/.test(s);
 await boot(); await ev("tutSkip(); true"); await sleep(1500);
 const SNAP = `(() => { const li = TLX.state("lights"), r = li.lamps.slettnes; return { h: GS.hour, cash: GS.cash, lit: +r.lit.toFixed(1), oil: +r.oil.toFixed(1), on: !!r.on, long: TLX.lights.long(), log: TABLET.log.map(n => n.title + " :: " + n.body).filter(t => /lights|Kystverket/i.test(t)) }; })()`;
-await J(`(() => { TUT.stage = 99; GS.cash = 90000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); WX.at = () => 0; GS.storm = 0; Math.random = () => 0.5;
+await J(`(() => { TUT.stage = 99; GS.cash = 90000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); TLX.setOn("shiplog", false); /* 6.3c2a: the stipend alone is counted here */ WX.at = () => 0; GS.storm = 0; Math.random = () => 0.5;
   TLX.prop.buy("slettnes"); TLX.lights.step(); GS.hour += 0.05; TLX.lights.step(); const lr = TLX.lights.rec("slettnes"); lr.oil = 180; lr.on = true; lr.low = false; lr.store = 0; TLX.lights.monday({ label: "plant" }); lr.lit = 0; lr.need = 0; return 1; })()`);
 await J(`(() => { TLX.staff.tick(); const mk = (p, r, w) => { const a = TLX.staff.post({ id: p, role: r }); Object.assign(a, { xp: 8, xpReal: 8, wage: w }); a.tr = Object.assign(a.tr || {}, { honest: true, temper: 0, work: 1 }); return TLX.staff.hire(a.id); }; mk("lt:slettnes", "keeper", 70); mk("oil:quay", "oildriver", 90); GS.cash = 0; save(); return 1; })()`);
 // A: broke owner, 30 days in one jump

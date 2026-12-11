@@ -38,7 +38,7 @@ const lookAt = (id, side, up, back) => ev(`(() => { const m = TLX.lights.small("
 
 const warm = () => ev(`window.__warm = window.__warm || setInterval(() => { GS.warmth = 100; }, 300); true`);   // stood outdoors for minutes: never let the cold black the walker out mid-check
 await boot(); await warm();
-await ev(`tutSkip(); crashCancel(); WX.at = () => 0; GS.storm = 0; GS.hour = 34; GS.cash = 30000; GS.apps.realestate = 1; TLX.state("staff").apps = []; TLX.state("staff").next = 1e9; true`);
+await ev(`tutSkip(); TLX.setOn("shiplog", false); /* 6.3c2a: this file counts the stipend to the dollar; the ships have x6_ships */ crashCancel(); WX.at = () => 0; GS.storm = 0; GS.hour = 34; GS.cash = 30000; GS.apps.realestate = 1; TLX.state("staff").apps = []; TLX.state("staff").next = 1e9; true`);
 await sleep(1200);
 console.log("sled parked out of the way", JSON.stringify(await park()));
 

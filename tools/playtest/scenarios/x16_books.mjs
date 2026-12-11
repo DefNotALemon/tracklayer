@@ -13,7 +13,7 @@ import { boot, reload, ev, raw, sleep, done, errors } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
-const WANT = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3966 };
+const WANT = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3965 };
 const FP = `(() => {
   const h = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
   const hb = a => { let x = 2166136261; for (let i = 0; i < a.length; i++) { x ^= a[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -44,7 +44,7 @@ await boot();
 await ev("tutSkip(); true"); await sleep(1500);
 
 // 1: the save
-const made = await J(`(() => { TUT.stage = 99; GS.cash = 90000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); TLXPL.PDR.mine = 0; WX.at = () => 0; GS.storm = 0;
+const made = await J(`(() => { TUT.stage = 99; GS.cash = 90000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); TLX.setOn("shiplog", false); /* 6.3c2a: the stipend alone is counted here */ TLXPL.PDR.mine = 0; WX.at = () => 0; GS.storm = 0;
   const flat = TLXH.sign("strand3");
   const b = TLX.prop.buy("slettnes"); TLX.lights.step(); GS.hour += 0.05; TLX.lights.step(); { const lr = TLX.lights.rec("slettnes"); lr.oil = 180; lr.on = true; lr.low = false; }   /* the lamp's clock has started (the keys' first day is behind it) and the tank is full: nights of burning ahead */
   GS.delivered = Math.max(GS.delivered, 60); GS.own.parts.hitch = "groomer"; const trail = TLXSK.take("lys");

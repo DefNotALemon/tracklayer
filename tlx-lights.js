@@ -51,6 +51,11 @@
 // stipend for the dim hours; you polish it at the foot of the stair / ladder, or a keeper does on the rounds. Saved
 // per lamp: soot (0-100) and dim (lamp hours' worth docked this week). Block comment at LENS.
 //
+// Slice 6.3c2a: PASSING SHIPS (option `shiplog`). Ships pass each headland on a timetable of their own; one that
+// passes in the dark logs your light as she finds it: lit (a little on Monday's statement), dim behind a sooted lens
+// (nothing), or dark (a complaint, and money withheld). Saved per lamp: sOk / sDim / sDark / sPay (this week) and
+// sTold; and `ships`, the last few log entries. Block comment at SHIPS.
+//
 // SAVED under x.sys.lights: { lamps: { id: { oil (L in the tank), store (L in full drums in the oil store), on,
 // lit / need (lamp hours burned / dark hours, this week), low, q (drums paid for and not yet at this light: at the
 // quay or aboard), kT (game hours since the keeper's last round), kDid (what that round did) } }, hT (game hour last stepped), last: [weekly statements] } (`quay`, 6.2a's one count for
@@ -83,6 +88,22 @@ const KEEP = { round: 6, lowH: 14, wage: [45, 3.6], roundMax: 30 };
    Kystverket pays less for the hour: the share lost climbs in a line to `dock` at 100. askAt: the soot from which the
    stair offers POLISH; keepAt: the soot a keeper's round wipes away; polT: game seconds up at the lantern by hand. */
 const LENS = { opt: "lenspolish", rate: 0.5, dockAt: 40, dock: 0.3, askAt: 15, keepAt: 30, polT: 8 };
+/* ---------------- 6.3c2a: passing ships (option `shiplog`) ----------------
+   THE TRAFFIC is nobody's to steer: passes(lp, D) is the ships that pass this headland on game day D, made from the
+   day and the light alone (the same ships at the same hours in every game, whoever owns the light): perDay of them
+   on an average day (0-4), each with an hour, a name and a trade. Slettnes stands on the shipping lane; Kinnarodden
+   sees what rounds the cape; Finnkirka only what turns into the fjord.
+   THE LOG: a ship that passes one of YOUR lights while the sun is down (the lamp's own dusk: by day nobody steers by
+   it) writes it in her log as she finds it, and Kystverket reads the logs. LIT: okH lamp hours' worth of that
+   light's stipend on Monday's statement. DIM (the lens at LENS.dockAt or over, with lens polishing on): nothing.
+   DARK: darkH lamp hours' worth withheld, and one note per dark spell. In thick weather (WX.at at the light >=
+   thick) she needed it the more: both count double. Stepped with the lamps' clock (shipsLog, from step()), so a
+   night slept through or a month in another land is logged ship by ship, and told in the one long note.
+   Monday pays the week's sum with the stipend (never taking the statement under zero) and starts the count over.
+   OFF: nothing is logged, said or paid (a week's log so far is dropped on Monday unpaid). */
+const SHIPS = { opt: "shiplog", perDay: { slettnes: 2.2, finnkirka: 1.3, kinnarodden: 1.7 }, okH: 0.75, darkH: 2, thick: 0.5, keep: 6,
+  fleet: [["MS Vargøy", "coaster"], ["MK Havørn", "trawler"], ["MS Kjølnes", "coaster"], ["MK Sjøblomst", "fishing boat"], ["MS Tanahorn", "freighter"], ["MK Skarven", "trawler"], ["MS Omgang", "coaster"],
+    ["MK Måsøy", "fishing boat"], ["MS Rolvsøy", "freighter"], ["MK Nordbris", "trawler"], ["MS Svartnes", "coaster"], ["MK Laksen", "fishing boat"], ["MS Hopseidet", "freighter"], ["MK Teisten", "fishing boat"]] };
 // the two smaller lights (6.2b). region: the world they stand in; seed: the headland (the spot is searched round it);
 // tank / burn / stipend / start / stockMax: this lamp's numbers; flash: [period s, [on at, for], ...]
 const SMALL = [
@@ -126,6 +147,8 @@ function rec(id) {
   r.q = clamp(Math.floor(+r.q || 0), 0, 40);
   r.kT = isFinite(+r.kT) ? Math.max(0, +r.kT) : 1e3;
   r.soot = clamp(+r.soot || 0, 0, 100); r.dim = clamp(+r.dim || 0, 0, r.lit);   /* 6.3c1: the lens, and the lamp hours' worth docked for it this week */
+  for (const k of ["sOk", "sDim", "sDark"]) r[k] = clamp(Math.floor(+r[k] || 0), 0, 9999);   /* 6.3c2a: ships that logged it this week, as they found it */
+  r.sPay = clamp(+r.sPay || 0, -1e5, 1e5); r.sTold = !!r.sTold;
   return r;
 }
 // the sun over the lamp at game hour h, by the date OF THAT HOUR (16.2d3b1: api.sunEl takes today's date, so weeks caught
@@ -155,6 +178,50 @@ function burn(lp, r, t, dt) {
   }
   if (r.oil <= 0.001) { r.oil = 0; r.on = false; wentOut(lp, r); }
 }
+// ---- 6.3c2a: the ships ----
+const shipsOn = () => !!(TLX.on && TLX.on(SHIPS.opt));
+const shipC = new Map();
+const signed = v => `${v < 0 ? "-" : "+"}${api.fmtCash(Math.abs(Math.round(v)))}`;
+function shipRnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// the ships that pass this light on game day D, in the order they pass: [{ h (game hour), name, kind }]
+function passes(lp, D) {
+  const key = lp.id + ":" + D; let a = shipC.get(key); if (a) return a;
+  const R = shipRnd(((D + 4001) * 7919 + (LAMPS.indexOf(lp) + 1) * 104729) | 0); R(); R();
+  const n = clamp(Math.floor((SHIPS.perDay[lp.id] || 1.5) - 1 + 2 * R() + R()), 0, 4); a = [];
+  for (let i = 0; i < n; i++) { const h = D * 24 + R() * 24, f = SHIPS.fleet[Math.floor(R() * SHIPS.fleet.length) % SHIPS.fleet.length]; a.push({ h, name: f[0], kind: f[1] }); }
+  a.sort((p, q) => p.h - q.h);
+  if (shipC.size > 600) shipC.clear();
+  shipC.set(key, a); return a;
+}
+// the next ship to pass this light in the dark, from game hour h on (a week ahead at most)
+function nextShip(lp, h) {
+  for (let D = Math.floor(h / 24); D <= Math.floor(h / 24) + 7; D++) for (const p of passes(lp, D)) if (p.h > h && dark(p.h)) return p;
+  return null;
+}
+const shipWorth = (lp, st, thick) => { const v = Math.round((st === "lit" ? SHIPS.okH : st === "dark" ? SHIPS.darkH : 0) * N(lp, "stipend")) * (thick ? 2 : 1); return st === "dark" ? -v : v; };   // whole dollars: $9 / -$24 at Slettnes
+// the ships that passed this light in (a, b] of the clock write it up as they found it
+function shipsLog(lp, r, a, b) {
+  if (r.on) r.sTold = false;
+  for (let D = Math.floor(a / 24); D <= Math.floor(b / 24); D++) for (const p of passes(lp, D)) {
+    if (!(p.h > a && p.h <= b) || !dark(p.h)) continue;
+    const at = lp.site(api.world) || api.world.depot, thick = wxAt(at.x, at.z, p.h) >= SHIPS.thick;
+    const st = !r.on ? "dark" : lensOn() && r.soot >= LENS.dockAt ? "dim" : "lit", pay = shipWorth(lp, st, thick);
+    r[st === "lit" ? "sOk" : st === "dim" ? "sDim" : "sDark"]++; r.sPay += pay;
+    const s = S(); if (!Array.isArray(s.ships)) s.ships = [];
+    s.ships.unshift({ h: Math.round(p.h * 100) / 100, l: lp.id, n: p.name, k: p.kind, st, w: thick ? 1 : 0, pay: Math.round(pay * 100) / 100 }); if (s.ships.length > SHIPS.keep) s.ships.length = SHIPS.keep;
+    if (hush) { const q = hush.sh[lp.id] || (hush.sh[lp.id] = { lit: 0, dim: 0, dark: 0 }); q[st]++; }
+    else if (st === "dark" && !r.sTold) {
+      r.sTold = true;
+      try { tell({ app: "lights", kind: "alert", ttl: 10, title: `${lp.name}: a ship found the light dark`, body: `${p.name}, a ${p.kind}, passed ${lp.at} at ${api.fmtTime(p.h)}${thick ? " in thick weather" : ""} and found the light dark. Her master has complained to Kystverket: ${api.fmtCash(Math.round(-pay))} comes off Monday's statement, and the same for every ship that passes until the lamp burns again.` }); } catch (e) { }
+    }
+    try { api.TABLET.refresh("lights"); } catch (e) { }
+  }
+}
+// the week's ships at this light, in a sentence (the card, the long note); "" when none has passed
+function shipWords(c) {
+  const a = []; if (c.lit) a.push(`${c.lit} logged it lit`); if (c.dim) a.push(`${c.dim} logged it dim`); if (c.dark) a.push(`${c.dark} found it dark`);
+  return a.join(", ");
+}
 function sooted(lp, r) {
   if (keeperOf(lp) && keeperWork(lp) > 0) return;                         // the keeper's next round wipes it
   try { tell({ app: "lights", kind: "warn", ttl: 9, title: `${lp.name}: the lens is sooted`, body: `Paraffin soot is dimming the lens, and Kystverket docks the stipend for a dim light: a little now, up to ${Math.round(LENS.dock * 100)}% for a black one. Climb the ${lp.up} in ${lp.where} and polish it.` }); } catch (e) { }
@@ -174,12 +241,14 @@ function tellLong(dh, act, was, q) {
   act.forEach(([lp, r], i) => {
     const lit = Math.round(r.lit - was[i][0]), need = Math.round(r.need - was[i][1]), o = q.out[lp.id] || 0;
     due += paidH(r) * N(lp, "stipend"); if (!r.on) bad = true;
-    parts.push(`${lp.name} burned ${lit} of ${need} dark hours${o ? `, ran dry ${o === 1 ? "once" : o + " times"}` : ""}${!r.on ? " and is dark now" : hoursLeft(r, lp) < LIGHTS.lowH ? " and the tank is low" : ""}.${lensOn() && r.soot >= LENS.dockAt ? ` Its lens is ${lensWord(r)}.` : ""}`);
+    parts.push(`${lp.name} burned ${lit} of ${need} dark hours${o ? `, ran dry ${o === 1 ? "once" : o + " times"}` : ""}${!r.on ? " and is dark now" : hoursLeft(r, lp) < LIGHTS.lowH ? " and the tank is low" : ""}.${lensOn() && r.soot >= LENS.dockAt ? ` Its lens is ${lensWord(r)}.` : ""}${shipsOn() && q.sh[lp.id] ? ` Ships that passed: ${shipWords(q.sh[lp.id])}.` : ""}`);
+    if (shipsOn()) due += r.sPay;
   });
   const m = driverOf();
   if (m && (q.ord || q.land)) parts.push(`${String(m.name).split(" ")[0]} ${q.ord ? `ordered ${plural(q.ord, "drum")} on your account (${api.fmtCash(q.ord * LIGHTS.drumCost)})` : ""}${q.ord && q.land ? " and " : ""}${q.land ? `hauled ${plural(q.land, "drum")} out` : ""}.`);
+  due = Math.max(0, due);
   parts.push(`Stipend waiting for Monday: ${api.fmtCash(Math.round(due))}.`);
-  lastLong = { dh, days, notes: q.n, ord: q.ord, land: q.land, out: q.out, due: Math.round(due) };
+  lastLong = { dh, days, notes: q.n, ord: q.ord, land: q.land, out: q.out, sh: q.sh, due: Math.round(due) };
   api.TABLET.notify({ app: "lights", kind: bad ? "warn" : "info", ttl: 12, title: `Kystverket · the last ${days} days`, body: parts.join(" ") });
 }
 function step() {
@@ -199,11 +268,12 @@ function step() {
   // lamps and the oil driver go through the hours together, piece by piece: a drum that lands at 03:00 of a night
   // slept through is there for the keeper's 04:00 round
   const was = long && act.length ? act.map(([lp, r]) => [r.lit, r.need]) : null;
-  if (was) hush = { n: 0, ord: 0, land: 0, out: {} };
+  if (was) hush = { n: 0, ord: 0, land: 0, out: {}, sh: {} };
+  const ships = shipsOn();
   try {
     for (let i = 0; i < n; i++) {
       const t = t0 + (i + 0.5) * dt;
-      for (const [lp, r, kw] of act) { burn(lp, r, t, dt); if (kw > 0) { r.kT += dt; if (r.kT >= roundH(kw)) keeperRound(lp, r); } }
+      for (const [lp, r, kw] of act) { burn(lp, r, t, dt); if (ships) shipsLog(lp, r, t - dt / 2, t + dt / 2); if (kw > 0) { r.kT += dt; if (r.kT >= roundH(kw)) keeperRound(lp, r); } }
       drvStep(t, dt);
     }
   } finally { if (was) { const q = hush; hush = null; try { tellLong(dh, act, was, q); } catch (e) { } } }
@@ -1295,17 +1365,20 @@ function welcome(lp, r) {
 }
 function monday(week) {
   const s = S(), own = mine(); if (!own.length) { s.mT = hour(); return; }
-  let pay = 0, lit = 0, need = 0, dock = 0;
-  for (const lp of own) { const r = rec(lp.id); lit += r.lit; need += r.need; pay += paidH(r) * N(lp, "stipend"); dock += (r.lit - paidH(r)) * N(lp, "stipend"); r.lit = 0; r.need = 0; r.dim = 0; }
-  pay = Math.round(pay); dock = Math.round(dock); api.GS.cash += pay;
+  let pay = 0, lit = 0, need = 0, dock = 0, ships = 0; const sn = { lit: 0, dim: 0, dark: 0 }, sOn = shipsOn();
+  for (const lp of own) { const r = rec(lp.id); lit += r.lit; need += r.need; pay += paidH(r) * N(lp, "stipend"); dock += (r.lit - paidH(r)) * N(lp, "stipend");
+    if (sOn) { ships += r.sPay; sn.lit += r.sOk; sn.dim += r.sDim; sn.dark += r.sDark; }
+    r.lit = 0; r.need = 0; r.dim = 0; r.sOk = r.sDim = r.sDark = 0; r.sPay = 0; }
+  pay = Math.round(pay); dock = Math.round(dock); ships = Math.max(-pay, Math.round(ships)); api.GS.cash += pay + ships;   /* 6.3c2a: the ships' logs never take the statement under zero */
   if (s.drv && typeof s.drv === "object") { s.drv.wkN = 0; s.drv.wkLate = 0; }
   const d = week && week.label || "", miss = Math.max(0, Math.round(need - lit));
   // 16.2d3b1: a statement that covers more than a week (the lamp's Monday waits while you are in another land) says how many days
   const hN = hour(), span = typeof s.mT === "number" && isFinite(s.mT) && hN > s.mT ? hN - s.mT : 0, days = span >= 240 ? Math.round(span / 24) : 0; s.mT = hN;
   const row = days ? { d, pay, lit: Math.round(lit), need: Math.round(need), days } : { d, pay, lit: Math.round(lit), need: Math.round(need) }; if (dock > 0) row.dock = dock;
+  const sAny = sn.lit + sn.dim + sn.dark > 0; if (sAny) { row.ships = ships; row.sn = [sn.lit, sn.dim, sn.dark]; }
   s.last.unshift(row); s.last = s.last.slice(0, 4);
   api.save(); try { api.TABLET.refresh("lights"); } catch (e) { }
-  setTimeout(() => { try { api.TABLET.notify({ app: "lights", kind: miss > 2 ? "warn" : "good", title: `Kystverket · ${days ? days + " days" : "week"} to ${d}`, body: `Lamp stipend +${api.fmtCash(pay)} for ${Math.round(lit)} lamp hours${miss > 2 ? ` · dark for ${miss} hours it should have burned` : ""}${dock > 0 ? ` · ${api.fmtCash(dock)} docked for a sooted lens` : ""}`, ttl: 8 }); } catch (e) { } }, 7600);
+  setTimeout(() => { try { api.TABLET.notify({ app: "lights", kind: miss > 2 ? "warn" : "good", title: `Kystverket · ${days ? days + " days" : "week"} to ${d}`, body: `Lamp stipend +${api.fmtCash(pay)} for ${Math.round(lit)} lamp hours${miss > 2 ? ` · dark for ${miss} hours it should have burned` : ""}${dock > 0 ? ` · ${api.fmtCash(dock)} docked for a sooted lens` : ""}${sAny ? ` · ships' logs ${signed(ships)} (${shipWords(sn)})` : ""}`, ttl: 8 }); } catch (e) { } }, 7600);
 }
 
 // ---- drums: ordered in the app, a claimed pickup at the quay, rolled into the store at the light ----
@@ -1468,17 +1541,24 @@ function render(el) {
   }
   for (const lp of own) {
     const r = rec(lp.id), st = stateOf(r), full = stock(lp) >= N(lp, "stockMax"), due = Math.round(paidH(r) * N(lp, "stipend")), nd = drumsOf(r.store), lens = lensOn(), dk = lens ? Math.round((r.lit - paidH(r)) * N(lp, "stipend")) : 0;
-    h += U.tabCard({ tf: "lamp:" + lp.id, title: lp.name, chips: U.chip(st.chip, st.cls) + (r.on && hoursLeft(r, lp) < LIGHTS.lowH ? U.chip("OIL LOW", "due") : "") + (lens && r.soot >= LENS.dockAt ? U.chip("LENS SOOTED", "due") : ""),
+    const sw = shipsOn() ? shipWords({ lit: r.sOk, dim: r.sDim, dark: r.sDark }) : "", nx = shipsOn() ? nextShip(lp, hour()) : null;
+    h += U.tabCard({ tf: "lamp:" + lp.id, title: lp.name, chips: U.chip(st.chip, st.cls) + (r.on && hoursLeft(r, lp) < LIGHTS.lowH ? U.chip("OIL LOW", "due") : "") + (lens && r.soot >= LENS.dockAt ? U.chip("LENS SOOTED", "due") : "") + (sw && r.sDark ? U.chip("SHIPS COMPLAINED", "due") : ""),
       meta: `Tank ${Math.round(r.oil)} of ${N(lp, "tank")} L · ${r.oil > 0 ? `about ${Math.round(hoursLeft(r, lp))} lamp hours` : "dry"} · lamp ${st.word}${own.length > 1 ? ` · ${api.fmtCash(N(lp, "stipend"))} an hour lit` : ""}${lens ? ` · lens ${lensWord(r)}` : ""}`,
-      note: `This week: ${Math.round(r.lit)} lamp hours of ${Math.round(r.need)} dark · stipend so far ${api.fmtCash(due)}${dk > 0 ? ` (${api.fmtCash(dk)} docked for the lens)` : ""}. Oil store: ${nd ? `${plural(nd, "full drum")} (${Math.round(r.store)} L)` : "empty"}.${r.q ? ` ${plural(r.q, "drum")} paid for, ${drvAboard(lp) ? `${drvAboard(lp)} on ${dFirst()}'s sled${r.q > drvAboard(lp) ? ", the rest at the quay or aboard" : ""}` : "at the quay or aboard"}.` : ""}${keeperLine(lp, r)}`,
+      note: `This week: ${Math.round(r.lit)} lamp hours of ${Math.round(r.need)} dark · stipend so far ${api.fmtCash(due)}${dk > 0 ? ` (${api.fmtCash(dk)} docked for the lens)` : ""}. Oil store: ${nd ? `${plural(nd, "full drum")} (${Math.round(r.store)} L)` : "empty"}.${r.q ? ` ${plural(r.q, "drum")} paid for, ${drvAboard(lp) ? `${drvAboard(lp)} on ${dFirst()}'s sled${r.q > drvAboard(lp) ? ", the rest at the quay or aboard" : ""}` : "at the quay or aboard"}.` : ""}${shipsOn() ? ` Ships this week: ${sw ? `${sw} (${signed(r.sPay)} on Monday)` : "none has passed in the dark yet"}.${nx ? ` Next: ${U.esc(nx.name)}, about ${api.fmtTime(nx.h)}${Math.floor(nx.h / 24) > Math.floor(hour() / 24) ? (Math.floor(nx.h / 24) - Math.floor(hour() / 24) === 1 ? " tomorrow" : ` in ${Math.floor(nx.h / 24) - Math.floor(hour() / 24)} days`) : ""}.` : ""}` : ""}${keeperLine(lp, r)}`,
       warn: !r.on && keeperWork(lp) > 0 ? (r.oil > 0 || nd ? `The lamp is out. ${kFirst(lp)} will ${r.oil > 0 ? "light it" : "pump a drum in and light it"} on the next round, or do it yourself in ${lp.where}.` : `The lamp is out, the tank is dry and the oil store is empty. Order a drum and haul it out from the quay: ${kFirst(lp)} does the rest.`) : !r.on ? (r.oil > 0 ? `The lamp is out. There's oil in the tank: climb the ${lp.up} in ${lp.where} and light it.` : nd ? `The lamp is out and the tank is dry. Pump a drum into the tank at the rack in ${lp.where}, then climb up and light it.` : "The lamp is out, the tank is dry and the oil store is empty. Order a drum and haul it out from the quay.") : "",
       pay: api.fmtCash(LIGHTS.drumCost), act: "lord:" + lp.id, actLabel: "ORDER A DRUM", blocked: full || cash < LIGHTS.drumCost });
   }
-  if (s.last.length) h += U.sec("Stipend statements", "") + `<div class="tsml2">${s.last.map(q => `<div class="tsm2 tprow"><b>${U.esc(q.d)}</b><span>Stipend +${api.fmtCash(q.pay)} · ${q.lit} of ${q.need} dark hours lit${q.days ? ` · ${q.days | 0} days` : ""}${q.dock > 0 ? ` · ${api.fmtCash(q.dock | 0)} docked for the lens` : ""}</span>${q.need - q.lit > 2 ? U.chip("DARK " + (q.need - q.lit) + " H", "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
+  if (s.last.length) h += U.sec("Stipend statements", "") + `<div class="tsml2">${s.last.map(q => `<div class="tsm2 tprow"><b>${U.esc(q.d)}</b><span>Stipend +${api.fmtCash(q.pay)} · ${q.lit} of ${q.need} dark hours lit${q.days ? ` · ${q.days | 0} days` : ""}${q.dock > 0 ? ` · ${api.fmtCash(q.dock | 0)} docked for the lens` : ""}${Array.isArray(q.sn) && shipsOn() ? ` · ships' logs ${signed(+q.ships || 0)}` : ""}</span>${q.need - q.lit > 2 ? U.chip("DARK " + (q.need - q.lit) + " H", "due") : U.chip("PAID", "ok")}</div>`).join("")}</div>`;
   const days = lp => Math.round(N(lp, "tank") / N(lp, "burn") / 24);
   if (own.length === 1 && !own[0].small) h += `<p class="tnote2">The lamp burns ${LIGHTS.burn} L of paraffin an hour while the sun is down (a sun valve shuts it by day), so a full tank is about ${days(own[0])} days of polar night. A drum is ${LIGHTS.drum} L: it waits at the quay, rides out in a parcel slot, and is pumped into the tank by hand at the rack in the tower room. A lamp that runs dry stays out until someone climbs up and lights it.</p>`;
   else h += `<p class="tnote2">A lamp burns paraffin only while the sun is down (a sun valve shuts it by day): ${own.map(lp => `${lp.at} ${N(lp, "burn")} L an hour from a ${N(lp, "tank")} L tank, about ${days(lp)} days of polar night`).join("; ")}. A drum is ${LIGHTS.drum} L: it is ordered for one light, waits at the quay, rides out in a parcel slot, and is pumped into the tank by hand at the rack. A lamp that runs dry stays out until someone climbs up and lights it.</p>`;
   if (lensOn()) h += `<p class="tnote2">A burning lamp soots its lens, about ${LENS.rate * 24 | 0} points in a day of polar night. Past ${LENS.dockAt}% Kystverket docks the stipend for a dim light, up to ${Math.round(LENS.dock * 100)}% for a black one, until someone climbs up and polishes it: you, at the foot of the stair or the ladder, or a keeper on the rounds.</p>`;
+  if (shipsOn()) {
+    const log = (Array.isArray(s.ships) ? s.ships : []).filter(q => q && lampOf(q.l)), D0 = Math.floor(hour() / 24);
+    const when = q => { const d = D0 - Math.floor(q.h / 24); return `${d <= 0 ? "Today" : d === 1 ? "Yesterday" : d + " days ago"} ${api.fmtTime(q.h)}`; };
+    if (log.length) h += U.sec("Ships' logs", "") + `<div class="tsml2">${log.map(q => `<div class="tsm2 tprow"><b>${when(q)}</b><span>${U.esc(q.n)} (${U.esc(q.k)}) passed ${U.esc(lampOf(q.l).at)}${q.w ? " in thick weather" : ""} · ${q.st === "lit" ? "logged the light lit" : q.st === "dim" ? "logged it dim: a sooted lens" : "found it dark and complained"}${q.pay ? ` · ${signed(q.pay)}` : ""}</span>${U.chip(q.st === "lit" ? "LIT" : q.st === "dim" ? "DIM" : "DARK", q.st === "lit" ? "ok" : "due")}</div>`).join("")}</div>`;
+    h += `<p class="tnote2">Ships pass each headland on their own timetable, and one that passes while the sun is down writes your light in her log as she finds it. Lit: ${own.map(lp => `${api.fmtCash(shipWorth(lp, "lit"))} at ${lp.at}`).join(", ")} on Monday's statement${lensOn() ? "; dim behind a sooted lens: nothing" : ""}; dark: a complaint to Kystverket and ${own.map(lp => `${api.fmtCash(-shipWorth(lp, "dark"))} at ${lp.at}`).join(", ")} withheld. In thick weather she needed the light the more, and both count double.</p>`;
+  }
   el.innerHTML = `<div class="tapp">${h}</div>`;
   for (const b of el.querySelectorAll("[data-act^='lord:']")) b.addEventListener("click", () => order(b.dataset.act.slice(5)));
   for (const b of el.querySelectorAll("[data-act='lso']")) b.addEventListener("click", drvToggle);
@@ -1674,9 +1754,10 @@ if (TLX.staff && TLX.staff.addRole) {
 }
 
 if (TLX.option) TLX.option({ id: LENS.opt, name: "Lens polishing", hint: "A burning lighthouse lamp slowly soots its lens. A sooted lens throws less light and Kystverket docks the stipend for it (up to 30%) until someone climbs up and polishes it: you, with the use control at the foot of the stair, or a keeper on the rounds. Off = lenses never soot." });
+if (TLX.option) TLX.option({ id: SHIPS.opt, name: "Passing ships", hint: "Ships pass the headlands on their own timetable, and one that passes a lighthouse of yours in the dark logs the light as she finds it. A lit light earns a little extra on Monday's stipend statement; a dark one brings a complaint to Kystverket and money withheld; thick weather doubles both. Off = no ships' logs." });
 TLX.register({
   id: "lights", v: 1,
-  state0: () => ({ lamps: {}, hT: null, last: [] }),
+  state0: () => ({ lamps: {}, hT: null, last: [], ships: [] }),
   migrate(st) { return st; },
   init(a) {
     api = a; const s = S();
@@ -1685,6 +1766,7 @@ TLX.register({
     if (s.quay !== undefined) { const q = clamp(Math.floor(+s.quay || 0), 0, LIGHTS.stockMax); if (q > 0 && s.lamps.slettnes) s.lamps.slettnes.q = Math.max(s.lamps.slettnes.q || 0, q); delete s.quay; }   /* 6.2a kept one count, for Slettnes */
     if (s.hT !== null && !isFinite(+s.hT)) s.hT = null;
     s.last = Array.isArray(s.last) ? s.last.filter(q => q && typeof q === "object").slice(0, 4) : [];
+    s.ships = Array.isArray(s.ships) ? s.ships.filter(q => q && typeof q === "object" && isFinite(+q.h) && lampOf(q.l) && typeof q.n === "string" && typeof q.k === "string" && (q.st === "lit" || q.st === "dim" || q.st === "dark")).slice(0, SHIPS.keep) : [];   /* 6.3c2a */
     for (const k in lastAb) delete lastAb[k];
     if (s.drv !== undefined && (!s.drv || typeof s.drv !== "object" || Array.isArray(s.drv))) delete s.drv;                /* 6.3b1: the oil driver's trip (drvRec tidies the rest at the first step, once the lights are placed) */
     if (a.TABLET.addLayer && !pinned) { pinned = true; a.TABLET.addLayer("marks", drvPins); }                              // the driver on the Map while out on the run
@@ -1719,5 +1801,7 @@ TLX.lights = { LIGHTS, LAMPS, rec, out, sunAt, long: () => lastLong, owns: id =>
   GO, goPlan: (id, dir, a, yaw, b) => goPlan(route(lampOf(id)), dir, a, yaw, b),
   // 6.3c1: the lens
   LENS, POL, lensK, lensOn, paidH: id => paidH(rec(id)), startPolish: id => startPolish(lampOf(id)), stopPolish,
+  // 6.3c2a: passing ships
+  SHIPS, shipsOn, passes: (id, D) => passes(lampOf(id), D), nextShip: (id, h) => nextShip(lampOf(id), h === undefined ? hour() : h), shipWorth: (id, st, thick) => shipWorth(lampOf(id), st, thick),
   SMALL, num: (id, k) => N(lampOf(id), k), flashOn, dropTick, small: id => { const lp = lampOf(id); return lp && lp.small || null; } };
 })();

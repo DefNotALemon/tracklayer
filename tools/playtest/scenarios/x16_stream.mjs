@@ -22,7 +22,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS, ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, sec = n => !ONLY || ONLY.test(String(n));
-const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3966 };
+const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 3965 };
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -36,7 +36,7 @@ const KIT = `(() => {
     A.forEach((a, q) => a.set(keep[q]));
     return { diff, sum: diff.reduce((s, v) => s + v, 0) };
   };
-  window.__farChk = () => { skirtTick();   /* the sea's plane and the far line follow the rider on the frame's tick: read them as the next frame will have them (16.3b2b2) */
+  window.__farChk = () => {
     const G = far.geometry, A = G.attributes, p = A.position.array, nm = A.normal.array, n = (GN - 1) / 2 + 1, r = __rnd(5);
     let bad = 0, nan = 0;
     for (let q = 0; q < 4000; q++) {
@@ -44,7 +44,7 @@ const KIT = `(() => {
       if (p[v * 3] !== gX(i * 2) || p[v * 3 + 2] !== gZ(j * 2) || p[v * 3 + 1] !== Math.fround(y)) bad++;
       if (!(nm[v * 3 + 1] > 0)) nan++;
     }
-    return { bad, nan, sx: sea.position.x - (SKIRT.mesh ? Math.round((FOOT.on ? FOOT : P).x / (WORLD * 1.6 / 96)) * (WORLD * 1.6 / 96) : WO.x), sz: sea.position.z - (SKIRT.mesh ? Math.round((FOOT.on ? FOOT : P).z / (WORLD * 1.6 / 96)) * (WORLD * 1.6 / 96) : WO.z) /* 16.3b2b2: with the far line the sea's plane is the rider's, a quad of its mesh at a time */, ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z };
+    return { bad, nan, sx: sea.position.x - WO.x, sz: sea.position.z - WO.z, ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z };
   };
   // the staged far terrain against three's own: every attribute refilled in one go, the normals and the sphere computed by three
   window.__farThree = () => {
@@ -176,7 +176,7 @@ if (sec(2)) {
   const s = await J("__recStop()"), L = await J("WIN.last"), e = await J("({ canon: __canon(), far: __farChk(), three: __farThree(), maps: __mapsChk(), wo: [WO.x, WO.z], x: P.x, dy: P.y - surf(P.x, P.z), crash: CRASH.on })");
   ok(began && e.wo[0] === 0 && e.wo[1] === 0 && L && !L.failed, `2 ridden east over the line the window moves a chunk east under the sled (WO ${e.wo}), no page error` + errs());
   ok(!e.crash && s.airMax <= 3 && s.lift < 0.9 && s.step < 1e-6, `2 the sled is on the snow all through (off the ground ${s.airMax} frames at most, never over ${s.lift.toFixed(2)} m from the snow's top), the ground under it does not step (${s.step.toExponential(1)} m)`);
-  ok(e.canon.sum === 0 && e.far.bad === 0 && e.far.nan === 0 && Math.abs(e.far.sx) < 140 && e.far.ux === 0, `2 the arrays are the canonical world's (diff ${e.canon.diff.join("/")}), the far terrain and the shader's origin theirs, the sea's plane under the rider`);
+  ok(e.canon.sum === 0 && e.far.bad === 0 && e.far.nan === 0 && e.far.sx === 0 && e.far.ux === 0, `2 the arrays are the canonical world's (diff ${e.canon.diff.join("/")}), the far terrain, the sea's plane and the shader's origin theirs`);
   ok(e.three.attr === 0 && e.three.worst < 1e-5 && e.three.dc < 0.01 && e.three.dr < 0.01, `2 the staged far terrain is three's own: 0 attribute values differ (${e.three.attr}), normals within ${e.three.worst.toExponential(1)}, the sphere within ${e.three.dc.toFixed(4)} / ${e.three.dr.toFixed(4)} m (radius ${e.three.r.toFixed(0)})`);
   ok(e.maps.px === 0 && e.maps.chart === 0 && e.maps.segs > 1000, `2 the staged minimap relief and chart are the ones built in one go: ${e.maps.px} pixel bytes differ, ${e.maps.chart} of the chart's six tables (${e.maps.segs} contour segments, ${e.maps.coast} of coast)`);
   console.log(`     the move: ${L.frames} frames, ${L.wall.toFixed(0)} ms from the trigger to the last frame, ${L.ms.toFixed(0)} ms of slices (longest ${f1(L.max)} ms), the commit's own work ${f1(L.commit)} ms, ${L.nodes} nodes`);

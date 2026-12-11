@@ -47,7 +47,7 @@ async function stepIn() {
 const near = (a, b, e) => Math.abs(a - b) <= e;
 
 await boot(); await warm();
-await ev(`tutSkip(); crashCancel(); WX.at = () => 0; GS.storm = 0; GS.hour = 34; GS.cash = 30000; GS.apps.realestate = 1; TLX.state("staff").apps = []; TLX.state("staff").next = 1e9; true`);
+await ev(`tutSkip(); TLX.setOn("shiplog", false); /* 6.3c2a: this file counts the stipend to the dollar; the ships have x6_ships */ crashCancel(); WX.at = () => 0; GS.storm = 0; GS.hour = 34; GS.cash = 30000; GS.apps.realestate = 1; TLX.state("staff").apps = []; TLX.state("staff").next = 1e9; true`);
 await sleep(1200); await park(); await goAway();
 
 // ---- A: the option, and a light just bought

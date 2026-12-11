@@ -41,7 +41,7 @@ await boot();
 await ev("tutSkip(); true"); await sleep(1500);
 
 // 1: the saves
-const made = await J(`(() => { TUT.stage = 99; GS.cash = 90000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); WX.at = () => 0; GS.storm = 0;
+const made = await J(`(() => { TUT.stage = 99; GS.cash = 90000; GS.apps.realestate = true; TLX.setOn("police", false); TLX.setOn("traffic", false); TLX.setOn("shiplog", false); /* 6.3c2a: the stipend alone is counted here */ WX.at = () => 0; GS.storm = 0;
   const b = TLX.prop.buy("slettnes"); TLX.lights.step(); GS.hour += 0.05; TLX.lights.step(); const lr = TLX.lights.rec("slettnes"); lr.oil = 180; lr.on = true; lr.low = false; lr.store = 0;
   TLX.lights.monday({ label: "plant" }); lr.lit = 0; lr.need = 0;   /* the lamp's last Monday at home is today */
   TLX.state("lights").last = []; GS.cash = 30000; save();
