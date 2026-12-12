@@ -143,7 +143,8 @@ const NORDKINN_WOODS = {
    Since 16.1b2c2 a land with no quay has a landing of its own: its sites function gives the depot site look "landing",
    stands it on the shore (landingSpot) on a levelled bench (benchGround), and buildSites builds the hut, the fuel drum,
    the seamark and the door for that look (block comment "the landing's own look").
-   Not yet: lat (CAL_LAT / LAT still hold 70.9; 16.5), stream / extent (16.3, 16.4), wild (16.4), build.villages
+   lat is the sky's since 16.5a (skyLat(): the sun, the polar night, the stars; seed also mixes into the weather).
+   Not yet: stream / extent (16.3, 16.4), wild (16.4), build.villages
    (the villages are built inside buildSites / buildTown; 16.1b splits them out). Nothing is saved here. */
 const REGIONS = {
   nordkinn: {
@@ -5616,7 +5617,8 @@ const GOD = { fuel: false, warm: false, turbo: false, lowg: false, freeze: false
    job deadlines) keeps working. The calendar date is 1 November 2026 + GS.hour + CAL.off: the summer skip
    adds whole days to CAL.off instead of touching the clock. Dates are real (weekdays, leap years); the
    clock is local solar time, so noon is when the sun is highest. */
-const CAL_EPOCH = Date.UTC(2026, 10, 1), CAL_LAT = 70.9;
+const CAL_EPOCH = Date.UTC(2026, 10, 1);
+let CAL_LAT = 70.9;                                                  // degrees north: the booted land's (skyLat(), 16.5a)
 const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DOW3 = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -5640,7 +5642,7 @@ const CAL = {
   // solar declination (radians) for the date and time
   dec(H = GS.hour) { const c = this.day(this.dayIndex(H)), f = (((H % 24) + 24) % 24) / 24; return -23.44 / R2D * Math.cos(2 * Math.PI * (c.doy + f + 10) / 365.24); },
   noonEl(H = GS.hour) { return 90 - CAL_LAT + this.dec(Math.floor(H / 24) * 24 + 12) * R2D; },
-  midnightEl(H = GS.hour) { return CAL_LAT - 90 - this.dec(Math.floor(H / 24) * 24) * R2D; },
+  midnightEl(H = GS.hour) { return CAL_LAT - 90 + this.dec(Math.floor(H / 24) * 24) * R2D; },   // + since 16.5a: it read 4 deg up at midwinter midnight and -42 in June, so the forecast gave no aurora line through the polar night and one under the midnight sun
   // no sunrise at all today (the sun's centre stays below the refracted horizon at noon): ~21 Nov - 21 Jan
   isPolarNight(H = GS.hour) { return this.noonEl(H) < -0.83; },
   isMidnightSun(H = GS.hour) { return this.midnightEl(H) > -0.83; },
@@ -6114,9 +6116,11 @@ const compassOf = (x, z) => COMPASS[Math.round(((Math.atan2(x, -z) * R2D + 360) 
 const WX_MEAN = [1.45, 1.3, 1.1, 0.85, 0.55, 0, 0, 0, 0, 0, 1.1, 1.4];   // fronts per day, by month
 const WX = {
   seed: 1, force: null, fronts: {}, fc: null, f: null,
+  // what the fronts, the forecast and the aurora are drawn from: the save's weather seed, and in another land that seed mixed with the land's (16.5a)
+  key() { const s = RG.seed | 0; return s ? (this.seed ^ Math.imul(s, 0x9e3779b1)) | 0 : this.seed; },
   dayFronts(D) {
     const k = D, c = this.fronts[k]; if (c && c.seed === this.seed) return c.list;
-    const r = wxRng(this.seed, D, 13), mean = WX_MEAN[CAL.day(D).m], list = [];
+    const r = wxRng(this.key(), D, 13), mean = WX_MEAN[CAL.day(D).m], list = [];
     const n = (r() < mean * 0.75 ? 1 : 0) + (r() < mean * 0.3 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       const polar = r() < 0.25;                                 // a Barents polar low from the north, or an Atlantic low from the west
@@ -6154,7 +6158,7 @@ const WX = {
     const D = CAL.dayIndex(); if (this.fc && this.fc.D === D && this.fc.seed === this.seed) return this.fc;
     const days = [], qx = depot.x, qz = depot.z;
     for (let k = 1; k <= 3; k++) {
-      const Dk = D + k, base = Dk * 24, cal = CAL.day(Dk), r = wxRng(this.seed, Dk, 1000 + k);
+      const Dk = D + k, base = Dk * 24, cal = CAL.day(Dk), r = wxRng(this.key(), Dk, 1000 + k);
       let peak = 0, ph = 12, from = null, s0 = null, s1 = null; const hr = [];
       for (let h = 0; h < 24; h++) { const i = this.atT(qx, qz, base + h + 0.5); hr.push(i); if (i > peak) { peak = i; ph = h; from = this.f && this.f.from; } if (i > 0.5) { if (s0 === null) s0 = h; s1 = h + 1; } }
       const nFr = this.dayFronts(Dk).length;
@@ -6187,14 +6191,15 @@ const WX = {
 const AUR = {
   v: 0, raw: 0, on: false,
   memo: new Map(),
+  lat() { return clamp((CAL_LAT - 55) / 12, 0.15, 1); },             // an active night's odds by latitude: 1 from 67 N up, 0.58 at 62 N (16.5a)
   night(N) {
     const key = N * 1e10 + WX.seed, hit = this.memo.get(key); if (hit) return hit;
     if (this.memo.size > 64) this.memo.clear();
     const o = this._night(N); this.memo.set(key, o); return o;
   },
   _night(N) {
-    const r = wxRng(WX.seed, N, 77), pn = CAL.isPolarNight(N * 24 + 24 - CAL.off);
-    const act = r() < (pn ? 0.8 : 0.5), q = r();
+    const r = wxRng(WX.key(), N, 77), pn = CAL.isPolarNight(N * 24 + 24 - CAL.off);
+    const act = r() < (pn ? 0.8 : 0.5) * this.lat(), q = r();
     return { pn, act, L: act ? (pn ? 0.5 + 0.55 * q : 0.3 + 0.55 * q) : 0.06 + 0.12 * q, p1: r() * 6.283, p2: r() * 6.283 };
   },
   level(H = GS.hour) {
@@ -7669,8 +7674,19 @@ const C_STORMDAY = new THREE.Color(0xaab5c1), C_STORMNIGHT = new THREE.Color(0x1
 // civil twilight around noon, dark otherwise), by March it's 18° and the day is twelve hours, and from
 // mid-May it never sets. Below the horizon it slides through civil, nautical and astronomical twilight. The moon runs its own track and phase (a
 // lunar month is ~29 game days), so some nights are bright blue moonlight and some are black.
-const R2D = 180 / Math.PI, LAT = 70.9 / R2D, MDEC = 16 / R2D;   // the sun's declination comes from the calendar: CAL.dec()
+const R2D = 180 / Math.PI, MDEC = 16 / R2D;   // the sun's declination comes from the calendar: CAL.dec()
+let LAT = 70.9 / R2D;
 const _sunV = new THREE.Vector3(), _moonV = new THREE.Vector3(), POLE = new THREE.Vector3(0, Math.sin(LAT), -Math.cos(LAT));
+/* the sky of the land this page is (16.5a). The three things the sky is worked out from (the calendar's latitude in
+   degrees, the sky geometry's in radians, the pole the stars wheel round) were the Nordkinn's 70.9 N written down;
+   boot() sets them from the region's row before anything is built, so the sun's height, sunrise and sunset, the
+   polar night and its x1.5, the midnight sun, the season's name, the lamps' sun valve and every tlx system's
+   api.world.lat are the land's own. The proving ground is at 62 N: a December day there has five hours of low sun,
+   no polar night and a dark June midnight. The weather and the aurora are the land's own too (WX.key(): the save's
+   weather seed mixed with the region's seed, the save's own seed at home), and the aurora is rarer the further
+   south (AUR.lat(): 1 from 67 N up, so the Nordkinn's nights are main's to the bit). Still Finnmark's in every
+   land: the months' mean fronts (WX_MEAN) and temperatures (WX.temp): a land's own climate is 17's. Test x16_sky. */
+function skyLat() { CAL_LAT = RG.lat; LAT = RG.lat / R2D; POLE.set(0, Math.sin(LAT), -Math.cos(LAT)); if (CAL.dc) CAL.dc.clear(); AUR.memo.clear(); WX.fronts = {}; WX.fc = null; }
 function skyDir(ha, dec, out) {                       // hour angle + declination -> world dir (x east, y up, -z north)
   const cd = Math.cos(dec), cl = Math.cos(LAT), sl = Math.sin(LAT);
   return out.set(-cd * Math.sin(ha), sl * Math.sin(dec) + cl * cd * Math.cos(ha), -(cl * Math.sin(dec) - sl * cd * Math.cos(ha)));
@@ -20609,6 +20625,7 @@ addEventListener("keydown", e => {
 
 function boot() {
   RG = regionPeek();                                                     // the land this page is (16.1a); every call below that is a place's goes through its row
+  skyLat();                                                              // the sun, the stars and the weather of its latitude and seed (16.5a)
   windowHome();                                                          // a streamed land's window boots on the chunk nearest its landing (16.3b2a); the Nordkinn's stays (0, 0)
   const B = RG.build, L0 = RG.landing;
   genWorld(); RG.sites(); if (B.quay) placeQuay(); if (B.stations) computeStations(); if (B.villages) computeFuelCabins(); meltBuild();
