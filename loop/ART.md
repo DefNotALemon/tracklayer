@@ -269,7 +269,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      patch arrives (it shifted by up to 8 m before); beta 0629 #3 (pale vertical streaks in the patch's face, its
      face 30 of 255 lighter than the far one) and #4 (every face a straight wall with level beds, no talus or
      gullies) are open, with 6b.
-   - [x] **6e. BUG (beta 0631 #3): the bluff's face from a metre off is cartoon paint.** (script v361, %6EHASH%)
+   - [x] **6e. BUG (beta 0631 #3): the bluff's face from a metre off is cartoon paint.** (script v361, 8656f4c)
      In the fine patch (`tlloop/w6d/w6d_seat_day.jpg`) the ground above the lip showed big soft dark blobs and the
      face showed white snow in smooth dripping lobes over blurred grey. Cause as guessed: the patch's rock masks
      (`cliffK` on the ground's slope, the older `rock` on depth and the snow's slope) are cut from the 4 m grid and
