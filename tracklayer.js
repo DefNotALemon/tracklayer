@@ -355,6 +355,31 @@ function snowFieldGLSL() {
        c = mix(c, mix(vec3(0.075, 0.08, 0.085), vec3(0.15, 0.115, 0.06), smoothstep(0.45, 0.75, m2)), wet);
        return vec4(c, max(st, wet));
      }
+     // A steep face (art lane, ART.md 6c). Ground steeper than about 40 degrees holds no snow, and the far terrain
+     // drew that from the snow depth at its 8 m vertices: on a shore bluff the one bare vertex is the lip and the
+     // next one down is under the sea (counted as snowed), so the face was white with a soft flat grey blob hanging
+     // from each lip vertex. A face is rock now, by its own slope: bedded dark grey stone (beds about 0.7 m thick
+     // that dip and wander, joints down through them, a little lichen warmth) with snow lying along its ledges.
+     // cliffK is how much of a face the ground is (0 on anything a sled climbs); cliffCol gives the colour and how
+     // much of the pixel is bare stone. fp is the pixel's footprint in metres, as in shoreCol.
+     float cliffK(vec2 p, float ny) { return 1.0 - smoothstep(0.70, 0.80, ny + (fdN(p * 0.13 + 41.0) - 0.5) * 0.06); }
+     vec4 cliffCol(vec3 wp, float fp) {
+       vec2 p = wp.xz;
+       float kf = 1.0 - smoothstep(0.12, 0.7, fp), km = 1.0 - smoothstep(1.5, 7.0, fp);
+       float n1 = fdN(p * 0.09 + 5.3), n2 = fdN(p * 0.37 + 19.0);
+       float yy = wp.y + (n1 - 0.5) * 3.0 + (n2 - 0.5) * 0.7, h1 = p.x * 0.7 + p.y * 0.71, h2 = p.x * 0.71 - p.y * 0.7;
+       // beds 0.3-0.7 m thick, joints down through them every metre or so, grain close to
+       float bed = fdN(vec2(h1 * 0.11, yy * 2.6)) * 0.6 + fdN(vec2(h1 * 0.5 + 3.0, yy * 6.0 + 2.0)) * 0.4;
+       float jnt = fdN(vec2(h1 * 1.3 + 3.0, yy * 0.3 + h2 * 0.2)) * 0.6 + fdN(vec2(h1 * 3.7, h2 * 3.7 + yy * 0.9)) * 0.4;
+       float tone = mix(0.5, bed * 0.62 + jnt * 0.38, km);
+       tone = mix(tone, tone * (0.75 + 0.5 * fdN(vec2(h1 * 9.0, yy * 14.0 + h2 * 9.0))), kf);
+       vec3 rk = mix(vec3(0.045, 0.046, 0.055), vec3(0.2, 0.195, 0.2), smoothstep(0.2, 0.8, tone));
+       rk = mix(rk, vec3(0.2, 0.17, 0.11), smoothstep(0.55, 0.8, n2) * 0.3 * km);                    // lichen warmth
+       // snow lies in thin broken lines along the ledges, and in a few wider shelves
+       float led = fdN(vec2(h1 * 0.21 + 11.0, yy * 2.1 + 4.0)) * 0.45 + fdN(vec2(h1 * 0.9, yy * 5.0 + 9.0)) * 0.33 + fdN(vec2(h1 * 2.6, yy * 10.0 + h2 * 1.3)) * 0.22;
+       float sn = mix(0.18, smoothstep(0.61, 0.64, led), km);
+       return vec4(rk, 1.0 - sn);
+     }
      // wind frame: x along the 0.8/0.6 axis, wandering by up to 140 m, plus the 20-35 m warp that frays the dune outlines
      vec2 fdW(vec2 p) {
        vec2 q = vec2(dot(p, vec2(0.8, 0.6)), dot(p, vec2(-0.6, 0.8)));
@@ -419,6 +444,18 @@ function sampleG(arr, x, z) {
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 const groundAt = (x, z) => sampleG(ground, x, z);
+// the ground's height with its own slope: _gny is the y of the ground's normal at that point (1 level, 0.7 at 45 degrees),
+// from the same four nodes the height is read from, so it costs no second read (fillCell: a steep face, ART.md 6c)
+let _gny = 1;
+function groundNy(x, z) {
+  let gx = gU(x) / GRES, gz = gV(z) / GRES;
+  gx = clamp(gx, 0, GN - 1.001); gz = clamp(gz, 0, GN - 1.001);
+  const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = iz * GN + ix;
+  const a = ground[i], b = ground[i + 1], c = ground[i + GN], d = ground[i + GN + 1], k = a - b - c + d;
+  const sx = (b - a + k * fz) / GRES, sz = (c - a + k * fx) / GRES;
+  _gny = 1 / Math.sqrt(1 + sx * sx + sz * sz);
+  return a + (b - a) * fx + (c - a) * fz + k * fx * fz;
+}
 function bioAt(x, z) { const i = clamp(Math.round(gU(x) / GRES), 0, GN - 1), j = clamp(Math.round(gV(z) / GRES), 0, GN - 1); return bio[j * GN + i]; }
 const isSea = (x, z) => bioAt(x, z) === 3;
 
@@ -995,7 +1032,7 @@ const LAKE_GLSL = `float lkH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q +
 const patchMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0 });
 patchMat.onBeforeCompile = sh => {
   sh.uniforms.uSnow = { value: snowTex }; sh.uniforms.uTexel = { value: 1 / S }; sh.uniforms.uSpr = meltU.uSpr; sh.uniforms.uTint = meltU.uTint; sh.uniforms.uWet = meltU.uWet; Object.assign(sh.uniforms, skyRefU, printU);
-  sh.vertexShader = "uniform sampler2D uSnow; uniform float uTexel; attribute vec2 aUv; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying vec3 vWP;\n" +
+  sh.vertexShader = "uniform sampler2D uSnow; uniform float uTexel; attribute vec2 aUv; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying float vGndY; varying vec3 vWP;\n" +
     sh.vertexShader
       .replace("#include <beginnormal_vertex>", `
         vec2 tX = vec2(uTexel, 0.0), tY = vec2(0.0, uTexel);
@@ -1009,7 +1046,7 @@ patchMat.onBeforeCompile = sh => {
         float gz = 0.5 * ((sNE.r + 2.0*sN.r + sNW.r) - (sSE.r + 2.0*sS.r + sSW.r)) / ${(8 * CELL).toFixed(2)} + 0.5 * (n2 - s2) / ${(4 * CELL).toFixed(2)};
         vec3 objectNormal = normalize(vec3(-gx, 1.0, -gz));
         float hB = mix(sC.r, blur.x, 0.4);   // less blur on height: twin ski ruts and tread cleats stay readable
-        vPack = mix(sC.g, blur.y, 0.55); vFresh = sC.b; vIce = sC.a; vSlopeY = objectNormal.y;`)
+        vPack = mix(sC.g, blur.y, 0.55); vFresh = sC.b; vIce = max(sC.a, 0.0); vGndY = 1.0 + min(sC.a, 0.0); vSlopeY = objectNormal.y;`)
       .replace("#include <begin_vertex>", `vec3 transformed = vec3(position.x, hB - position.y*1.4, position.z); vWP = (modelMatrix*vec4(transformed,1.0)).xyz;`);
   // Wind-packed relief: untouched snow is never a flat sheet. Fresh snow gets sastrugi (ripples drawn out
   // across a prevailing north-westerly) plus slow drift swells, as a per-pixel normal tilt only (no geometry,
@@ -1019,7 +1056,7 @@ patchMat.onBeforeCompile = sh => {
   // Drift shadows (v100): the lifted key light alone leaves the foreground evenly lit, but under a real 4° sun every
   // ripple and swell throws a long lee shadow. March the same drift height (×2, like the tilt) toward the true sun
   // (uSunT); where it rises above the sun ray, take most of the direct light off. Same fades as the relief.
-  sh.fragmentShader = "uniform sampler2D uPrint; uniform vec2 uPO; uniform float uPrK; uniform vec3 uTint; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchP; uniform float uDrT; uniform vec2 uDrW; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying vec3 vWP;\n" + LAKE_GLSL +
+  sh.fragmentShader = "uniform sampler2D uPrint; uniform vec2 uPO; uniform float uPrK; uniform vec3 uTint; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchP; uniform float uDrT; uniform vec2 uDrW; varying float vPack; varying float vFresh; varying float vIce; varying float vSlopeY; varying float vGndY; varying vec3 vWP;\n" + LAKE_GLSL +
     `${snowFieldGLSL()}float tlH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
      float tlN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
        return mix(mix(tlH(i), tlH(i + vec2(1.0, 0.0)), f.x), mix(tlH(i + vec2(0.0, 1.0)), tlH(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -1136,8 +1173,14 @@ patchMat.onBeforeCompile = sh => {
       float bare = (1.0 - smoothstep(0.02,0.1,vFresh)) * (1.0 - ice) * uSpr;
       col = mix(col, earth * uTint, bare);
       float rock = (1.0 - smoothstep(0.03,0.14,vFresh)) * (1.0 - ice) * (1.0 - smoothstep(0.55,0.78,vSlopeY));
+      // a steep face is bedded rock with snow on its ledges, the same one the far terrain draws (cliffCol, ART.md 6c)
+      float clK = (1.0 - ice) * (1.0 - bare) * cliffK(vWP.xz, vGndY) * (1.0 - smoothstep(0.82, 0.94, vSlopeY));   /* vGndY: the GROUND's slope (fillCell), so a trench wall or a plow heap in deep snow is never a face; vSlopeY: and the snow lying level on the lip above a face stays snow */
+      rock *= 1.0 - clK;
       col = mix(col, rockC, rock);
-      float shK = (1.0 - smoothstep(2.6, 4.2, vWP.y)) * (1.0 - ice) * (1.0 - bare);                    // the bare shore (shoreCol)
+      if (clK > 0.001) { float clFa = length(dFdx(vWP)), clFb = length(dFdy(vWP)); vec4 clC = cliffCol(vWP, min(max(clFa, clFb), 3.0 * min(clFa, clFb))); float clR = clK * clC.a;   /* a face seen edge on keeps its beds (the long axis of the footprint alone washed it to one grey) */
+        float clH = vWP.y + (fdN(vWP.xz * 0.3) - 0.5) * 0.3, clW = clK * (1.0 - smoothstep(0.25, 0.5, clH)), clI = clK * (1.0 - smoothstep(0.9, 1.4, clH)) * (1.0 - clW) * 0.75;
+        col = mix(mix(mix(col, clC.rgb, clR), vec3(0.6, 0.71, 0.8), clI), vec3(0.075, 0.08, 0.085), clW); rock = max(rock, max(clR * (1.0 - clI), clW)); }
+      float shK = (1.0 - smoothstep(2.6, 4.2, vWP.y)) * (1.0 - ice) * (1.0 - bare) * (1.0 - clK);                    // the bare shore (shoreCol)
       if (shK > 0.001) { float shM = shK * (1.0 - smoothstep(0.03, 0.14, vFresh + (fdN(vWP.xz * 0.2) - 0.5) * 0.08));
         if (shM > 0.001) { float shFp = max(length(dFdx(vWP.xz)), length(dFdy(vWP.xz))); vec4 shC = shoreCol(vWP.xz, vWP.y, shFp); col = mix(col, shC.rgb, shM); rock = max(rock * (1.0 - shM), shM * max(shC.a, 0.4));
           float shE = shM * (1.0 - smoothstep(0.04, 0.2, shFp)) * shC.a * (1.0 - shC.a) * 4.0;      /* close to: the crust's edge stands over the shingle (the same normal the track print tilts) */
@@ -1169,7 +1212,9 @@ function fillCell(arr, i, j, ix, iz) {
   let d, f;
   if (c) { const k = (iz & 31) * CH + (ix & 31); d = c.d[k]; f = c.f[k]; } else { f = freshCell(ix, iz); d = restCell(ix, iz); }
   const o = (j * S + i) * 4;
-  arr[o] = groundAt(x, z) + d; arr[o + 1] = packOf(d, f); arr[o + 2] = f; arr[o + 3] = bioAt(x, z) === 1 ? 1 + iceThin(x, z) : 0;
+  const g0 = groundNy(x, z), ny = _gny;                          // a steep face (cliffK, ART.md 6c): minus (1 - the ground normal's y)
+  const a3 = bioAt(x, z) === 1 ? 1 + iceThin(x, z) : ny < 0.9 ? ny - 1 : 0;
+  arr[o] = g0 + d; arr[o + 1] = packOf(d, f); arr[o + 2] = f; arr[o + 3] = a3;
 }
 /* ---- the window's rasters (16.3a3b). Five pictures hold one pixel per so-many metres of the SQUARE, not of the
    world: the trail texture (trailData, TR px, read by the far terrain's shader and by routeGroom / the route search),
@@ -1890,8 +1935,15 @@ function buildFar() {
       // triangles into ragged scree patches (fdRock also keeps the drift relief and sky sheen off the rock)
       float fdRock = 1.0 - smoothstep(0.15, 0.45, vRockS + (fdN(vWxz * 0.07) * 0.6 + fdN(vWxz * 0.2) * 0.4 - 0.5) * 1.1);
       float shK = (1.0 - smoothstep(2.6, 4.2, vShore.x)) * smoothstep(-1.5, -1.0, vShore.x) * (1.0 - vLake);                               // the bare shore (shoreCol): not the fell's rock
-      fdRock *= 1.0 - shK;
+      // a steep face is rock by its own slope (cliffCol, ART.md 6c): the triangle's true normal, not the depth at its corners
+      vec3 clWp = vec3(vWxz.x, vShore.x, vWxz.y), clG = cross(dFdx(clWp), dFdy(clWp));
+      float clK = cliffK(vWxz, abs(clG.y) / max(length(clG), 1e-6)) * (1.0 - vLake) * smoothstep(-1.5, -1.0, vShore.x);
+      shK *= 1.0 - clK;
+      fdRock *= (1.0 - shK) * (1.0 - clK);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.26, 0.28), fdRock);
+      if (clK > 0.001) { float clFa = length(dFdx(clWp)), clFb = length(dFdy(clWp)); vec4 clC = cliffCol(clWp, min(max(clFa, clFb), 3.0 * min(clFa, clFb))); float clR = clK * clC.a;
+        float clH = vShore.x + (fdN(vWxz * 0.3) - 0.5) * 0.3, clW = clK * (1.0 - smoothstep(0.25, 0.5, clH)), clI = clK * (1.0 - smoothstep(0.9, 1.4, clH)) * (1.0 - clW) * 0.75;   /* wet rock at the water, an ice foot over it */
+        diffuseColor.rgb = mix(mix(mix(diffuseColor.rgb, clC.rgb, clR), vec3(0.6, 0.71, 0.8), clI), vec3(0.075, 0.08, 0.085), clW); fdRock = max(fdRock, max(clR * (1.0 - clI), clW)); }
       float shM = 0.0;
       if (shK > 0.001) { shM = shK * (1.0 - smoothstep(0.03, 0.14, vRockS * 0.4 * (1.0 - vShore.y) + (fdN(vWxz * 0.2) - 0.5) * 0.08));
         if (shM > 0.001) { vec4 shC = shoreCol(vWxz, vShore.x, max(length(dFdx(vWxz)), length(dFdy(vWxz)))); diffuseColor.rgb = mix(diffuseColor.rgb, shC.rgb, shM); fdRock = max(fdRock, shM * max(shC.a, 0.4)); } }

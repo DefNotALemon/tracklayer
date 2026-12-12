@@ -252,7 +252,27 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     pale blue pond with a hard edge (beta 0622 #4, `w3_eye_in_day`, the road into Mehamn). Fixed = drift size and direction vary with
     exposure (strong on open fell, soft in forest and in the lee of houses, none on plowed ground), no straight
     stripe longer than ~60 m; eye-level stills not flatter (imgstats local contrast not below W0).
-    - [ ] **6c. BUG (beta 0626 #3; the NEXT PASS takes this first): flat dark blobs on the face of a shore bluff.**
+    - [x] **6c. BUG (beta 0626 #3, 0627 #3): flat dark blobs on the face of a shore bluff.** (script v356, %H6C%) Named
+      first: the far terrain took "rock" from the snow depth at its 8 m vertices, and on a bluff the one bare vertex
+      is the lip while the next one down is under the sea (counted as snowed), so the face was white with a soft flat
+      grey blob hanging from each lip vertex (`art/i6c/before_dyf/`). Now ground steeper than about 40 degrees is a
+      face by its own slope, drawn by one function both shaders call (`cliffK` / `cliffCol` in `snowFieldGLSL`):
+      bedded dark stone, a little lichen, snow in broken lines along the ledges, wet rock at the water under an ice
+      foot. The far terrain reads the triangle's own normal; the fine patch reads the ground's slope, which
+      `fillCell` now writes into the snow texture's fourth channel as a negative number (`groundNy`: from the same
+      four nodes as the height, no extra read), so a trench wall or a plow heap in deep snow is never a face. This
+      is map-wide, not only the shore: crags over Kjøllefjord, the walls of the fell top and the hill over the lake
+      that were white or one flat grey are rock now (`art/i6c/cmp1.jpg`, `cmp3.jpg`). Test `scenarios/w6c_bluff.mjs`
+      (8 asserts + stills; `VILLAGE=`): luma spread of a 200 px block on the face 3 -> 36-46, far against patch
+      within 45 of 255, the top 20 m in still snow, no brighter than the snow at night. Stills
+      `~/.hermes/cache/scratch/tlloop/art/i6c/` (`before_dyf/`, `a7_dyf/`, `a5_gam/`, `tour_before|after|after2/`,
+      `sel_sheet.jpg`).
+      Left: the patch's face stands steeper than the far terrain's and takes more light, so its rock reads about
+      30 of 255 lighter as the patch arrives; the fell top's snow still ends in hard white triangles against the
+      rock (item 13); a boulder on a face is still white (item 8); the foot of a bluff is still the stepped white
+      shelf of 6b. Seen with the test camera low and close offshore while the sled stood inland: a pale wall where
+      the far terrain is sunk under the patch (on origin/main too). Check it from a boat when 6b is taken.
+    - Old text of 6c, kept for the record:
       Where the land drops to the sea in a bluff (Gamvik, Dyfjord: 6-8 m) the face carries soft-edged, flat,
       near-black grey patches tens of metres across (`tlloop/w3g/w3_air_sea_day.jpg` bottom left and right;
       `art/i3d/after2/w3_air_sea_day.jpg`, four of them along the face). Not a shadow and not the 6a shingle
@@ -317,6 +337,11 @@ Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the
 camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
 plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
 the church street in `w2_church_air_day` belong to item 18.
+
+Beta 0627 (item 3, Dyfjord): layout verified. #3 BUG (dark flat teeth down the snow edge above the water) is 6c, fixed.
+#4 (the sea's checker) is item 5, seen a second time from `w3_air_top`. #5 (a round pressed disc with a hard rim
+round the lamp on the square reads as a crater) is the plowed-yard disc class the loop skill warns of: take it with
+item 19 or 21, whichever comes first. #6 (sheds with nothing round them, a thin line of houses) is item 20.
 
 Beta 0626 (item 3, Gamvik): layout verified. #3 BUG (dark blotches persist) is not 6a's band: it is on the bluff's
 face, written up as 6c and first for the next pass (it arrived while Dyfjord was half built; Dyfjord was finished
