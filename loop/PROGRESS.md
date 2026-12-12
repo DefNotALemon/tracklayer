@@ -22,6 +22,66 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-12 12:15 — 16.5b: the Map's chart per region and window (G4) — 3876f92
+
+Lane A. Triage: report 0630 read (16.5a the sky: all verified; one POLISH, nobody has looked at a 62 N noon frame
+or its stars, to judge when a real land ships at that latitude: nothing to fix now). 0631 is the art lane's coast
+(its BUGs are ART.md's). Last triaged report 629 -> 631. Next unticked slice: 16.5b, built whole.
+
+**Built** (tracklayer.js v359, block comment "the chart of a streamed land"): `CHART`, `chartSee`, `chartCell`,
+`chartTick`, `chartView`, `chartDump` / `chartLoad`. A streamed land is cut in 256 m squares; every 20th frame
+those within 900 m of the rider are marked seen, and the save holds them as one base64 string a land (`chart`:
+684 characters for the proving ground, nothing at home, an unknown land's string kept as it came). `tabView`
+hands a streamed land to `chartView`, so every chart in the game gets it (the Map, the dash tablet, the radar, the
+plotter, the job cards): blank sheet over the land's square, a land-wide sheet (2048 px, 8 m a pixel, drawn a
+seen square at a time from `RG.beyond`: sea, shore, 25 m contours), the window's fine paper clipped to the seen
+squares, the edge of the mapped land dashed at `RG.extent`. The Map app: `mapSpanMax()` (the land's width, it was
+the window's), pan and marker held to the land's edges, the widest view centred on the land's middle, and a
+wider land opens 8 km tall round the rider.
+
+**Decided**: 256 m squares and a radius, not the window's 2 km chunks the design named (slabs; 512 m was built
+first and read as blocks in the still); the edge line only in streamed lands (at home the chart's own edge is the
+line and the picture stays main's); the minimap is left alone (the rider's own squares are always seen).
+
+**A bug found on the way and fixed**: `TABLET.plain`, the paper every app's chart is drawn from, was never dropped
+when the window moved, so after a move the Map showed the old window's picture at the new window's coordinates.
+`windowCharts` drops it now. It is made again when a chart is next drawn: 116 ms in one frame, not staged (left,
+below).
+
+**Numbers** (`x16_chart.mjs`, 33 checks): 37 squares seen at the landing, 75 after a ride 3.5 km inland. Over the
+seen squares the picture's sea lies where `isSea` says at 99.5% of 4,217 points; the same after one window move;
+99.4% against `RG.land` after a second move has put the landing outside the window (drawn from the sheet). A
+square never seen is blank at 169 of 169 points, before the moves, after them and after a reload. The Map: opens
+at 8,028 m, zooms out to 16,056 m centred on (0, 0), pans to all four edges at 8,192 m, a tap in a view wholly
+past the window's east edge drops the marker where it was made, a tap outside the sheet is held to the edge; the
+edge line's rectangle is the extent's to a hundredth of a pixel. A damaged `chart` in a save boots to a blank
+sheet. Cost: a square of the sheet 0.4 ms (median of 24), a view 3.7 ms. At home: no `chart` key in the save, no
+sheet made, a view is the one `drawImage` it was with the same numbers.
+
+**x16_rasters** held two lines to the old rule (the Map centred on and clamped to the window, tried with a
+hand-moved origin on the Nordkinn): rewritten to the land's extent, with the reason. Its `WANT` (main's numbers)
+was also stale since the art lane moved villages and roads: five lines failed on a `git archive` of main
+(f36450b) too. Renewed with `X16_WRITE` on that archive (`bg`, `groom`, `paths`, the radar's `h`, the melt's
+overlay); `M`, the hash of the Map's views at home, is the same value on main and on this tree.
+
+**Stills looked at** (`tlloop/a165b/`): `s6_map_open_8km.jpg`, `s6_map_whole_land.jpg`, `s6_map_2km.jpg`. The
+sheet reads as a chart being filled in. Seen wrong and left: the seen area's edge is stair-stepped in 256 m
+squares; zoomed in at the landing the paper's coast line is a 16 m staircase beside the sea's edge (the proving
+ground's shore is a step in its height function, -3 m to 0.6 m: older than this slice, for 17); "THE LANDING"
+is overlapped by the sled's pin and the rider's arrow when he stands on it (as at home's quay).
+
+**Gate**: smoke, x1_save, x16_chart, x16_window, x16_proving, x16_words, x16_edge, x16_travel, x16_jump,
+x16_audit, g2_wxradar, g2_jobs: each exit 0, fails 0, page errors none. x16_rasters failed in that run (the five
+stale lines and the two old-rule lines) and passed 30 of 30 after the changes above. x16_stream failed one line
+in the gate ("the median frame during a move is within one 16.7 ms step", a frame-time line, with a dozen
+browsers running) and passed every line run alone. After the rebase onto the art lane's v358 (shore code):
+smoke, x1_save, x16_chart, x16_rasters, x16_window again: each exit 0, fails 0, page errors none.
+
+**Left**: the paper made again after a window move is one 116 ms frame if a chart is on screen at that moment
+(the dash tablet in first person): stage it with the move's other pictures if 16.5c's frame times show it. For
+17: the sheet knows height only (lakes and woods are not on it); the paper's 1 km grid is laid from the window's
+corner, 48 m off the kilometre after each move; README's section on regions is 16.5c's. Next: 16.5c.
+
 ## 2026-12-12 11:15 — Art lane item 6d: the shore runs as the coast runs (the sawtooth from the air) (G4-style, G8 art lane B) — 70e0f0e
 - **Why this item:** beta 0629 #2, a BUG on this lane's last landing (6c): with the bluff's face drawn as rock, its lip and foot showed from above as a regular zigzag with teeth of about 20 m, "a folded paper edge" (`tlloop/w6c/w6c_air_sea_day.jpg`). A BUG on the lane's own landing goes first.
 - **Cause:** a far-terrain vertex is land or sea node by node (`farFill`: sea nodes at -1.5 m, land at ground + snow), so every shore on the map was the 8 m grid's staircase, and `buildGridIndex`'s alternating diagonals turned the steps into teeth. Measured against the real line (the land field's zero, `landAt`, a smooth function): the shore's row of land vertices lay 0.2 to 10.9 m inside it, the sea row 0.2 to 10.9 m outside.
