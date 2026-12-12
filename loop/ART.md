@@ -252,7 +252,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     pale blue pond with a hard edge (beta 0622 #4, `w3_eye_in_day`, the road into Mehamn). Fixed = drift size and direction vary with
     exposure (strong on open fell, soft in forest and in the lee of houses, none on plowed ground), no straight
     stripe longer than ~60 m; eye-level stills not flatter (imgstats local contrast not below W0).
-    - [x] **6c. BUG (beta 0626 #3, 0627 #3): flat dark blobs on the face of a shore bluff.** (script v356, %H6C%) Named
+    - [x] **6c. BUG (beta 0626 #3, 0627 #3): flat dark blobs on the face of a shore bluff.** (script v356, 6dc34af) Named
       first: the far terrain took "rock" from the snow depth at its 8 m vertices, and on a bluff the one bare vertex
       is the lip while the next one down is under the sea (counted as snowed), so the face was white with a soft flat
       grey blob hanging from each lip vertex (`art/i6c/before_dyf/`). Now ground steeper than about 40 degrees is a
