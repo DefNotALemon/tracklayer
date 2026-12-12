@@ -56,7 +56,7 @@ for (const q of pick) {
   R.push({ q, f, n }); console.log("face", q.x, q.z, "far", JSON.stringify(f), "near", JSON.stringify(n));
 }
 ok(R.every(r => r.f.std >= 14), `1a from far the face is not one flat tone (luma spread of a 200 px block ${R.map(r => r.f.std).join(", ")}; 14 at least)`);
-ok(R.every(r => r.f.dark >= 0.2 && r.f.dark <= 0.85), `1b it is rock (${R.map(r => Math.round(r.f.dark * 100) + " %").join(", ")} of the block darker than 110; 20-85 %)`);
+ok(R.every(r => r.f.rock >= 0.3 && r.f.dark <= 0.85), `1b it is rock (${R.map(r => Math.round(r.f.rock * 100) + " %").join(", ")} of the block under 150, 30 % at least; ${R.map(r => Math.round(r.f.dark * 100) + " %").join(", ")} darker than 110. Since 6d the far face stands on the coast's own line, as steep as the patch's, and takes the same light: its rock reads 110-150 where the old shallow face read under 110)`);
 ok(R.every(r => r.f.hi >= 0.06), `1c with snow lying on it (${R.map(r => Math.round(r.f.hi * 100) + " %").join(", ")} of the block 30 or more over its mean, in sun or in shade; 6 % at least)`);
 ok(R.every(r => r.n.std >= 14 && r.n.rock >= 0.3), `2a the fine snow patch draws rock there too (spread ${R.map(r => r.n.std).join(", ")}; ${R.map(r => Math.round(r.n.rock * 100) + " %").join(", ")} of the block under 150, 30 % at least: the patch's steeper face takes more light than the far terrain's, so its rock reads 110-140)`);
 ok(R.every(r => Math.abs(r.n.luma - r.f.luma) <= 45), `2b and the face keeps its tone as the patch arrives (mean luma far ${R.map(r => r.f.luma).join(", ")}, near ${R.map(r => r.n.luma).join(", ")}; within 45)`);

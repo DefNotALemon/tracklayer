@@ -1837,6 +1837,41 @@ function windowTick() {
     WIN.last = { dcx: J.dcx, dcz: J.dcz, frames: J.frames, ms: J.ms, max: J.max, commit: J.commit, nodes: J.nodes, steps: J.steps, slices: J.sl, far: !!J.far, wall: performance.now() - J.t0, failed: J.failed || null, x: WO.x, z: WO.z };
   }
 }
+/* The far terrain's coast follows the coast (ART.md 6d, beta 0629 #2). The sea begins where the land field crosses zero,
+   a smooth line, but the far terrain only knew it node by node: a vertex is land or sea, so every shore was drawn as
+   the 8 m grid's staircase, and with the grid's alternating diagonals a bluff's lip and foot were a regular sawtooth
+   ("a folded paper edge"). A vertex of the shore's two rows (land with sea beside it, sea with land beside it) is
+   now drawn ON that line instead: the land one COAST_IN metres inside it (the lip, at its own height), the sea one
+   COAST_OUT metres outside (the foot), both wandering a little with a slow noise so the line is not a ruler's either.
+   Only x and z of the drawn vertex move, by 10 m at most; the ground, the sea's nodes and everything that reads them
+   are untouched (the fine snow patch still draws the 4 m grid's own shore round the rider). A vertex is left alone
+   where the nodes round it do not agree with the land field (a quay built out, a road's causeway: ground edits), on
+   lake ice, and in the window's two outer rows (the far line's skirt meets them). It is a function of the node and of
+   the window's arrays alone, so a moved window's refill gives what a fresh build gives.
+   coastSnap answers in _csx / _csz. */
+const COAST_IN = 2.5, COAST_OUT = 1.5, COAST_STEP = 1.6;
+let _csx = 0, _csz = 0;
+function coastSnap(gi, gj, sea, bio) {
+  let other = 0;                                                           // 2: across an edge of the grid, 1: only across a corner
+  for (let dj = -2; dj <= 2; dj += 2) for (let di = -2; di <= 2; di += 2) { if (!di && !dj) continue; const o = bio[(gj + dj) * GN + gi + di]; if ((o === 3) !== sea) other = Math.max(other, di && dj ? 1 : 2); }
+  if (!other) return false;
+  const x0 = gX(gi), z0 = gZ(gj);
+  for (let dj = -2; dj <= 2; dj += 2) for (let di = -2; di <= 2; di += 2) {     // the nodes round it are what the land field says they are
+    if ((bio[(gj + dj) * GN + gi + di] === 3) !== (landAt(x0 + di * GRES, z0 + dj * GRES) <= 0)) return false; }
+  /* metres inside the line. A vertex that only touches the other side across a corner stands COAST_STEP behind the row:
+     on a shore that runs diagonally it lies between two of the row's, and on the same line the triangle of the three
+     would have no area (and fold, with the noise) */
+  const want = (sea ? -1 : 1) * ((sea ? COAST_OUT : COAST_IN) + (other === 1 ? COAST_STEP : 0)) + (fbm(x0 / 37 + 5.3, z0 / 37 - 2.1, 2) - 0.5) * 3;
+  let x = x0, z = z0;
+  for (let it = 0; it < 4; it++) {
+    const gx = (landAt(x + 2, z) - landAt(x - 2, z)) / 4, gz = (landAt(x, z + 2) - landAt(x, z - 2)) / 4, g2 = gx * gx + gz * gz;
+    if (g2 < 1e-10) return false;
+    const s = (landAt(x, z) - want * Math.sqrt(g2)) / g2;
+    x -= s * gx; z -= s * gz;
+    const dx = x - x0, dz = z - z0, dd = Math.hypot(dx, dz); if (dd > 10) { x = x0 + dx * 10 / dd; z = z0 + dz * 10 / dd; }
+  }
+  _csx = x; _csz = z; return true;
+}
 // the far terrain's vertices from the window's arrays (rows j0..j1 of its 8 m grid; all of them by default): buildFar's
 // fill, a moved window's refill in place, and a staged move's fill of the spare attributes from the spare arrays (GEN)
 function farFill(pos, col, mlt, mlT, j0, j1) {
@@ -1849,6 +1884,7 @@ function farFill(pos, col, mlt, mlT, j0, j1) {
     // (the threshold is filled in when meltG is built, just before the thaw; until then nothing melts)
     mlT[v] = b === 3 ? -1 : MELT.grid ? meltG[v] / 200 : 9; mlt[v * 3] = d; mlt[v * 3 + 1] = b === 1 ? lakeId[k] : 0; mlt[v * 3 + 2] = lakeT[k] / 255;
     pos[v * 3] = gX(gi); pos[v * 3 + 1] = b === 3 ? Math.min(ground[k], SEA - 1.5) : ground[k] + d; pos[v * 3 + 2] = gZ(gj);
+    if (i > 1 && j > 1 && i < n - 2 && j < n - 2 && b !== 1 && coastSnap(gi, gj, b === 3, bio)) { pos[v * 3] = _csx; pos[v * 3 + 2] = _csz; }
     let r = 0.93, g = 0.955, bl = 1.0;
     if (b === 3) { r = 0.07; g = 0.14; bl = 0.2; }
     else if (b === 1) { r = 0.62; g = 0.76; bl = 0.86; }

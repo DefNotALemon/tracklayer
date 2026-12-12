@@ -228,6 +228,30 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      noise of a few metres (the depth read, so the ride agrees), and tideline boulders are dark (item 8).
      Also (beta 0623 #5): from 35 m up the shingle reads as busy salt-and-pepper speckle; its pebble scale should
      ease to the mean sooner as the pixel's footprint grows.
+     Since 6d the far terrain's waterline is the coast's own; what is left of 6b is the fine patch (the 4 m
+     grid's stepped wall round the rider) and the snow's ruler edge.
+   - [x] **6d. BUG (beta 0629 #2): the shore is a sawtooth from the air.** (script v358, %HASH6D%) After 6c made the
+     bluff's face rock, its lip and foot showed as a regular zigzag with teeth of about 20 m, "a folded paper edge"
+     (`tlloop/w6c/w6c_air_sea_day.jpg`, `art/i6d/before/`). Cause: a far-terrain vertex is land or sea node by
+     node, so the shore was the 8 m grid's staircase (a land vertex of the shore's row lay anywhere from 0 to 11 m
+     inside the real coast line), and the grid's alternating diagonals made the steps into teeth. The real line is
+     smooth: the sea begins where the land field crosses zero. Now `coastSnap` (tracklayer.js, called from
+     `farFill`) draws the shore's two rows of vertices on that line: the land row 2.5 m inside it (the lip, at its
+     own height), the sea row 1.5 m outside (the foot), a vertex that touches the other side only across a corner
+     1.6 m behind its row, all wandering by up to 1.5 m with a slow noise. Only the drawn x/z move (9 m at most);
+     the ground, the sea's nodes, the ride and the fine patch are untouched. Left alone: vertices where the nodes
+     do not agree with the land field (quays, the causeway: 26 on the map), lake ice, the window's outer two rows.
+     Map-wide, every shore: 10 696 vertices moved. Test `scenarios/w6d_coast.mjs` (7 asserts + 10 stills;
+     `VILLAGE=`): land row 0.2-10.9 m inside the line -> 1.6-4.8, sea row -10.9..-0.2 -> -3.9..-0.6, the lip's
+     spread at Dyfjord 3.38 -> 0.90 m (Gamvik 3.22 -> 0.91, Mehamn 0.80), no folded triangle of 2 097 152. Stills
+     `~/.hermes/cache/scratch/tlloop/art/i6d/` (`before/`, `a3/`, `before_gam/`, `a3_gam/`, `a3_meh/`,
+     `cmp_gam.jpg`, `cmp_a.jpg`, `cmp_b.jpg`: tour pairs).
+     Left: `farMeshY` (the road kit's ride height past the patch) still reads the bare grid, so inside the shore's
+     one row of cells it can differ from the drawn face (no road stands there today; the quays are not moved);
+     the far lip now stands up to 4 m seaward of the fine patch's stepped one, so the lip shifts a little as the
+     patch arrives (it shifted by up to 8 m before); beta 0629 #3 (pale vertical streaks in the patch's face, its
+     face 30 of 255 lighter than the far one) and #4 (every face a straight wall with level beds, no talus or
+     gullies) are open, with 6b.
 7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
    herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
@@ -337,6 +361,13 @@ Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the
 camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
 plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
 the church street in `w2_church_air_day` belong to item 18.
+
+Beta 0629 (item 6c, the bluff): verified, the white face with grey blobs is gone. #2 BUG (the lip and foot are a
+regular sawtooth from above) is 6d, fixed. #3 (pale vertical streaks in the fine patch's face in a regular rhythm; the
+patch's face 157 against the far one's 123) and #4 (every face a near-vertical straight wall with beds at constant
+spacing: wants talus, ledges that step back, gullies) go with 6b, where the patch's own shore is rebuilt. #5 (the
+moon's glitter on the sea is a hard-edged white blob) goes with item 5 (the sea). #6: the sea's checker is item 5,
+seen again in every `w6d_top_*` and `w6d_along_*` still: it is now the worst thing in any view with water.
 
 Beta 0627 (item 3, Dyfjord): layout verified. #3 BUG (dark flat teeth down the snow edge above the water) is 6c, fixed.
 #4 (the sea's checker) is item 5, seen a second time from `w3_air_top`. #5 (a round pressed disc with a hard rim

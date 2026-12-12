@@ -39,7 +39,9 @@ const KIT = `(() => {
     let bad = 0, nan = 0;
     for (let t = 0; t < 4000; t++) {
       const i = (r() * n) | 0, j = (r() * n) | 0, v = j * n + i, k = j * 2 * GN + i * 2, y = bio[k] === 3 ? Math.min(ground[k], SEA - 1.5) : ground[k] + freshG[k];
-      if (p[v * 3] !== gX(i * 2) || p[v * 3 + 2] !== gZ(j * 2) || p[v * 3 + 1] !== Math.fround(y)) bad++;
+      /* a vertex of the shore's two rows is drawn on the coast's own line (coastSnap, ART.md 6d) */
+      const sn = i > 1 && j > 1 && i < n - 2 && j < n - 2 && bio[k] !== 1 && coastSnap(i * 2, j * 2, bio[k] === 3, bio), ex = Math.fround(sn ? _csx : gX(i * 2)), ez = Math.fround(sn ? _csz : gZ(j * 2));
+      if (p[v * 3] !== ex || p[v * 3 + 2] !== ez || p[v * 3 + 1] !== Math.fround(y)) bad++;
       if (!(nm[v * 3 + 1] > 0)) nan++;
     }
     return { bad, nan, sx: sea.position.x - Math.round(w.x / q) * q, sz: sea.position.z - Math.round(w.z / q) * q, ux: farU.uWO.value.x - WO.x, uz: farU.uWO.value.y - WO.z, ski: SKIRT.ci - Math.round(w.x / SKIRT.S), skj: SKIRT.cj - Math.round(w.z / SKIRT.S) };
