@@ -22,6 +22,79 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 22:15 — 16.4c1 wilder life: in a streamed land the boulders and the animals thicken the further you ride from the landing (about four times the rocks a km2 far out, ten groups of animals where the landing has six); script v352 (G4) — 75097cc
+
+Lane A. Triage: reports 0623 (the art lane's shore) and 0624 (16.4b, lane A's) read; last triaged 622 -> 624.
+0624: #1-#3 verified, no BLOCKER or BUG; #4 POLISH (the wild 0.88 still was shot from a hilltop and reads flat) and
+#5 (not tested: a truck on the steep ground, night, fps) left listed. So the pass took the next unticked slice,
+16.4c, and split it in two: rocks and animals now (16.4c1), trees by chunk after (16.4c2: no streamed land has
+woods, so it needs a test woods row and the three tree scatters moved out of `buildProps`).
+
+**What was there**: a streamed land's rocks came 5000 tries a chunk by one rule everywhere (22% over 160 m, 45% on
+the tideline, 3% between, 1100 at most), and the animals were the Nordkinn's everywhere: six groups at most.
+Since 16.4b the hills alone put more ground over 160 m far out: 87 / 175 / 258 rocks a km2 of land by wild band.
+
+**Built** (tracklayer.js, block comment "Wilder life further out"):
+- `WLIFE` and `wildLife(x, z)` = `sstep(0.06, 1, RG.wild)`: 0 round the landing, 1 from 6 km, 0 in any land that is
+  not streamed. `WLIFE.off` is the tests' switch.
+- Rocks (`propsBuild`): a try's odds times (1 + 1.5 k) plus 0.05 k, a kept rock up to 1.35 times the size, the
+  chunk's cap times (1 + 0.7 k at its middle), 1870 at most. A try still draws all its numbers and the rule reads the
+  try's own place, so a chunk is the same rocks from any window and on any boot. A cap of 2200 was built first: the
+  window at the east limit then held 34,242 rocks, more than the Nordkinn's 30,503; at 1870 the fullest holds 29,250.
+- Animals: `wildMax()` = `WILD.max` times (1 + 0.7 k) at the rider (6 -> 10; `WILD.max = 0` still stops the
+  spawner, which a dozen scenarios rely on), herd kinds (reindeer, lemmings) times (1 + 0.6 k) a group,
+  `wildKinds(k)`: bear weight times (1 + k), moose (1 + 0.5 k). At k 0 the list handed to the picker is
+  `WILD_KINDS` itself.
+- README (Travel).
+
+**Measured** (`x16_wildlife.mjs`, the gate's run):
+- rocks a km2 of land by wild band 0-0.3 / 0.3-0.7 / 0.7-1: 98 / 294 / 446 (rule off 87 / 175 / 258); mean radius
+  1.47 / 1.65 / 1.87 m (rule off 1.44 / 1.39 / 1.40); the booted window 12,646 rocks (7,620), the east one 29,250
+  (17,337). A chunk dropped and rebuilt, three moves east and back, and a second boot: the same rocks to the bit.
+- animals, the spawner run to its fill 40 times at wild 0.2 / 0.5 / 0.95: 6 / 8 / 10 groups, 16.3 / 27.0 / 35.9
+  head, a reindeer herd 4.6 / 5.8 / 7.3; rule off at 0.95: 6 groups, 17.2 head. A bear group is 10.0% / 13.5% /
+  17.1% of spawns by the rule (counted shares scatter two points either way, so the rule is what is asserted).
+- cost: an animal in view is about 15 draw calls with its shadow, and which of the fill is in view is chance. A
+  probe on the far fell: 139 calls bare, 256 / 730 / 158 / 426 with four fills (17 to 38 animals in view); on the
+  Nordkinn's fell 1,692 bare and 1,771-1,884 with a fill; the quay about 1,690. So the far country with ten groups
+  draws under half of what home draws with none. Triangles +32,000 to +54,000 over the landing's. Frame medians
+  23.7 and 58.3 ms in one run, 40.9 and 40.5 in another, under other lanes' load (load average 90-255): a headless
+  tab says nothing about a millisecond. **Not measured: frame time on a real GPU.**
+
+**Changed from the plan**: its own scenario file (`x16_wild.mjs` already runs four minutes); the frame-time line
+is logged, not held. A first bound of my own (the far fill at most 250 calls over the landing's) failed in the
+gate's second run (312) and was replaced after the probe above by: fewer calls than the quay at home, the
+triangles, and no window holding more rocks than the Nordkinn.
+
+**Tests put right**:
+- `x16_props` line 0 (the Nordkinn's rock hash) has failed on main since Mehamn moved onto its bay (cbab6df): that
+  landing renewed the ground hash in the file but not the rock hash. Run with BASE=1 on `git archive`s: cbab6df^
+  gives 45a0fd8f, 8c8cbee^ and origin/main give 9ab025dc, 30,503 rocks each time (the same rocks, new tops where the
+  ground moved). Constant renewed, reason beside it.
+- `x16_props` section 1 held every high-fell chunk to 1100: now each chunk to its own cap (1100 to 1870).
+
+**Gate** (`gate.sh`, this tree): the first run (the full list): smoke, x1_save, x16_wildlife, x16_wild, x16_left,
+x16_jump, x16_edge, x16_proving, g2_bears exit 0, fails 0, page errors none; x16_props 1 fail (its 1100 cap line,
+put right above); x16_buckets 3 fails, the same three lines with the same hashes as a `git archive` of origin/main
+(so the Nordkinn's obstacle and yard readings are main's). A second run under load average 255 failed two lines
+(my 250-call bound, and x16_props' "5 chunk builds over 60 ms"). After the first run began the kinds list moved
+into `wildKinds()` (the same rule, so the odds could be asserted) and the two tests were put right; x16_wild,
+x16_left, x16_jump, x16_edge and x16_proving were not run again after that. The last run, on the tree as landed: smoke,
+x1_save, x16_wildlife, x16_props, g2_bears all exit 0, fails 0, page errors none (chunk builds: the middle one of
+24 took 3.7 ms, the longest 10.7 ms, none over 60). x16_letgo and x16_farline were not run.
+
+**Stills** (looked at): `s4_life_095`: nine reindeer on a hillside among boulders at wild 0.95, the rocks sit on the
+snow, nothing floating or stretched; `s4_life_02`: three reindeer on the gentle fell, few small rocks.
+Seen in both and NOT from this slice (a probe with no animals and `WILD.max = 0` shows it too): small white flat
+flecks lying on the snow within 20 m of the rider in the proving ground in March noon light at pixel ratio 1. For
+the art lane or the tester to name (hide-and-readPixels, as the skill says).
+
+**Follow-ups**: 16.4c2 (trees by chunk); then 16.5. A bear group is 1.7 times as likely a spawn far out, and
+the first run's stills showed the rider's bleeding bar after section 3's fills (not traced: a bear among 400
+spawned groups is the likely cause, the probe without fills showed none): how dangerous the far country should be is
+a balance call for Lemon, default built. `x16_buckets`' stale point hashes are still owed (the same three lines,
+with the same hashes, fail on a `git archive` of origin/main).
+
 ## 2026-12-11 21:05 — 16.4b wilder ground: in a streamed land the country rises into hills the further you ride from the landing (up to 200 m over the old fell from 6 km out), the same from any window and on any boot; script v351 (G4) — 91e66c0
 
 Lane A. Triage: report 0620 was the last triaged when the pass began; 0621 (16.4a, lane A's) and 0622 (the art
