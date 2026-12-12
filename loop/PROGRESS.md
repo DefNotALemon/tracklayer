@@ -22,6 +22,41 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-12 09:55 — 16.4c2: trees by chunk; 16.4 done (G4) — e9dfec4
+
+Lane A. Triage: reports 0626 and 0627 read (the art lane's Gamvik and Dyfjord; their BUGs are ART.md's, none on
+lane A's systems or the base game). Last triaged report 625 -> 627. So the pass took the next unticked slice,
+16.4c2. It was found built in the tree: the 00:32 pass wrote it and its gate died on the harness's script-load
+flake (`x16_props` exit 13, `x16_ways` one FAIL in the same loaded run), and the 09:15 pass rebased it onto the
+Dyfjord landing and died after smoke. This pass gated it on the rebased tree and landed it; no code was changed.
+
+**Built** (tracklayer.js v355, block comment "trees by chunk"): `WOODS`, `treesBuild(c)` / `treesDrop(c)`, called
+from `propsBuild` / `propsDrop`. Where a streamed land's row has `woods`, a chunk's birches, pines and fallen logs
+come and go with the chunk, from the chunk's own seeded stream (the rocks' seed, salted: the rocks' draws are not
+touched). Density by `wildLife` k: a try's odds times (1 + 0.8 k), a chunk's caps times (1 + 0.6 k). Drawn as the
+Nordkinn's are (512 m cells, far geometry past the LOD distance, hidden past the tree distance); a tree's
+obstacle holds its cell, so sway, shed snow, felling, the winch and tree wells work. Tests' switch
+`WOODS.test(on)` hangs a test woods row on the proving ground. Nothing a player can reach: no land's row has
+woods until 17. The full notes are under the slice in EXPANSION.md.
+
+**Numbers** (`x16_woods.mjs`, 28 ok on the rebased tree): the Nordkinn's fingerprint (b5d9a790, 4079 yards after
+Dyfjord) and its 25560 birches, 14291 pines and 3405 log pieces main's to the bit; none in the proving ground
+as it ships; with the switch on 12543 birches, 10445 pines, 372 logs in the booted window, the same 12646 rocks;
+92% of trees on the grid's wood nodes; trees a km2 of land by wild band 361 / 598 / 641 (rule off 355 / 480 /
+416: 1.02 / 1.24 / 1.54 times); fullest chunk 1600 / 1360 / 38 at its cap; a chunk rebuilt, three moves east and
+back and a second boot the same trees to the bit; switch off leaves nothing; geometry count level over cycles.
+The slowest chunk's trees took 55 ms to make (rocks and trees together 115 ms) in the 00:30 run: not re-measured.
+
+**Gate (this pass, after the rebase onto 5d01090):** smoke, x1_save, x16_woods (28 ok), x16_ways (42 ok),
+x16_props (39 ok), x16_wild (24 ok): every one exit 0, 0 fails, page errors none. Two runs had the harness's
+script-load reset and reloaded by themselves. Stills looked at with vision (`tlloop/a_woods/g3/`, from the
+saddle at wild 0.34 and 0.86): pines and birches standing on the snow with their shadows, nothing floating.
+
+**Not done / to know:** the rest of the x16 family was not re-run on this tree (the change is behind a row field
+no shipped land has, and x16_woods holds the Nordkinn's trees and fingerprint). The chunk build time with trees
+(115 ms worst) is a hitch a rider would feel at a window move in a wooded land: worth spreading over frames
+when 17 gives a land woods. Seasons' `capsOf()` and SAR's forest search notes are in EXPANSION.md. Next: 16.5.
+
 ## 2026-12-12 00:30 — Art lane item 3 (Dyfjord): the hamlet stands on its road, which is its main street (G4-style, G8 art lane B) — f23c9d7
 - **What was wrong (W0 `03_dyfjord_air_day`, `art/i3d/before/`):** a shop and four houses in a ring at random angles, the Dyfjord road stopping in open snow 53 m from the site with a plowed lane the far terrain does not show; nothing at the water 100 m away.
 - **Built:**
