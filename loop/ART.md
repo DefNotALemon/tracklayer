@@ -143,7 +143,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      in), and the curtainsider's lay-by stands 90 m outside the gate, clear of the station. Test
      `scenarios/w3_village.mjs` (23 asserts + 20 stills; `VILLAGE=<id>` for the next one). Stills
      `~/.hermes/cache/scratch/tlloop/art/i3/` (`before/`, `tour_after/`, `after/`, `after_day_sheet.jpg`).
-   - [x] **Gamvik** (script v353, %HASH%). It was a shop and five houses in a ring at random angles round a road that
+   - [x] **Gamvik** (script v353, 99fc1a6). It was a shop and five houses in a ring at random angles round a road that
      passed between them. Now it lies along its shore the way the real one does: the road from Mehamn IS the shore
      street (in by the west half, 114 m, a rounded bend at the square, out by the east half, 102 m, toward the
      lighthouse), a 60 m quay street leaves the square for the water as a street of its own (a T, ending in a
