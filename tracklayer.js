@@ -294,6 +294,37 @@ function snowFieldGLSL() {
   return `float fdH1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
      float fdN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
        return mix(mix(fdH1(i), fdH1(i + vec2(1.0, 0.0)), f.x), mix(fdH1(i + vec2(0.0, 1.0)), fdH1(i + vec2(1.0, 1.0)), f.x), f.y); }
+     // The bare shore (art lane, ART.md 6a). Ground under about 1.5 m over the sea holds no snow, and on a flat bay
+     // head that is a hundred metres of it: drawn in one rock grey it lay on the snow like a dark card from the air,
+     // and the fine patch drew the same ground pale, so it changed tone as you rode up. Both draw this now, from the
+     // world position and the height over the sea alone: dark wet rock and weed under the high-water mark (which
+     // wanders), an ice foot above it, stones standing out of the ice and of the thin snow higher up, in stony
+     // patches and clean ones. fp is the pixel's footprint in metres: each scale eases to its mean before it can
+     // shimmer. Returns the colour and how much of the pixel is stone or wet rock (no snow sheen there).
+     // one stone to a cell, never over the cell's edge (so one tap finds it): 0 off it, 1 on its flat top, a 7 % rim
+     float shoreSt1(vec2 p, float cell, float pres) {
+       vec2 q = p / cell, i = floor(q), f = fract(q);
+       float r1 = fdH1(i + 3.7), r2 = fdH1(i + 37.3), r3 = fdH1(i + 71.9);
+       if (r3 > pres) return 0.0;
+       vec2 d = f - (0.32 + 0.36 * vec2(r1, r2)); d.x *= 0.8 + 0.5 * fract(r2 * 9.0);
+       return clamp((0.17 + 0.13 * fract(r1 * 13.0 + r2 * 7.0) - length(d)) / 0.07, 0.0, 1.0);
+     }
+     // where the wind and the tide keep the shingle bare: ragged patches a metre or three across in the crust
+     float shoreSn(vec2 p) { return fdN(p * 2.3) * 0.55 + fdN(p * 6.1 + 7.0) * 0.45; }
+     vec4 shoreCol(vec2 p, float h, float fp) {
+       float kp = 1.0 - smoothstep(0.05, 0.3, fp), kf = 1.0 - smoothstep(0.3, 1.6, fp), km = 1.0 - smoothstep(4.0, 16.0, fp);
+       float m1 = fdN(p * 0.085 + 3.1), m2 = fdN(p * 0.31 + 11.0);
+       float hh = h + (m1 - 0.5) * 0.4 * km;
+       float wet = 1.0 - smoothstep(0.22, 0.42, hh), foot = 1.0 - smoothstep(0.9, 1.5, hh);
+       float cover = clamp(mix(0.36, 0.24, foot) + ((m2 - 0.5) * 0.9 + (m1 - 0.5) * 0.3) * km, 0.0, 0.8), thr = 0.5 + (0.5 - cover) * 0.42;
+       float st = mix(cover, kf > 0.001 ? smoothstep(thr - 0.08, thr + 0.08, shoreSn(p)) : 0.0, kf);
+       float pb = mix(0.3, kp > 0.001 ? max(shoreSt1(p, 0.23, 0.75), shoreSt1(vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) + 13.0, 0.11, 0.6)) : 0.0, kp);   // pebbles in it
+       vec3 shingle = mix(vec3(0.165, 0.16, 0.165), mix(vec3(0.29, 0.28, 0.27), vec3(0.47, 0.47, 0.48), mix(0.4, fdN(p * 1.7 + 31.0), kf)), pb);
+       vec3 ice = mix(vec3(0.52, 0.64, 0.75), vec3(0.8, 0.86, 0.92), mix(0.5, fdN(p * 0.6 + 2.0) * 0.6 + m2 * 0.4, km));
+       vec3 c = mix(mix(vec3(0.93, 0.955, 1.0), ice, foot), shingle, st);
+       c = mix(c, mix(vec3(0.075, 0.08, 0.085), vec3(0.15, 0.115, 0.06), smoothstep(0.45, 0.75, m2)), wet);
+       return vec4(c, max(st, wet));
+     }
      // wind frame: x along the 0.8/0.6 axis, wandering by up to 140 m, plus the 20-35 m warp that frays the dune outlines
      vec2 fdW(vec2 p) {
        vec2 q = vec2(dot(p, vec2(0.8, 0.6)), dot(p, vec2(-0.6, 0.8)));
@@ -1076,6 +1107,11 @@ patchMat.onBeforeCompile = sh => {
       col = mix(col, earth * uTint, bare);
       float rock = (1.0 - smoothstep(0.03,0.14,vFresh)) * (1.0 - ice) * (1.0 - smoothstep(0.55,0.78,vSlopeY));
       col = mix(col, rockC, rock);
+      float shK = (1.0 - smoothstep(2.6, 4.2, vWP.y)) * (1.0 - ice) * (1.0 - bare);                    // the bare shore (shoreCol)
+      if (shK > 0.001) { float shM = shK * (1.0 - smoothstep(0.03, 0.14, vFresh + (fdN(vWP.xz * 0.2) - 0.5) * 0.08));
+        if (shM > 0.001) { float shFp = max(length(dFdx(vWP.xz)), length(dFdy(vWP.xz))); vec4 shC = shoreCol(vWP.xz, vWP.y, shFp); col = mix(col, shC.rgb, shM); rock = max(rock * (1.0 - shM), shM * max(shC.a, 0.4));
+          float shE = shM * (1.0 - smoothstep(0.04, 0.2, shFp)) * shC.a * (1.0 - shC.a) * 4.0;      /* close to: the crust's edge stands over the shingle (the same normal the track print tilts) */
+          if (shE > 0.01) { float s0 = shoreSn(vWP.xz); tlPrN += vec2(shoreSn(vWP.xz + vec2(0.05, 0.0)) - s0, shoreSn(vWP.xz + vec2(0.0, 0.05)) - s0) * (6.0 * shE); } } }
       vec2 cellp = floor(vWP.xz*9.0);
       float rnd = fract(sin(dot(cellp, vec2(12.9898,78.233)))*43758.5453);
       float tw = fract(rnd*37.0 + dot(normalize(vWP - cameraPosition), vec3(4.0,6.0,5.0)));
@@ -1761,8 +1797,8 @@ function buildFar() {
   mat.extensions = { derivatives: true };   // dFdx/dFdy for the snow field's pixel footprint (WebGL1 fallback)
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, farU, meltU, skyRefU);
-    sh.vertexShader = `uniform vec4 uPatch; uniform float uMeltK; uniform float uThin; uniform float uLakeThr[${NL}]; attribute vec3 aMelt; attribute float aMeltT; varying vec2 vWxz; varying float vBare; varying float vOpen; varying float vRockS; varying float vLake;\n` + sh.vertexShader.replace("#include <begin_vertex>", `
-      vec3 transformed = vec3(position); vWxz = position.xz; vBare = 0.0; vOpen = 0.0; vLake = aMelt.y > 0.5 ? 1.0 : 0.0;
+    sh.vertexShader = `uniform vec4 uPatch; uniform float uMeltK; uniform float uThin; uniform float uLakeThr[${NL}]; attribute vec3 aMelt; attribute float aMeltT; varying vec2 vWxz; varying float vBare; varying float vOpen; varying float vRockS; varying float vLake; varying vec2 vShore;\n` + sh.vertexShader.replace("#include <begin_vertex>", `
+      vec3 transformed = vec3(position); vWxz = position.xz; vBare = 0.0; vOpen = 0.0; vLake = aMelt.y > 0.5 ? 1.0 : 0.0; vShore = vec2(position.y, aMeltT < 0.0 ? 1.0 : 0.0);   // height over the sea, and 1 on a vertex under it
       vRockS = (aMeltT >= 0.0 && aMelt.y < 0.5) ? clamp(aMelt.x / 0.4, 0.0, 1.0) : 1.0;   // snow depth, land only (lakes/sea never show rock)
       if (uMeltK > 0.0 && aMeltT >= 0.0) {
         if (aMelt.y > 0.5) {                                  // lake ice: open water from the shore in
@@ -1782,7 +1818,7 @@ function buildFar() {
     // wind-driven idea at a coarser scale (swells ~90 m, drift ridges ~30 m along a wandering north-westerly,
     // ~10 m ripples close in) tilts the per-pixel normal only on snow-covered fell, fading out by ~3 km so it
     // never shimmers in the haze; the lee sides pick up a faint cold blue. Shading only: geometry and physics untouched.
-    sh.fragmentShader = "uniform vec3 uTint; uniform sampler2D uTrail; uniform vec2 uWO; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchF; varying vec2 vWxz; varying float vBare; varying float vOpen; varying float vRockS; varying float vLake;\n" + LAKE_GLSL +
+    sh.fragmentShader = "uniform vec3 uTint; uniform sampler2D uTrail; uniform vec2 uWO; uniform float uSpr; uniform float uWet; uniform vec3 uSkyRef; uniform float uSkyK; uniform vec3 uSunRef; uniform float uSunK; uniform vec3 uSunW; uniform vec3 uSunT; uniform float uMicroK; uniform float uMarchF; varying vec2 vWxz; varying float vBare; varying float vOpen; varying float vRockS; varying float vLake; varying vec2 vShore;\n" + LAKE_GLSL +
       snowFieldGLSL() +
       sh.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       float fdSh = 1.0;
@@ -1797,7 +1833,7 @@ function buildFar() {
           lkW = vLake * (1.0 - vOpen) * (1.0 - clamp(vBare * uSpr, 0.0, 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.88, 0.92, 0.975), vec3(0.47, 0.64, 0.77), lkB), lkW);
         }
-        float fdSnow = max(smoothstep(0.8, 0.9, vColor.r), lkW * (1.0 - lkB) * 0.12) * (1.0 - fdRock) * (1.0 - vOpen) * (1.0 - clamp(vBare * uSpr, 0.0, 1.0)) * (1.0 - 0.6 * uWet)
+        float fdSnow = max(smoothstep(0.8, 0.9, vColor.r), lkW * (1.0 - lkB) * 0.12) * (1.0 - fdRock) * (1.0 - shM) * (1.0 - vOpen) * (1.0 - clamp(vBare * uSpr, 0.0, 1.0)) * (1.0 - 0.6 * uWet)
           * (1.0 - smoothstep(1600.0, 3200.0, dist));
         if (fdSnow > 0.01) {
           float near = 1.0 - smoothstep(150.0, 450.0, dist);
@@ -1823,7 +1859,12 @@ function buildFar() {
       // rock through thin snow, per pixel: the interpolated depth plus 5-14 m noise blobs breaks the 8 m grid's
       // triangles into ragged scree patches (fdRock also keeps the drift relief and sky sheen off the rock)
       float fdRock = 1.0 - smoothstep(0.15, 0.45, vRockS + (fdN(vWxz * 0.07) * 0.6 + fdN(vWxz * 0.2) * 0.4 - 0.5) * 1.1);
+      float shK = (1.0 - smoothstep(2.6, 4.2, vShore.x)) * smoothstep(-1.5, -1.0, vShore.x) * (1.0 - vLake);                               // the bare shore (shoreCol): not the fell's rock
+      fdRock *= 1.0 - shK;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.26, 0.28), fdRock);
+      float shM = 0.0;
+      if (shK > 0.001) { shM = shK * (1.0 - smoothstep(0.03, 0.14, vRockS * 0.4 * (1.0 - vShore.y) + (fdN(vWxz * 0.2) - 0.5) * 0.08));
+        if (shM > 0.001) { vec4 shC = shoreCol(vWxz, vShore.x, max(length(dFdx(vWxz)), length(dFdy(vWxz)))); diffuseColor.rgb = mix(diffuseColor.rgb, shC.rgb, shM); fdRock = max(fdRock, shM * max(shC.a, 0.4)); } }
       float tr = texture2D(uTrail, (vWxz - uWO + ${HALF}.0) / ${WORLD}.0).r;
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76,0.82,0.9), tr);
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86,0.89,0.93), uWet * 0.7);

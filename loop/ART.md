@@ -171,6 +171,24 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    beach. Stills `64_shore_air_day` (W0: -3796,-628; since: -3364,668), `44_rd_gamvik_1_air_day`,
    `45_rd_gamvik_2_air_day`. Fixed = the shore has a dark rock/ice-foot band of varying width, the snow edge is
    irregular, nothing straight longer than 10 m at any water edge in the tour.
+   - [x] **6a. The bare shore band is a shore, and the same one near and far** (script v350; done first because
+     beta 0622 #3 called it a BUG on Mehamn: "large dark grey/purple blotches on the snow" either side of the bay
+     head). They were the tideline: ground under about 1.5 m over the sea holds no snow (`d *= sstep(0.5, 3.5, h)`
+     in the snow's depth), and the far terrain drew all of it in one rock grey, a hundred metres wide on a flat bay
+     head. The fine patch drew the same ground as pale packed snow (it only showed rock on steep ground), so the
+     flat changed from dark grey to near white 50 m ahead of the rider (80 of 255). Both now call `shoreCol`
+     (in `snowFieldGLSL`): crusted snow over an ice foot, ragged patches of dark shingle with pebbles swept bare in
+     it, dark wet rock and weed under the high-water mark; the crust's edge is raised close to; the far terrain's
+     painted drifts stop at the shore. Test `scenarios/w6_shore.mjs` (7 asserts + 12 stills; `PLACE="x,z"`):
+     luma spread of a 48 px block from 30 m up 0.2-1.1 -> 16-40, far against patch 80 -> 3 of 255 by day and
+     81 -> 4 by night, no brighter than open snow at night. Stills `~/.hermes/cache/scratch/tlloop/art/i6/`
+     (`before/`, `after5/`, `after5_sheet.jpg`, `tour_before|after/`).
+   - [ ] **6b. The water's edge itself.** Still there after 6a: the fine patch ends at the sea in a vertical wall
+     with a stair-stepped plan (`art/i6/after5/w6_air35_patch_day.jpg`: a quay-like lip, yellow-brown on its
+     face), the far terrain's waterline is the 8 m grid's (straight runs of 8-30 m), and the snow's edge against
+     the bare band is a ruler line where the 4 m depth grid is read bilinearly (same still, the diagonal across
+     the middle). Fixed = the patch slopes under the sea instead of ending in a wall, the snow's edge is broken by
+     noise of a few metres (the depth read, so the ride agrees), and tideline boulders are dark (item 8).
 7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
    herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
@@ -191,7 +209,8 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     and a barrier with a sign at each end.
 11. [ ] **From above, the snow is one pattern of big parallel dunes everywhere.** The same 20-40 m ripple with hard
     blue shadows covers town, fell, forest and shore alike (`04_mehamn_air_day`, `23_sandfjord_air_day`,
-    `65_openfell_air_day`); it reads as sand. At eye level it is fine. Fixed = drift size and direction vary with
+    `65_openfell_air_day`); it reads as sand. At eye level a level hollow in a drift's painted shadow reads as a
+    pale blue pond with a hard edge (beta 0622 #4, `w3_eye_in_day`, the road into Mehamn). Fixed = drift size and direction vary with
     exposure (strong on open fell, soft in forest and in the lee of houses, none on plowed ground), no straight
     stripe longer than ~60 m; eye-level stills not flatter (imgstats local contrast not below W0).
 12. [ ] **Lake ice looks like the snow beside it.** `63_lakeice_*` (-1636, 908): local contrast 0.75, nothing says
@@ -251,6 +270,14 @@ Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the
 camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
 plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
 the church street in `w2_church_air_day` belong to item 18.
+
+Beta 0622 (item 3, Mehamn): #3 (dark blotches from the air) was the bare shore band, fixed as 6a. #4 (the pale blue
+"pond" in front of the square in `w3_eye_in_*`) is not water and not a yard: it is the snow patch at (627, -3391),
+0.45 m of snow on level ground (probed by hiding scene nodes: the patch draws it), most likely the hard blue shadow of
+a painted drift: item 11's
+dune shading seen at eye level, so item 11's "at eye level it is fine" is wrong and its fix must be judged from the
+seat too. #5 (seven houses read sparse, drives short) stays with item 3: the next villages should use more of their
+lots, and Mehamn can take two or three more houses on the shore street when the kit is next touched. #6 is item 20.
 
 ### Not yet looked at (W0 took one pass; finish before trusting the ranking)
 - Sheets `s8` (towns2 in storm) and `s14` (nature at dusk, night, storm) were built but not looked at.
