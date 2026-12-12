@@ -158,7 +158,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      Left: the shore here is a 6 m bluff, so the sheds stand on its lip 10-12 m from the water with no way down
      (item 20 with 6b); the quay street ends at a turning place with nothing at the water; a house's attached
      garage has no drive of its own; snow stands 7 cm through the square's junction patch (`w1_roadfit`: 13.6 m²).
-   - [x] **Dyfjord** (script v354, %DYFHASH%). It was a shop and four houses in a ring, the road stopping dead 50 m
+   - [x] **Dyfjord** (script v354, f23c9d7). It was a shop and four houses in a ring, the road stopping dead 50 m
      short of them. Now the road from Kjøllefjord IS the hamlet's main street: in along the shore past the first
      houses (96 m), across the square in front of the shop, on for 78 m to a turning place among the last houses;
      an 84 m quay street leaves the square for the water as a street of its own (a T). Eight houses on lots either
