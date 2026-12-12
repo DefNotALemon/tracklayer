@@ -200,9 +200,26 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    Still `01_depot_air_day`, `02_garage_air_day`. Fixed = the plan follows the shoreline and the slope (REALISM.md
    RD3, the Kjøllefjord street plan), house sizes and set-backs vary, the quay front has sheds and racks. Big:
    split by street. Do after 3's first village so the village kit is reused.
-5. [ ] **The sea shows a regular grid to the horizon.** Every view with water has a moiré lattice (`64_shore_air_day`,
-   `01_depot_air_day`, `47_rd_dyfjord_1_air_day`, `66_quayedge_air_day`). Fixed = no repeat visible from 1.7 m or
-   35 m, day or dusk; `signstat`/FFT of the sea band has no peak at the tile period; frame time unchanged.
+5. [x] **The sea shows a regular grid to the horizon.** (script v360, %ART5HASH%; beta 0626 #4, 0629 #6, 0631 #2 BUG)
+   Every view with water had a checker (`64_shore_air_day`, `01_depot_air_day`, `66_quayedge_air_day`, every
+   `w6d_top_*`/`along_*`). Cause: the water's colour was multiplied by one product of two sines (18 m by 22 m squares,
+   the same to the horizon) and a 3.7 m stripe. Now `buildSea` (tracklayer.js) draws waves: nine trains from a 41 m
+   swell to 0.4 m ripples (`SEA_W`; five on the Low preset), lengths no multiple of each other, each with its own
+   heading and deep-water speed, its phase turned by two slow waves across it and by shared noise so crests bend,
+   split and come in groups. They tilt the surface normal (the light does the shading; the sun's and the moon's
+   road is glitter, not a white rounded bar); a train fades as it nears two pixels and goes into roughness, so far
+   water is calm; wind patches (slicks beside ruffled water) at 75 and 190 m; a storm steepens it (`seaU.uRuf`).
+   Test `scenarios/w5_sea.mjs` (9 asserts + 25 stills; `PERF=1`): a block of open water seen from 150 m and 60 m,
+   each row and column compared with itself moved along: strongest likeness 0.71 / 0.52 by day on main -> 0.19 /
+   0.18 (0.45 allowed). Cost: no draw call or texture; with water filling a 1920x1080 frame a plain render takes
+   about 0.6-0.8 ms more GPU (p10 1.8 -> 2.4-2.6 ms on the M1 Max), nothing measurable from the quay. Stills
+   `~/.hermes/cache/scratch/tlloop/art/i5/` (`before/`, `a3/`, `before_sheet.jpg`, `a3_sheet.jpg`,
+   `tour_before|after/`).
+   Left, seen in these stills and not the water's look: a thin dark line across the far end of the fjord where the
+   sea's plane ends short of the horizon (`w5_air35_day`, on main too); straight dark lines on the water by the quay
+   at night (`w5_near_night`: thin shadows of something over it, on main too); the quay's top is one flat untextured
+   slab (`w5_seat_day`); the water does not lighten or show the bottom in the shallows, and nothing breaks at the
+   shore (with 6b); the core of the sun's and the moon's road still clips to white through the bloom.
 6. [ ] **The shore is a flat slab with straight edges.** At the waterline the snow ends in a featureless flat sheet
    with ruler-straight and stair-stepped edges and a flat mauve-grey band beside it; no tideline rocks, ice foot or
    beach. Stills `64_shore_air_day` (W0: -3796,-628; since: -3364,668), `44_rd_gamvik_1_air_day`,
@@ -252,6 +269,13 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      patch arrives (it shifted by up to 8 m before); beta 0629 #3 (pale vertical streaks in the patch's face, its
      face 30 of 255 lighter than the far one) and #4 (every face a straight wall with level beds, no talus or
      gullies) are open, with 6b.
+   - [ ] **6e. BUG (beta 0631 #3), first for the next pass: the bluff's face from a metre off is cartoon paint.**
+     In the fine patch (`tlloop/w6d/w6d_seat_day.jpg`) the ground above the lip shows big soft dark blobs and the
+     face shows white snow in smooth dripping lobes; from 30 m and more the same face reads as bedded rock. Likely
+     cause: `cliffK` in the patch reads a slope taken from the 4 m grid, so the rock mask's edge is a soft band
+     metres wide on ground near 40 degrees, and the ledge snow (`led`, a 0.03 wide step) has no detail under a
+     metre. Fixed = at 1.7 m, 3 m from a face, the rock's edge is ragged at the scale of stones (no soft band wider
+     than 0.3 m), ledge snow lies in thin broken lines, and `w6c_bluff`'s far-against-near step holds.
 7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
    herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
@@ -361,6 +385,15 @@ Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the
 camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
 plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
 the church street in `w2_church_air_day` belong to item 18.
+
+Beta 0631 (item 6d, the coast): verified, the sawtooth is gone. #2 BUG (the sea's checker) was item 5 and was taken
+first: three reports running called it a BUG and it stood in every view with water, the quay's first screen
+included; fixed. #3 BUG (from a metre off the bluff's face the fine patch draws big soft dark blobs and white snow
+in dripping lobes, "cartoon paint"; `tlloop/w6d/w6d_seat_day.jpg`) is the patch's own face: FIRST for the next pass,
+as 6b's first part (the slope the patch's `cliffK` reads comes from the 4 m grid, so the mask's edge is a soft
+band metres wide; break it with noise at the pixel's scale and narrow the ledge snow's lobes). #4 (night snow
+reads cyan-green in `air_sea_night`) goes with item 9 (night grading). #5 (the moon's glitter a hard white oval)
+is answered by item 5's waves: the road is broken glitter now, its core still clips.
 
 Beta 0629 (item 6c, the bluff): verified, the white face with grey blobs is gone. #2 BUG (the lip and foot are a
 regular sawtooth from above) is 6d, fixed. #3 (pale vertical streaks in the fine patch's face in a regular rhythm; the

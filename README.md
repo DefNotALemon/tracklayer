@@ -419,7 +419,9 @@ jetty below the quay: walk down its gangway and out along the planks, and get in
 same way you get on the sled. Throttle, brake and steer work as they do on the sled: she climbs
 onto the plane over a few seconds and runs at about 19 mph, the outboard only turns her when
 it's pushing or she's moving, and holding the brake runs the prop astern (it stops her, then backs
-her). The fjords never freeze; the lakes do, and ice counts as land. Waves get up with the weather,
+her). The fjords never freeze; the lakes do, and ice counts as land. The water is drawn as waves: a
+long swell, wind chop and ripples that never repeat, slicks beside ruffled patches, the sun's and
+the moon's road broken into glitter, calm in the distance. Waves get up with the weather,
 and in a storm she pitches, slams and gets cold fast (an open boat is colder than the sled). She
 draws 32 cm: run her into the shallows or a rocky shore and she grounds (hard, and the hull dents),
 and the brake backs her off. Step out at the jetty, or onto any low bit of shore within a step of

@@ -2133,21 +2133,71 @@ function buildFar() {
   buildSea();
 }
 
-/* the sea: Kjøllefjorden, Laksefjorden and the Barents. Gulf Stream water, so it never freezes. */
+/* the sea: Kjøllefjorden, Laksefjorden and the Barents. Gulf Stream water, so it never freezes.
+   Its look (art lane, ART.md item 5). It was shaded by one product of two sines, an 18 m by 22 m checker to the
+   horizon, with 3.7 m stripes over it: a tablecloth from the quay, from a hill and from the air. It is waves now.
+   Nine wave trains (five on the Low preset) from a 41 m swell down to 0.4 m ripples (SEA_W: length, heading off the
+   prevailing wind, steepness),
+   each of a length that is no multiple of another's and each running its own way at its own deep-water speed. The
+   phase of every train wanders with slow noise of 4-8 of its own lengths, so crests bend, break off and come in
+   groups, and no stretch of water is like the next. The trains are never drawn as colour: they tilt the surface
+   normal, so the sun, the sky light and the sky's reflection shade them (the sun's and the moon's road on the water
+   break into glitter). A train fades as its length nears two pixels and what it took out of the picture goes into
+   the roughness instead, so far water is calm and satin, never moire. Wind patches (ruffled water beside slicks,
+   75 and 190 m across, drifting) scale the short trains and tint the water a little; a storm steepens everything
+   (seaU.uRuf, from GS.storm in the frame loop). Test: scenarios/w5_sea.mjs. */
 let sea = null;
-const seaU = { uTime: { value: 0 } };
+const seaU = { uTime: { value: 0 }, uRuf: { value: 1 } };
+/* length m, heading off the wind (degrees), steepness (slope amplitude), the two wander noises it reads (0-3: 2.7, 11, 47, 190 m) and how far each turns its phase (radians) */
+const SEA_W = [[41, 8, 0.028, 3, 5.2, 3, 0], [23, -19, 0.038, 3, -7.1, 2, 1.1], [13.1, 31, 0.05, 2, 4.6, 3, 6.3], [7.3, -11, 0.06, 2, -5.4, 3, -8.8],
+  [4.1, 43, 0.066, 1, 3.4, 2, 7.9], [2.3, -35, 0.07, 1, -4.9, 2, -9.7], [1.27, 19, 0.07, 0, 2.7, 1, 8.3], [0.71, -55, 0.064, 0, -3.9, 1, -10.9], [0.39, 66, 0.056, 0, 4.4, 1, 12.7]];
+const SEA_W_LOW = [41, 13.1, 4.1, 2.3, 1.27];   // the Low preset (phones) draws five of the trains, a little steeper
+function seaWavesGLSL(low) {
+  const f = v => { const s = (+v).toFixed(5); return s.indexOf(".") < 0 ? s + ".0" : s; }, w0 = Math.atan2(0.6, 0.8);   // the wind the snow's dunes lie to
+  let s = "", n = 0;
+  for (const [L, deg, st0, na, a, nb, b] of SEA_W) {
+    if (low && SEA_W_LOW.indexOf(L) < 0) { n++; continue; }
+    const st = st0 * (low ? 1.3 : 1), k = 2 * Math.PI / L, th = w0 + deg * Math.PI / 180, dx = Math.cos(th), dz = Math.sin(th), om = Math.sqrt(9.81 * k), short = L < 5;
+    // two slow waves across the train turn its phase (b1, b2 radians): crests wiggle, split and end, as if many trains of nearly its heading ran together
+    const t1 = th + (n % 2 ? -1 : 1) * 1.22, t2 = th - (n % 2 ? -1 : 1) * 0.7, q1 = k / 2.9, q2 = k / 6.3, b1 = 1.5, b2 = 1.9, sg = n % 2 ? -1 : 1;
+    const Q1 = [q1 * Math.cos(t1), q1 * Math.sin(t1)], Q2 = [q2 * Math.cos(t2), q2 * Math.sin(t2)];
+    s += `if (seaFp < ${f(0.45 * L)}) { float w = 1.0 - smoothstep(${f(0.18 * L)}, ${f(0.45 * L)}, seaFp), am = ${f(st)} * uRuf${short ? " * seaRf" : ""};
+        float m1 = dot(seaP, vec2(${f(Q1[0])}, ${f(Q1[1])})) + ${f(n * 1.7 + 0.4)} + uTime * ${f(om * 0.23)}, m2 = dot(seaP, vec2(${f(Q2[0])}, ${f(Q2[1])})) + ${f(n * 2.9 + 1.1)} - uTime * ${f(om * 0.13)};
+        float ph = dot(seaP, vec2(${f(k * dx)}, ${f(k * dz)})) - uTime * ${f(om)} + seaNz[${na}] * ${f(a)}${b ? ` + seaNz[${nb}] * ${f(b)}` : ""} + ${f(b1)} * sin(m1) + ${f(b2)} * sin(m2);
+        float gr = clamp(0.35 + 1.3 * (0.5 ${sg > 0 ? "+" : "-"} seaNz[${na}] * 1.6), 0.25, 1.7);
+        seaG += vec2(${f(dx)}, ${f(dz)}) * (am * gr * w * cos(ph));
+        seaVar += am * am * 0.5 * (1.0 - w * w); } else seaVar += ${f(st * st * 0.5)} * uRuf * uRuf${short ? " * seaRf * seaRf" : ""};
+      `;
+    n++;
+  }
+  return s;
+}
 function buildSea() {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1b3446, roughness: 0.32, metalness: 0.25 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0x1b3446, roughness: 0.3, metalness: 0.25 });
+  mat.extensions = { derivatives: true };   // dFdx/dFdy for the pixel's footprint on the water (WebGL1 fallback)
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, seaU);
     sh.vertexShader = "uniform float uTime; varying vec3 vSW;\n" + sh.vertexShader.replace("#include <begin_vertex>", `
       vec3 transformed = vec3(position);
       vSW = (modelMatrix * vec4(position, 1.0)).xyz;
       transformed.y += sin(vSW.x * 0.11 + uTime * 0.9) * 0.12 + sin(vSW.z * 0.07 - uTime * 0.7) * 0.1;`);
-    sh.fragmentShader = "uniform float uTime; varying vec3 vSW;\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-      float sw = sin(vSW.x * 0.35 + uTime * 1.3) * sin(vSW.z * 0.29 - uTime * 0.9);
-      float sw2 = sin(vSW.x * 1.7 - uTime * 2.1 + vSW.z * 0.6) * 0.5 + 0.5;
-      diffuseColor.rgb *= 0.9 + 0.2 * sw + 0.12 * sw2;`);
+    sh.fragmentShader = `uniform float uTime; uniform float uRuf; varying vec3 vSW;
+      float seaH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float seaN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(seaH(i), seaH(i + vec2(1.0, 0.0)), f.x), mix(seaH(i + vec2(0.0, 1.0)), seaH(i + vec2(1.0, 1.0)), f.x), f.y); }
+      ` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      vec2 seaP = vSW.xz, seaG = vec2(0.0);
+      float seaFp = max(length(dFdx(seaP)), length(dFdy(seaP))), seaVar = 0.0;
+      vec4 seaNz = vec4(seaFp < 1.3 ? seaN(seaP * 0.37 + uTime * vec2(0.05, -0.03)) : 0.5, seaFp < 5.0 ? seaN(seaP * 0.091 + 7.3 + uTime * vec2(-0.02, 0.016)) : 0.5,
+        seaN(seaP * 0.0213 + 19.1 + uTime * vec2(0.007, 0.004)), seaN(seaP * 0.00526 + 3.7 - uTime * vec2(0.002, 0.003))) - 0.5;
+      // wind patches: ruffled water (1) beside slicks (0)
+      float seaGu = seaN(seaP * 0.0133 + 41.0 + uTime * vec2(0.011, 0.006)) * 0.6 + (0.5 - seaNz[3]) * 0.4;
+      float seaRu = smoothstep(0.3, 0.68, seaGu), seaRf = mix(0.3, 1.25, seaRu);
+      ${seaWavesGLSL(GFX.low)}
+      diffuseColor.rgb *= 1.05 - 0.13 * seaRu;`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      normal = normalize(mat3(viewMatrix) * vec3(-seaG.x, 1.0, -seaG.y));
+      { float a0 = roughnessFactor * roughnessFactor; roughnessFactor = min(0.85, sqrt(sqrt(a0 * a0 + 2.0 * seaVar))); }`);
   };
   const geo = new THREE.PlaneGeometry(WORLD * 1.6, WORLD * 1.6, 96, 96);
   geo.rotateX(-Math.PI / 2);
@@ -20255,7 +20305,7 @@ function frame(t) {
   dogTick(dt);
   if (started && !SEASON.card) { updGame(dt, spd); TLX.tick(dt); } else if (!started && VZ.mesh && VZ.mesh.visible) VZ.mesh.visible = false;
   meltTick(dt); snsTick(dt);
-  updSky(); seaU.uTime.value += dt;
+  updSky(); seaU.uTime.value += dt; seaU.uRuf.value = 1 + 0.7 * (GS.storm || 0);
   updSpray(dt); updMuck(dt); updSparks(dt); updFlakes(dt); updChimSmoke(dt); updPending(dt); updWobble(dt); pineCull(dt); P.dumped = Math.max(0, P.dumped - dt);
   if (started) { updAudio(spd); markMap(); }
   flushSnow(); flushPrint();
