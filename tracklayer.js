@@ -196,6 +196,20 @@ function provingH(x, z, b) {
   if (k > 0) h += (vn(x / WILDG.s - 7.7, z / WILDG.s + 21.3) - 0.5) * WILDG.amp * k * sstep(0.3, 1, b);
   return Math.max(h, 0.6);
 }
+/* ---- Wilder life further out (16.4c1) ----
+   What stands and lives on a streamed land's ground thickens with the same number as its relief: wildLife(x, z) is
+   sstep(k0, 1, RG.wild), 0 round the landing and 1 in the far country, and 0 everywhere in a land that is not streamed
+   (the Nordkinn: nothing here changes at home).
+   Rocks (propsBuild): a try's odds of being kept are times (1 + rock * k) plus mid * k (the open fell between the
+   tideline and 160 m, nearly bare at the landing, gets boulders too), a kept rock is up to (1 + size * k) the size,
+   and a chunk's cap is times (1 + cap * k at the chunk's middle). Every try still draws all its numbers and the rule
+   reads position alone, so a chunk is the same rocks from any window and on any boot.
+   Animals (wildTick, wildSpawn), by k where the rider is: up to (1 + groups * k) times WILD.max groups alive round
+   him (6 at the landing, 10 far out; WILD.max = 0 still stops the spawner), herds (reindeer, lemmings: the kinds that
+   come more than two at a time) up to (1 + herd * k) the size, and the kinds with `wk` in WILD_KINDS (bear, moose)
+   drawn that much more often. WLIFE.off is the tests' switch. Trees by chunk are 16.4c2 (no streamed land has woods). */
+const WLIFE = { off: false, k0: 0.06, rock: 1.5, mid: 0.05, size: 0.35, cap: 0.7, groups: 0.7, herd: 0.6 };
+function wildLife(x, z) { return WLIFE.off || !RG.stream || !RG.wild ? 0 : sstep(WLIFE.k0, 1, RG.wild(x, z)); }
 // the proving ground's places: the landing and nothing else. SITES keeps its identity (it is handed out by reference),
 // so the Nordkinn's rows are taken out of it; the garage's record stays, placeless, for the readers that hold it.
 function provingSites() {
@@ -2252,13 +2266,13 @@ function propsBuild(cx, cz) {
     K.geo = paint(new THREE.IcosahedronGeometry(1, 0), (x, y, z, ny) => ny > 0.45 ? [0.9, 0.93, 0.98] : [0.32, 0.31, 0.33]); K.geo.computeVertexNormals();
     K.mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
   }
-  const c = { cx, cz, key, obs: [], im: null }, list = [];
-  for (let n = 0; n < K.tries && list.length < K.cap; n++) {
+  const c = { cx, cz, key, obs: [], im: null }, list = [], cap = Math.round(K.cap * (1 + WLIFE.cap * wildLife(cx * s + s / 2, cz * s + s / 2)));   /* 16.4c1: more of them further out */
+  for (let n = 0; n < K.tries && list.length < cap; n++) {
     const x = x0 + rnd() * w, z = z0 + rnd() * w, u = rnd(), sz = 0.6 + Math.pow(rnd(), 2) * 2.6, r = [rnd(), rnd(), rnd(), rnd(), rnd()];
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
-    const h = groundAt(x, z), want = h > 160 ? 0.22 : h < 6 ? 0.45 : 0.03;
+    const h = groundAt(x, z), k = wildLife(x, z), base = h > 160 ? 0.22 : h < 6 ? 0.45 : 0.03, want = k > 0 ? Math.min(0.9, base * (1 + WLIFE.rock * k) + WLIFE.mid * k) : base;
     if (u > want || nearSite(x, z, 24)) continue;
-    list.push([x, z, sz, r]);
+    list.push([x, z, k > 0 ? sz * (1 + WLIFE.size * k) : sz, r]);
   }
   if (list.length) {
     const g = K.geo.clone(), im = new THREE.InstancedMesh(g, K.mat, list.length);
@@ -14671,7 +14685,9 @@ function quadPose(q, dt, v, graze, gz) {
 }
 
 const WILD = { groups: [], free: {}, spawnT: 0, max: 6, hitT: 0, hurt: 0, msgT: -99 };
-const WILD_KINDS = [{ k: "reindeer", w: 0.34, n: [3, 6] }, { k: "moose", w: 0.16, n: [1, 2] }, { k: "fox", w: 0.14, n: [1, 1] }, { k: "hare", w: 0.13, n: [1, 2] }, { k: "lemming", w: 0.12, n: [4, 8] }, { k: "ermine", w: 0.1, n: [1, 1] }, { k: "bear", w: 0.11, n: [1, 2] }];
+const WILD_KINDS = [{ k: "reindeer", w: 0.34, n: [3, 6] }, { k: "moose", w: 0.16, n: [1, 2], wk: 0.5 }, { k: "fox", w: 0.14, n: [1, 1] }, { k: "hare", w: 0.13, n: [1, 2] }, { k: "lemming", w: 0.12, n: [4, 8] }, { k: "ermine", w: 0.1, n: [1, 1] }, { k: "bear", w: 0.11, n: [1, 2], wk: 1 }];
+function wildMax(x, z) { return Math.round(WILD.max * (1 + WLIFE.groups * wildLife(x, z))); }   /* 16.4c1: more groups alive round a rider in the far country */
+function wildKinds(k) { return k > 0 ? WILD_KINDS.map(o => o.wk ? Object.assign({}, o, { w: o.w * (1 + o.wk * k) }) : o) : WILD_KINDS; }   /* and the kinds with `wk` drawn more often there */
 const BEAR_KILL = 22;                          // m/s (~49 mph): hit a grizzly this fast or faster and it doesn't get up
 function wildRig(kind, variant) { const f = WILD.free[kind + ":" + (variant || "")], q = f && f.length ? f.pop() : quadMake(kind, variant); q.g.visible = true; q.g.scale.setScalar(1); q.dead = 0; q.deadK = 0; q.dive = 0; q.lunge = 0; q.g.rotation.z = 0; return q; }
 function wildFree(q) { q.g.visible = false; const k = q.kind + ":" + q.variant; (WILD.free[k] || (WILD.free[k] = [])).push(q); }
@@ -14683,7 +14699,8 @@ function wildSpawn(px, pz) {
     if (!wildOk(x, z, 4) || slopeAt(x, z, 4) > 0.45) continue;
     if (SITES.some(s => s.x !== undefined && Math.hypot(s.x - x, s.z - z) < (s.type === "depot" ? TOWN_R + 60 : 110))) continue;
     if (WILD.groups.some(g => Math.hypot(g.x - x, g.z - z) < 200)) continue;
-    const K = wpick(WILD_KINDS), n = K.n[0] + Math.floor(Math.random() * (K.n[1] - K.n[0] + 1));
+    const wk = wildLife(px, pz), K = wpick(wildKinds(wk));   /* 16.4c1 */
+    let n = K.n[0] + Math.floor(Math.random() * (K.n[1] - K.n[0] + 1)); if (wk > 0 && K.n[1] > 2) n = Math.round(n * (1 + WLIFE.herd * wk));
     const G = { kind: K.k, sp: QSP[K.k], x, z, yaw: Math.random() * 6.283, state: "graze", t: 4 + Math.random() * 10, v: 0, m: [] };
     for (let i = 0; i < n; i++) {
       const q = wildRig(K.k), ang = Math.random() * 6.283, rr = i ? (1.5 + Math.random() * 2.5) * Math.sqrt(n) * G.sp.len : 0;
@@ -14899,7 +14916,7 @@ function wildTick(dt) {
   if ((WILD.spawnT -= dt) <= 0) {
     WILD.spawnT = 1.5;
     for (const G of WILD.groups.slice()) if (Math.hypot(G.x - mx, G.z - mz) > 900) { for (const q of G.m) wildFree(q); WILD.groups.splice(WILD.groups.indexOf(G), 1); }
-    if (WILD.groups.length < WILD.max) wildSpawn(mx, mz);
+    if (WILD.groups.length < wildMax(mx, mz)) wildSpawn(mx, mz);
   }
   const cx = camera.position.x, cz = camera.position.z, hide = showroomOn();
   WILD.hitT -= dt;

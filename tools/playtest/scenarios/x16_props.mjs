@@ -21,7 +21,7 @@ const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS, ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, sec = n => !ONLY || ONLY.test(String(n));
 const FPW = { hg: "8dd61b31", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4025 };
-const HOME = { rocks: 30503, hash: "45a0fd8f" };   // the Nordkinn's rock obstacles on main before this slice (BASE=1)
+const HOME = { rocks: 30503, hash: "9ab025dc" };   // the Nordkinn's rock obstacles on main (BASE=1). 45a0fd8f until Mehamn moved onto its bay (cbab6df): the same 30503 rocks, the tops of those by its re-aimed roads on new ground
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -91,7 +91,10 @@ if (sec(1)) {
   const per = Object.entries(C0).map(([k, v]) => k + "=" + v.split(":")[0]).join(" ");
   console.log("     rocks by chunk: " + per);
   const sea = Object.entries(C0).filter(([k]) => +k.split(",")[0] <= -3).reduce((s, [, v]) => s + +v.split(":")[0], 0), fell = Object.entries(C0).filter(([k]) => +k.split(",")[0] === 0).map(([, v]) => +v.split(":")[0]);
-  ok(sea === 0 && fell.every(n => n > 600 && n <= 1100), `1 none in the column out at sea (${sea}); a chunk of the high fell holds ${Math.min(...fell)}-${Math.max(...fell)} (the cap is 1100)`);
+  // since 16.4c1 a chunk's cap grows with wild at its middle (1100 at the landing, 1870 in the far country)
+  const caps = await J("(() => { const o = {}; for (const c of PROPS.chunks.values()) o[c.key] = Math.round(PROPS.cap * (1 + WLIFE.cap * wildLife(c.cx * PROPS.step + PROPS.step / 2, c.cz * PROPS.step + PROPS.step / 2))); return o; })()");
+  const over = Object.entries(C0).filter(([k, v]) => +v.split(":")[0] > caps[k]).length, capHi = Math.max(...Object.values(caps));
+  ok(sea === 0 && fell.every(n => n > 600) && over === 0 && capHi <= 1870, `1 none in the column out at sea (${sea}); a chunk of the high fell holds ${Math.min(...fell)}-${Math.max(...fell)}; none over its own cap (${over}; the caps run 1100 to ${capHi})`);
   // a rock stands clear of the snow, is solid, and the landing is clear
   const q = await J(`(() => { let low = 0, n = 0, hit = 0, near = 1e9; for (const c of PROPS.chunks.values()) for (let i = 0; i < c.obs.length; i += 37) { const o = c.obs[i]; n++; if (o.top - surf(o.x, o.z) < 0.5) low++; const h = obNear(o.x, o.z, 0.5); if (h) hit++; }
     for (const c of PROPS.chunks.values()) for (const o of c.obs) near = Math.min(near, Math.hypot(o.x - depot.x, o.z - depot.z));
