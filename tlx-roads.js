@@ -354,7 +354,14 @@ function build(W) {
     // the quay street to the water (one road only: the first)
     const planned = (p, V) => { let pts = [];
       if (p.in && p.in.arm) pts = p.in.arm.pts.map(q => q.slice()).reverse();
+      const c = pts.length - 1;                                        /* the square, when the road came in by a street */
       if (p.out && p.out.arm) pts = pts.concat(p.out.arm.pts.slice(pts.length ? 1 : 0).map(q => q.slice()));
+      /* a road THROUGH the village (Gamvik: in by one half of the shore street, out by the other) bends at the square
+         when the halves are not in line: the corner is rounded over 12 m either side, not a kink in the asphalt */
+      if (p.in && p.in.arm && p.out && p.out.arm && c >= 2 && pts.length - 1 - c >= 2) { const a = pts[c - 2], m = pts[c], b = pts[c + 2];
+        const cr = ((m[0] - a[0]) * (b[1] - m[1]) - (m[1] - a[1]) * (b[0] - m[0])) / 144;
+        if (Math.abs(cr) > 0.1) for (const [k, t] of [[c - 1, 0.25], [c, 0.5], [c + 1, 0.75]]) pts[k] = [(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * m[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * m[1] + t * t * b[1]];
+        V.thru = pts[c].slice(); }   /* where the road now crosses the square: the quay street leaves from here (tracklayer.js villageDrives) */
       else if (!p.out && pts.length && V.arms.quay && V.arms.quay.len >= 12 && (!V.quayBy || V.quayBy === r.id)) { V.quayBy = r.id; pts = pts.concat(V.arms.quay.pts.slice(1).map(q => q.slice())); }
       if (pts.length > 1) segs.push({ street: true, plan: p.site.id, pts }); return pts.length > 1; };
     for (let i = 0; i < stops.length; i++) {

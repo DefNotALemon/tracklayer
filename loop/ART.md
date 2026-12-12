@@ -143,9 +143,23 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      in), and the curtainsider's lay-by stands 90 m outside the gate, clear of the station. Test
      `scenarios/w3_village.mjs` (23 asserts + 20 stills; `VILLAGE=<id>` for the next one). Stills
      `~/.hermes/cache/scratch/tlloop/art/i3/` (`before/`, `tour_after/`, `after/`, `after_day_sheet.jpg`).
-   - [ ] Gamvik (2255, -3362; sea 110 m north: the road should run along the shore), Dyfjord (-2250, -2050), Lebesby
-     (-3050, 1450), Skjånes (3450, 650), Ifjord (-2388, 3477). Stills `05_gamvik_air_day`, `03_dyfjord_air_day`,
-     `06_skjanes_air_day`, `07_lebesby_air_day`, `21_ifjord_air_day`. Fixed per village = from the air a street
+   - [x] **Gamvik** (script v353, %HASH%). It was a shop and five houses in a ring at random angles round a road that
+     passed between them. Now it lies along its shore the way the real one does: the road from Mehamn IS the shore
+     street (in by the west half, 114 m, a rounded bend at the square, out by the east half, 102 m, toward the
+     lighthouse), a 60 m quay street leaves the square for the water as a street of its own (a T, ending in a
+     turning place 30 m from the edge), seven houses stand on lots either side with the door to the street and a
+     drive each, three boat sheds and two cod racks stand along the bluff, five lamps on the shoulder. The site
+     point and the shop did not move. New in the plan kit: `west` (the shore street's other half: a village the
+     road runs THROUGH), `sq` (the square stood off the site so no street crosses the shop), `shoreTo`/`westTo` (a
+     half of the shore street heads for where the road already lay: the road outside the village stays within
+     11 m of its old line, and only over 55 m at the causeway bend and the last 30 m before the gate),
+     `inland: 0`. Test `VILLAGE=gamvik w3_village` (18 asserts + 10 stills a condition). Stills
+     `~/.hermes/cache/scratch/tlloop/art/i3g/` (`before/`, `tour_after/`, `after2/`, `after2_sheet.jpg`).
+     Left: the shore here is a 6 m bluff, so the sheds stand on its lip 10-12 m from the water with no way down
+     (item 20 with 6b); the quay street ends at a turning place with nothing at the water; a house's attached
+     garage has no drive of its own; snow stands 7 cm through the square's junction patch (`w1_roadfit`: 13.6 m²).
+   - [ ] Dyfjord (-2250, -2050), Lebesby (-3050, 1450), Skjånes (3450, 650), Ifjord (-2388, 3477). Stills
+     `03_dyfjord_air_day`, `06_skjanes_air_day`, `07_lebesby_air_day`, `21_ifjord_air_day`. Fixed per village = from the air a street
      with drives joins every house to the road, the houses stand within 150 m of the shore with a quay or sheds at
      the water, drifts sit against walls instead of over doors. REALISM.md RD plan (RD6) has each village's notes.
    How to do the next one (learnt on Mehamn): give the site row `plan: { inland, shore, toward }` (and `pin: true`
@@ -155,7 +169,11 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    drive needs 11.5 m from the street's centre line to hold its mouth (the kit lengthens a shorter one into the
    house), and its corner radius must stay above 3.6 m (the bank's reach) or the bank folds over itself. A site that
    moves re-aims every road that passes it: pin the neighbour's way out with `aim` in ROADS.routes when a far
-   junction flips (the wind farm's did), and dump the routes before and after (`x3_roaddump_probe`). The Nordkinn's
+   junction flips (the wind farm's did), and dump the routes before and after (`x3_roaddump_probe`). A village
+   the road runs through (learnt on Gamvik): aim the two halves of the shore street (`westTo`, `shoreTo`) at points
+   of the OLD road about 100 m either side, or the route search re-lays a kilometre of road for a 60 m change of
+   gate (it moved up to 107 m before the halves were aimed); then check `sq` against the shop's box (x -14.5..-7.5,
+   z -4..4 from the site) for every street's line with 7.5 m to spare. The Nordkinn's
    fingerprint (ground hash, site sum, yards) is written in 33 scenario files: `sed` all of them. Tests that held
    Mehamn's old geometry and were updated with a reason in place: `x14_ferrypax` (lane sample), `x14_ship` (her
    heading out), `xH_houses` (the village picker's radius).
@@ -189,6 +207,8 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      the bare band is a ruler line where the 4 m depth grid is read bilinearly (same still, the diagonal across
      the middle). Fixed = the patch slopes under the sea instead of ending in a wall, the snow's edge is broken by
      noise of a few metres (the depth read, so the ride agrees), and tideline boulders are dark (item 8).
+     Also (beta 0623 #5): from 35 m up the shingle reads as busy salt-and-pepper speckle; its pebble scale should
+     ease to the mean sooner as the pixel's footprint grows.
 7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
    herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
@@ -270,6 +290,10 @@ Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the
 camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
 plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
 the church street in `w2_church_air_day` belong to item 18.
+
+Beta 0623 (item 6a, the shore): verified, no BUG. #4 (the stepped cliff with a bright lip at the water, no wet band)
+is 6b. #5 (from 35 m up the shingle is a busy salt-and-pepper speckle, luma std 34-43) is added to 6b: ease the pebble
+scale out sooner with the pixel footprint.
 
 Beta 0622 (item 3, Mehamn): #3 (dark blotches from the air) was the bare shore band, fixed as 6a. #4 (the pale blue
 "pond" in front of the square in `w3_eye_in_*`) is not water and not a yard: it is the snow patch at (627, -3391),

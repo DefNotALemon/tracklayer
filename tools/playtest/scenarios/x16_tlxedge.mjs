@@ -22,7 +22,7 @@ import fs from "node:fs";
 import { boot, ev, sleep, done } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
-const FPW = { hg: "8dd61b31", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -99691.685, depot: [-1300, -385], yards: 4025 };
+const FPW = { hg: "33b5a760", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -99691.685, depot: [-1300, -385], yards: 4053 };
 const WANT = {"roads":[6,25,4300,25585,"bd7c7029"],"stretch":[51,6473,"9a910974",0],"near":"70db486c","trails":[7,1007,"d140327d"],"runs":[[5393,2903,3781],6105,"2af79609"],"lights":"2b34d6ff","sea":[512,42019,"9f03a1e4",668,"edbbbb85",[131328,0,262143,-1,-1,115884,130491]],"docks":[4,"855b17b9"],"posts":[[2717.3,-3524.7],[2339.6,1434.8],[2200.2,-3312],[-1372.9,-352.9],[652.5,-3071.7],[-554.8,-786.2],[1188.7,-1397.7],[-1448.6,-1204.2]],"raid":[74,800,"9647e3e0",[[527,-928],[1749,1509],[34,-880]]],"rig":[["kj",-1104.45,-391.89],["lb",-2937.79,1344.1],["mh",326.94,-2788.48]],"paint":[{"m":85,"l":6275,"a":4},12732,"939d33c4",{"m":85,"l":6275,"a":0},"858b9ec6"]};   // main, two runs
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };

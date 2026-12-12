@@ -825,6 +825,12 @@ hillside and banked up over the dips, so it sits level from side to side and kee
 grade, with snowy banks easing back to the natural slope either side. Each village has plowed
 streets from the road's end to every door.
 
+**Gamvik** lies along its shore now, not in a ring round the road. The road from Mehamn is the village's
+shore street: it comes in past the first houses, bends at the square by the shop and runs on toward the
+Slettnes lighthouse. A short quay street leaves the square for the water. Seven houses stand on lots
+either side of the street with their doors to it, each with its own short drive of packed snow, the boat
+sheds and cod racks stand along the edge above the sea, and lamps stand on the shoulder.
+
 **Mehamn** is a fishing village on its bay now, not a ring of houses on the open plain 430 m from the
 water. The road from Kjøllefjord comes in past the fuel station and the last house, crosses the square
 in front of the shop and runs on down the quay street to end at the ferry landing; the Gamvik road
