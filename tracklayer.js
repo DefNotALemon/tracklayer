@@ -1497,6 +1497,7 @@ function windowRasters(dcx, dcz) {                                       // the 
 }
 function windowCharts() {                                                // the chart's paper and routes dropped, a melt under way swept again
   CT.rm0 = null; CT.routes = {}; CT.baseKey = ""; CT.gen = (CT.gen || 0) + 1;
+  TABLET.plain = null; TABLET.paperT = -1e9;                               /* the apps' paper is a picture of the square too: it stayed the old window's, drawn at the new one's place (found in 16.5b). Made again when a chart is next drawn */
   if (MELT.kq > 0) { MELT.route = {}; MELT.ovOn = false; MELT.sweep = meltSweep(MELT.kq); }
   MELT.moved = true;
 }
@@ -1810,8 +1811,136 @@ function edgeTick() {
   if (!EDGE.warned) { EDGE.warned = true; EDGE.warns++; edgeWarn(a); }
   if (a.d < EDGE.turn) edgeTurn(a);
 }
+/* ---- the chart of a streamed land (16.5b) ----
+   At home the chart is the whole Nordkinn, surveyed long ago. A streamed land's chart is the rider's own: a blank
+   sheet as wide as the land (RG.extent each way from (0, 0)) that fills in where he has been. The land is cut in
+   CHART.cell m squares (256: 64 x 64 of them in the proving ground); every 20th frame the squares whose middle is
+   within CHART.r m (900) of the rider are marked seen. CHART.seen[land id] is a byte a square; the save holds one
+   string a land that has any (`chart`, bits packed and base64: 684 characters for the proving ground), so a land's
+   chart is still his when he comes back to it, and a land this build does not know keeps its string (CHART.kept).
+   What a view draws (chartView, from tabView, so the Map, the dash tablet, the radar, the plotter and the job cards
+   all get it): the sea-blue it always cleared to, the blank sheet over the land's square, then the SHEET, then the
+   window's own paper inside the squares he has seen, then the edge of the mapped land (16.4a's line) dashed.
+   The sheet is one canvas for the whole land at CHART.px m a pixel (8: 2048 px for the proving ground), drawn a
+   seen square at a time from RG.beyond, the land's height anywhere (the far line's function, 16.3b2b2): sea, shore,
+   25 m contours with every fourth heavier. It is what shows of a seen square that the window has left behind; inside
+   the window the fine paper (4 m a pixel, with the birch, the lakes and his trails) lies over it. chartTick draws
+   queued squares for 2.5 ms a frame (8 with the tablet open); after a boot every saved square is queued again.
+   The Nordkinn (not streamed) never comes here: tabView's own lines draw its chart as they did, nothing is saved.
+   CHART.off is the tests' switch (every square reads as seen, nothing new is marked). */
+const CHART = { cell: 256, r: 900, px: 8, blank: "#d9d2bf", seen: {}, kept: {}, sheet: null, q: [], t: 0, t0: 0, off: false, n: 0, cells: 0, ms: 0, h: null, img: null };
+function chartN(R) { return Math.ceil(2 * (R || RG).extent / CHART.cell); }
+function chartBits() {
+  if (!RG.stream) return null;
+  const n = chartN(); let b = CHART.seen[RG.id];
+  if (!b || b.length !== n * n) b = CHART.seen[RG.id] = new Uint8Array(n * n);
+  return b;
+}
+function chartSeen(x, z) {
+  if (!RG.stream || CHART.off) return true;
+  const n = chartN(), i = Math.floor((x + RG.extent) / CHART.cell), j = Math.floor((z + RG.extent) / CHART.cell);
+  return i >= 0 && j >= 0 && i < n && j < n && chartBits()[j * n + i] === 1;
+}
+function chartSee(x, z) {
+  const b = chartBits(); if (!b || CHART.off) return 0;
+  const n = chartN(), c = CHART.cell, e = RG.extent, r = CHART.r, lo = v => Math.max(0, Math.floor((v - r + e) / c)), hi = v => Math.min(n - 1, Math.floor((v + r + e) / c));
+  let k = 0;
+  for (let j = lo(z); j <= hi(z); j++) for (let i = lo(x); i <= hi(x); i++) {
+    if (b[j * n + i] || Math.hypot((i + 0.5) * c - e - x, (j + 0.5) * c - e - z) > r) continue;
+    b[j * n + i] = 1; CHART.q.push(j * n + i); k++;
+  }
+  CHART.n += k; return k;
+}
+function chartSheet() {
+  let s = CHART.sheet; const S = Math.round(2 * RG.extent / CHART.px);
+  if (!s || s.width !== S || s.rg !== RG.id) {
+    s = CHART.sheet = Object.assign(document.createElement("canvas"), { width: S, height: S }); s.rg = RG.id;
+    CHART.q.length = 0; const b = chartBits(); for (let k = 0; k < b.length; k++) if (b[k]) CHART.q.push(k);
+  }
+  return s;
+}
+function chartCell(k) {                                                  // one seen square onto the sheet, from the land's own height function
+  const s = chartSheet(), n = chartN(), px = CHART.px, m = CHART.cell / px, m1 = m + 1, e = RG.extent, H = RG.beyond, i0 = (k % n) * m, j0 = ((k / n) | 0) * m;
+  const h = CHART.h && CHART.h.length === m1 * m1 ? CHART.h : (CHART.h = new Float32Array(m1 * m1));
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) h[j * m1 + i] = H((i0 + i + 0.5) * px - e, (j0 + j + 0.5) * px - e);
+  const g = s.getContext("2d"), img = CHART.img && CHART.img.width === m ? CHART.img : (CHART.img = g.createImageData(m, m)), D = img.data;
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+    const a = h[j * m1 + i], b = h[j * m1 + i + 1], d = h[j * m1 + m1 + i], o = (j * m + i) * 4;
+    let r, gg, bb;
+    if (a <= 0) { const dp = clamp(-a / 70, 0, 1); r = 46 - 9 * dp; gg = 75 - 11 * dp; bb = 99 - 10 * dp; }
+    else if (b <= 0 || d <= 0) { r = 22; gg = 40; bb = 58; }
+    else {
+      r = 237; gg = 230; bb = 211;
+      const la = Math.floor(a / 25), lb = Math.floor(b / 25), ld = Math.floor(d / 25);
+      if (la !== lb || la !== ld) { if (Math.max(la, lb, ld) % 4 === 0) { r = 143; gg = 90; bb = 52; } else { r = 199; gg = 157; bb = 120; } }
+    }
+    D[o] = r; D[o + 1] = gg; D[o + 2] = bb; D[o + 3] = 255;
+  }
+  g.putImageData(img, i0, j0); CHART.cells++;
+}
+function chartTick() {
+  if (!RG.stream || CHART.off || !RG.beyond) return;
+  if (!CHART.t0 || ++CHART.t >= 20) { CHART.t = 0; CHART.t0 = 1; const w = FOOT.on ? FOOT : P; chartSee(w.x, w.z); }
+  if (!CHART.sheet || CHART.sheet.rg !== RG.id) chartSheet();
+  if (CHART.q.length) { const t0 = performance.now(), lim = TABLET.open ? 8 : 2.5; do chartCell(CHART.q.pop()); while (CHART.q.length && performance.now() - t0 < lim); CHART.ms = performance.now() - t0; }
+}
+function chartDump() {
+  const o = Object.assign({}, CHART.kept); let any = Object.keys(o).length > 0;
+  for (const id in CHART.seen) {
+    const b = CHART.seen[id]; let s = "", on = false;
+    for (let k = 0; k < b.length; k += 8) { let v = 0; for (let q = 0; q < 8 && k + q < b.length; q++) if (b[k + q]) v |= 1 << q; if (v) on = true; s += String.fromCharCode(v); }
+    if (on) { o[id] = btoa(s); any = true; }
+  }
+  return any ? o : undefined;
+}
+function chartLoad(d) {
+  CHART.seen = {}; CHART.kept = {}; CHART.sheet = null; CHART.q.length = 0; CHART.t0 = 0;
+  if (!d || typeof d !== "object" || Array.isArray(d)) return;
+  for (const id of Object.keys(d)) {
+    if (typeof d[id] !== "string" || d[id].length > 100000) continue;
+    const R = Object.prototype.hasOwnProperty.call(REGIONS, id) ? REGIONS[id] : null;
+    if (!R) { CHART.kept[id] = d[id]; continue; }                         /* a land a newer build knows: its chart is kept as it came */
+    if (!R.stream) continue;
+    try {
+      const s = atob(d[id]), n = chartN(R); if (s.length !== Math.ceil(n * n / 8)) continue;
+      const b = new Uint8Array(n * n); for (let k = 0; k < n * n; k++) b[k] = (s.charCodeAt(k >> 3) >> (k & 7)) & 1;
+      CHART.seen[id] = b;
+    } catch (e) { }
+  }
+}
+/* a view of a streamed land's chart: see the block comment above. (ax, az, aw) is a square picture's place in the world */
+function chartView(g, W, H, x0, z0, sx, sz) {
+  const e = RG.extent, X = x => (x - x0) / sx * W, Z = z => (z - z0) / sz * H;
+  const part = (img, ax, az, aw) => {
+    const xa = Math.max(x0, ax), xb = Math.min(x0 + sx, ax + aw), za = Math.max(z0, az), zb = Math.min(z0 + sz, az + aw), k = img.width / aw;
+    if (xb > xa && zb > za) g.drawImage(img, (xa - ax) * k, (za - az) * k, (xb - xa) * k, (zb - za) * k, X(xa), Z(za), X(xb) - X(xa), Z(zb) - Z(za));
+  };
+  { const xa = Math.max(0, X(-e)), xb = Math.min(W, X(e)), za = Math.max(0, Z(-e)), zb = Math.min(H, Z(e)); if (xb > xa && zb > za) { g.fillStyle = CHART.blank; g.fillRect(xa, za, xb - xa, zb - za); } }
+  g.imageSmoothingEnabled = true;
+  if (CHART.off) { const p = tabPaper(); if (p) part(p, WO.x - HALF, WO.z - HALF, WORLD); }
+  else {
+    part(chartSheet(), -e, -e, 2 * e);
+    const p = tabPaper(), b = chartBits(), n = chartN(), c = CHART.cell;
+    if (p) {
+      const i0 = Math.max(0, Math.floor((Math.max(x0, WO.x - HALF) + e) / c)), i1 = Math.min(n - 1, Math.ceil((Math.min(x0 + sx, WO.x + HALF) + e) / c) - 1);
+      const j0 = Math.max(0, Math.floor((Math.max(z0, WO.z - HALF) + e) / c)), j1 = Math.min(n - 1, Math.ceil((Math.min(z0 + sz, WO.z + HALF) + e) / c) - 1);
+      let any = false; g.save(); g.beginPath();
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        if (!b[j * n + i]) continue;
+        let i2 = i; while (i2 < i1 && b[j * n + i2 + 1]) i2++;               // a run of seen squares along the row is one rectangle
+        const xa = X(i * c - e), za = Z(j * c - e); g.rect(xa - 0.5, za - 0.5, X((i2 + 1) * c - e) - xa + 1, Z((j + 1) * c - e) - za + 1); any = true; i = i2;
+      }
+      if (any) { g.clip(); part(p, WO.x - HALF, WO.z - HALF, WORLD); }
+      g.restore();
+    }
+  }
+  g.save(); g.strokeStyle = "rgba(140,58,28,.85)"; g.lineWidth = Math.max(1.5, W / 420); g.setLineDash([g.lineWidth * 5, g.lineWidth * 3]);
+  g.strokeRect(X(-e), Z(-e), 2 * e / sx * W, 2 * e / sz * H); g.restore();
+  return (x, z) => [(x - x0) / sx * W, (z - z0) / sz * H];
+}
 function windowTick() {
   if (!RG.stream) return;
+  chartTick();                                                           /* the squares of the chart the rider has seen (16.5b) */
   skirtTick();
   propsTick();                                                           /* a queued chunk's rocks, one chunk a frame (16.3b3a) */
   if (WIN.auto && !WIN.hold && windowJump()) return;
@@ -8634,7 +8763,7 @@ function saveClean(d) {
   const num = v => { if (typeof v === "number") return isFinite(v) ? v : null; if (typeof v === "string" && v.trim() !== "") { const n = +v; return isFinite(n) ? n : null; } return null; };
   for (const k of ["cash", "delivered", "rescues", "calOff", "mailSeq"]) if (k in d) { const n = num(d[k]); d[k] = n === null ? 0 : k === "calOff" ? n : k === "cash" ? Math.min(1e12, Math.max(0, n)) : Math.max(0, Math.floor(n)); }   /* beta 0371 #1/#3: nothing in the game leaves you owing cash, so cash below zero is a damaged file; a bounded top keeps sums exact */
   for (const k of ["hour", "wx"]) if (k in d) { const n = num(d[k]); if (n === null) delete d[k]; else d[k] = k === "hour" ? Math.min(876000, Math.max(0, n)) : n; }   /* the clock counts up from the first morning: never below 0, a century at most */
-  for (const k of ["own", "log", "sar", "mailT", "fish", "mkt", "re", "x", "apps", "lic", "signed", "sdone"]) if (k in d && d[k] !== null && kind(d[k]) !== "object") delete d[k];
+  for (const k of ["own", "log", "sar", "mailT", "fish", "mkt", "re", "chart", "x", "apps", "lic", "signed", "sdone"]) if (k in d && d[k] !== null && kind(d[k]) !== "object") delete d[k];
   if ("mail" in d && !Array.isArray(d.mail)) delete d.mail;
   const o = d.own;
   if (o) {
@@ -8646,7 +8775,7 @@ function saveClean(d) {
   }
   return d;
 }
-function save() { if (SLOT.lock) return; SLOT.touch(); try { localStorage.setItem("tracklayer.save.v2", JSON.stringify({ cash: GS.cash, delivered: GS.delivered, rescues: GS.rescues || 0, own: SCHOOL.saved || GS.own, hour: +GS.hour.toFixed(3), calOff: CAL.off, wx: WX.seed, log: { m: Math.round(LOG.m), trees: LOG.trees, air: +LOG.air.toFixed(2), jump: +LOG.jump.toFixed(2), fjord: LOG.fjord, mail: LOG.mail, sar: LOG.sar, sarLost: LOG.sarLost, crashes: LOG.crashes, hosp: LOG.hosp }, sar: { duty: SAR.duty, rep: +SAR.rep.toFixed(1), n: SAR.n, lost: SAR.lost, ign: SAR.ign }, mail: GS.mail, mailT: GS.mailT, mailSeq: GS.mailSeq, fish: GS.fish || null, apps: GS.apps, lic: GS.lic, signed: GS.signed, sdone: GS.sdone, tut: TUT ? (TUT.held ? TUT.held.stage : TUT.stage) : 99, tutA: TUT ? TUT.a : null, tutB: TUT ? TUT.b : null, mkt: GS.mkt || null, re: GS.re || null, x: TLX.dump() })); } catch (e) { } }
+function save() { if (SLOT.lock) return; SLOT.touch(); try { localStorage.setItem("tracklayer.save.v2", JSON.stringify({ cash: GS.cash, delivered: GS.delivered, rescues: GS.rescues || 0, own: SCHOOL.saved || GS.own, hour: +GS.hour.toFixed(3), calOff: CAL.off, wx: WX.seed, log: { m: Math.round(LOG.m), trees: LOG.trees, air: +LOG.air.toFixed(2), jump: +LOG.jump.toFixed(2), fjord: LOG.fjord, mail: LOG.mail, sar: LOG.sar, sarLost: LOG.sarLost, crashes: LOG.crashes, hosp: LOG.hosp }, sar: { duty: SAR.duty, rep: +SAR.rep.toFixed(1), n: SAR.n, lost: SAR.lost, ign: SAR.ign }, mail: GS.mail, mailT: GS.mailT, mailSeq: GS.mailSeq, fish: GS.fish || null, apps: GS.apps, lic: GS.lic, signed: GS.signed, sdone: GS.sdone, tut: TUT ? (TUT.held ? TUT.held.stage : TUT.stage) : 99, tutA: TUT ? TUT.a : null, tutB: TUT ? TUT.b : null, mkt: GS.mkt || null, re: GS.re || null, chart: chartDump() /* a streamed land's seen squares, a string a land; absent until there is one (16.5b) */, x: TLX.dump() })); } catch (e) { } }
 addEventListener("pagehide", () => { if (started) save(); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && started) save(); });
 function load() {
@@ -8660,6 +8789,7 @@ function load() {
   // the first-ride tutorial: older saves (anyone who's played before) skip it
   TUT.stage = d0 && typeof d0.tut === "number" ? d0.tut : (d0 || GS.delivered > 0) ? 99 : 0; TUT.a = d0 && d0.tutA || null; TUT.b = d0 && d0.tutB || null; tutHold();
   migrateEngines(); migrateO6(d0);
+  chartLoad(d0 && d0.chart);                                             // the squares of each streamed land's chart you have seen (16.5b)
   TLX.load(d0 && d0.x);                                                  // the expansion's systems (tlx.js): an old save has none and starts them fresh
   restat(); GS.fuel = GS.cap;
 }
@@ -9759,8 +9889,9 @@ function tabPaper() {
 }
 // a view of the chart: world box [x0, z0, span] onto a w x h canvas
 function tabView(g, W, H, x0, z0, sx, sz) {
-  const p = tabPaper(), k = p ? p.width / WORLD : 1;
   g.fillStyle = "#2e4b63"; g.fillRect(0, 0, W, H);
+  if (RG.stream) return chartView(g, W, H, x0, z0, sx, sz);              /* a streamed land's chart is the squares you have seen, on a sheet as wide as the land (16.5b) */
+  const p = tabPaper(), k = p ? p.width / WORLD : 1;
   if (p) { g.imageSmoothingEnabled = true; g.drawImage(p, gU(x0) * k, gV(z0) * k, sx * k, sz * k, 0, 0, W, H); }
   return (x, z) => [(x - x0) / sx * W, (z - z0) / sz * H];
 }
@@ -10112,22 +10243,23 @@ TABLET.register({
 // a custom waypoint, set by tapping the Map (like a GTA marker): session-only, like JOBT.sel. The compass follows it
 // whenever nothing more pressing is going on (a job, a rescue, a tracked pickup all still win).
 const WP = { x: null, z: null };
-const MAP_SPAN_MIN = 180, MAP_SPAN_MAX = WORLD * 0.98;   // how tall a view can get: closest in, and the whole peninsula
+const MAP_SPAN_MIN = 180;                               // how tall a view can get: closest in...
+function mapSpanMax() { return 2 * RG.extent * 0.98; }  // ...and the whole land: the peninsula at home (8.2 km), a streamed land's whole sheet (16.5b; it was the window's width everywhere)
 TABLET.register({
   id: "map", name: "Map", icon: TICON.map, order: 2,
   onOpen() {
     tabWork(); ctRoutes(); this.t = 0;
-    this.spanT = this.spanT ?? MAP_SPAN_MAX; this.span = this.span ?? this.spanT;   // spanT eases toward span every tick: smooth zoom, not a snap
+    this.spanT = this.spanT ?? Math.min(mapSpanMax(), WORLD * 0.98); this.span = this.span ?? this.spanT;   // spanT eases toward span every tick: smooth zoom, not a snap. A wider land opens on 8 km round you, not on a sheet that is mostly blank
     this.panX = this.panX ?? 0; this.panZ = this.panZ ?? 0;                          // dragged off the player, in world metres
   },
   layersOn: { del: true, pins: true, rescue: true, depots: true, routes: true, fuel: true },
   // zoom in/out or wheel only move the TARGET (this.spanT); tick() eases this.span toward it every frame, so the
   // chart zooms smoothly instead of jumping. Small, cheap DOM pokes here (label text, disabled state) — never a
   // full TABLET.render(), which would tear down and rebuild the canvas + every listener and feel janky.
-  zoomBy(f) { this.spanT = clamp(this.spanT * f, MAP_SPAN_MIN, MAP_SPAN_MAX); this.syncZoomUI(); },
+  zoomBy(f) { this.spanT = clamp(this.spanT * f, MAP_SPAN_MIN, mapSpanMax()); this.syncZoomUI(); },
   syncZoomUI() {
     const lbl = $("tabZoomLbl"); if (!lbl) return;
-    const s = this.spanT;
+    const s = this.spanT, MAP_SPAN_MAX = mapSpanMax();
     lbl.textContent = s >= MAP_SPAN_MAX * 0.995 ? "WHOLE MAP" : s >= 1000 ? (s / 1000).toFixed(1).replace(/\.0$/, "") + " KM" : Math.round(s) + " M";
     $("tabZoomOut").disabled = this.spanT >= MAP_SPAN_MAX * 0.995; $("tabZoomIn").disabled = this.spanT <= MAP_SPAN_MIN * 1.01;
     $("tabCenter").disabled = !this.panX && !this.panZ;
@@ -10163,8 +10295,8 @@ TABLET.register({
       if (!drag.moved && this._mv) {
         const r = this.cv.getBoundingClientRect(), relX = e.clientX - r.left, relY = e.clientY - r.top;
         if (relX >= 0 && relY >= 0 && relX <= r.width && relY <= r.height) {
-          const { ox, oz, sx, sz, W, H } = this._mv;
-          WP.x = clamp(ox + relX / W * sx, WO.x - HALF, WO.x + HALF); WP.z = clamp(oz + relY / H * sz, WO.z - HALF, WO.z + HALF);
+          const { ox, oz, sx, sz, W, H } = this._mv, E = RG.extent;      /* the land's edges, which at home are the square's (16.5b: a streamed land's marker stopped at the window's) */
+          WP.x = clamp(ox + relX / W * sx, -E, E); WP.z = clamp(oz + relY / H * sz, -E, E);
           toast("Marker set. The compass points to it until you clear it, track a job, or a rescue comes in.", "info");
           this.syncHint();
         }
@@ -10194,10 +10326,10 @@ TABLET.register({
     this.span += (this.spanT - this.span) * (1 - Math.exp(-10 * t));   // eases toward the zoom target: smooth, not stepped
     const cv = this.cv, box = cv.parentElement, dpr = Math.min(2, devicePixelRatio || 1), W = box.clientWidth, H = box.clientHeight; if (W < 60 || H < 60) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + "px"; cv.style.height = H + "px"; }
-    const zoomedIn = this.span < MAP_SPAN_MAX * 0.9, sz = this.span, sx = sz * W / H;   // near MAP_SPAN_MAX: the whole peninsula, centred, no pan
+    const E = RG.extent, zoomedIn = this.span < mapSpanMax() * 0.9, sz = this.span, sx = sz * W / H;   // near the most: the whole land, centred, no pan. E: the land's half width round (0, 0); at home that is the square (16.5b)
     const me = tabMe();                                                            // you: the walker on foot, else the vehicle you're in
-    const cx = zoomedIn ? clamp(me.x + this.panX, WO.x - HALF + sx / 2, WO.x + HALF - sx / 2) : WO.x, cz = zoomedIn ? clamp(me.z - sz * 0.05 + this.panZ, WO.z - HALF + sz / 2, WO.z + HALF - sz / 2) : WO.z;
-    const ox = !zoomedIn && sx > WORLD ? WO.x - sx / 2 : cx - sx / 2, oz = cz - sz / 2;
+    const cx = zoomedIn ? clamp(me.x + this.panX, -E + sx / 2, E - sx / 2) : 0, cz = zoomedIn ? clamp(me.z - sz * 0.05 + this.panZ, -E + sz / 2, E - sz / 2) : 0;
+    const ox = !zoomedIn && sx > 2 * E ? -sx / 2 : cx - sx / 2, oz = cz - sz / 2;
     this._mv = { ox, oz, sx, sz, W, H, zoomedIn };                                 // cached for the pointer handlers (world coords from a screen tap/drag)
     const g = cv.getContext("2d"), w2c0 = tabView(g, cv.width, cv.height, ox, oz, sx, sz), span = sz;
     g.save(); g.scale(dpr, dpr); const w2c = (x, z) => { const [a, b] = w2c0(x, z); return [a / dpr, b / dpr]; }, sc = H / span * 10;   // px per 10 m

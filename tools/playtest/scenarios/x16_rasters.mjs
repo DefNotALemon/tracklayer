@@ -27,8 +27,8 @@ import { boot, ev, sleep, down, up, park, done } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const FPW = { hg: "b5d9a790", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -99691.685, depot: [-1300, -385], yards: 4079 };
-const WANT = { A: { bg: "6af40a66", paper: "79d98b74", trail: "9807b3bf", trailN: 9203, groom: "416bc26b", groomFar: 1, dist: "6521563e", par: "e0f900f4", tf: "1c715db9", reach: 46723, nodes: "84b08e8e", paths: "d8b69686", pathN: 1788 }, ctx: [0, 350, 455.487060546875, 700],
-  B: { miniH: "a72890b3", dashH: "4e11dddb", markH: "3490639d" }, R: { field: "8b2d8411", h: "5b260b0d" }, M: "5dc0c562", W: { rm: "720f4e7c", ov: "340c9edd", ovPx: 66676, routes: "18b15fcd", closed: 0, melting: 3, boxH: "dc92bd2c" } };   // main at e6f4dc5 (v333), two runs
+const WANT = { A: { bg: "3507b0a9", paper: "79d98b74", trail: "9807b3bf", trailN: 9203, groom: "d6ebc26b", groomFar: 1, dist: "6521563e", par: "e0f900f4", tf: "1c715db9", reach: 46723, nodes: "84b08e8e", paths: "2c788025", pathN: 1808 }, ctx: [0, 350, 455.487060546875, 700],
+  B: { miniH: "a72890b3", dashH: "4e11dddb", markH: "3490639d" }, R: { field: "8b2d8411", h: "fe85450d" }, M: "5dc0c562", W: { rm: "720f4e7c", ov: "f4cad1e9", ovPx: 66677, routes: "18b15fcd", closed: 0, melting: 3, boxH: "dc92bd2c" } };   // main at f36450b (v357), X16_WRITE on its archive (16.5b: the art lane's villages and roads had moved the relief, the routes and the melt's overlay since e6f4dc5; M, the Map's views, did not change)
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
   window.__h8 = a => { let x = 2166136261; for (let i = 0; i < a.length; i++) { x ^= a[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
@@ -260,9 +260,9 @@ ok(mv.u[0] === 2048 && mv.u[1] === -2048 && mv.u0[0] === 0 && mv.u0[1] === 0 && 
 ok(Math.abs(rM.xs[0] - (2048 - 4096 + 0.5 / 72 * 8192)) < 1e-6 && Math.abs(rM.xs[3] - (-2048 + 4096 - 0.5 / 72 * 8192)) < 1e-6 && JSON.stringify(rM.box) === JSON.stringify(dR.box) && JSON.stringify(rM.view) === JSON.stringify(dR.view),
   "the radar's field is sampled over the moved window (x " + rM.xs[0].toFixed(0) + " .. " + rM.xs[1].toFixed(0) + ", z " + rM.xs[2].toFixed(0) + " .. " + rM.xs[3].toFixed(0) + ") and fills the same box on the screen");
 ok(rM.fronts === 1, "of two fronts it draws the one within reach of the moved window (6.0 km from it, 6.4 km from the Nordkinn's middle) and leaves the one that is 6.4 km from it and 6.0 from the Nordkinn's (" + rM.fronts + " drawn)");
-ok(Math.abs(mM.views[0][0] + mM.views[0][2] / 2 - 2048) < 1e-6 && Math.abs(mM.views[0][1] + mM.views[0][3] / 2 + 2048) < 1e-6 && Math.abs(mM.views[1][0] + mM.views[1][2] - 6144) < 1e-9 && Math.abs(mM.views[1][1] + 6144) < 1e-9 && Math.abs(mM.views[2][0] + 2048) < 1e-9 && Math.abs(mM.views[2][1] + mM.views[2][3] - 2048) < 1e-9,
-  "the Map zoomed out is centred on the moved window; zoomed in by its corners the view stops at its edges (6144 east, -6144 north, -2048 west, 2048 south)");
-ok(mM.wp1[0] === 6144 && mM.wp1[1] === 2048 && mM.wp0[0] === -2048 && mM.wp0[1] === -6144, "a marker tapped past the land is held at the moved window's edge (" + mM.wp0 + " / " + mM.wp1 + ")");
+ok(Math.abs(mM.views[0][0] + mM.views[0][2] / 2) < 1e-6 && Math.abs(mM.views[0][1] + mM.views[0][3] / 2) < 1e-6 && Math.abs(mM.views[1][0] + mM.views[1][2] - 4096) < 1e-9 && Math.abs(mM.views[1][1] + 4096) < 1e-9 && Math.abs(mM.views[2][0] + mM.views[2][2] / 2 + 1942) < 1e-6 && Math.abs(mM.views[2][1] + mM.views[2][3] / 2 - (1942 - 45)) < 1e-6,
+  "the Map is the LAND's since 16.5b, not the window's: with the origin put at (2048, -2048) by hand on the Nordkinn it is still centred on the land's middle zoomed out, stops at the land's edges zoomed in by a corner (4096 east, -4096 north), and follows the rider where he is inside them");
+ok(mM.wp1[0] === 4096 && mM.wp1[1] === 4096 && mM.wp0[0] === -4096 && mM.wp0[1] === -4096, "a marker tapped past the land is held at the land's edge, wherever the window is (" + mM.wp0 + " / " + mM.wp1 + ")");
 
 // 8
 const cost = await J(COST);
