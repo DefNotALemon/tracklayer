@@ -1628,6 +1628,76 @@ function leftTick() {
   return false;
 }
 function sledGone() { return RG.stream && (VEH.sled ? outWorld(VEH.sled.x, VEH.sled.z, LEFT.out) : LEFT.on && !VEH.cur); }
+/* ---- the edge of the land (16.4a) ----
+   A land has an extent (RG.extent, half its side round (0, 0)). The ride used to stop 24 m short of it with no word
+   said (collide's clamp, the walker's, the thrown body's: they stay, as the backstop). Now a rider on land who comes
+   within EDGE.warn m of an edge that is land too is told once per approach (told again after he has been EDGE.rearm m
+   clear of it): at home with the radio on it is a safety cut-in through the news bus (kind "edge", tlx-radio.js),
+   otherwise a toast; either way the compass turns to point back inland and counts the metres down, with the cost.
+   A rider who carries on to EDGE.turn m is TURNED BACK: a card (the blackout's), the plain blackout's fee
+   (rescueFee(): $60 less the rescue kit's share, the number blackout() itself charges), and he is set down EDGE.back m
+   inside the line facing inland (edgeSpot: the first dry, gentle, clear place on the way in). The load, the jobs and
+   the machine are untouched: it is a turn-back, not a rescue. Sea edges are the boats' business (milestone 14):
+   nothing is said where the rider or the edge ahead is sea, or in a boat. On foot it is the walker who is turned
+   back; the machine stays where it was parked. Nothing is saved. EDGE.off is the scenarios' switch (the older x16
+   files that ride to the edge to measure the window). */
+const EDGE = { warn: 400, turn: 40, back: 560, rearm: 520, off: false, warned: false, busy: false, n: 0, warns: 0, at: null, via: "", said: "", fee: 0 };
+function rescueFee(kind) { return Math.round((kind === "tow" ? 100 : kind === "sea" ? 140 : 60) * (1 - (ST ? ST.rescue : 0))); }
+function edgeAt() {
+  const w = FOOT.on ? FOOT : P, e = RG.extent, ax = Math.abs(w.x), az = Math.abs(w.z), d = e - Math.max(ax, az);
+  if (!(d < EDGE.rearm)) return null;
+  const onX = ax >= az, sg = onX ? (w.x < 0 ? -1 : 1) : (w.z < 0 ? -1 : 1), ex = onX ? sg * (e - 24) : w.x, ez = onX ? w.z : sg * (e - 24);
+  return { d, x: w.x, z: w.z, nx: onX ? -sg : 0, nz: onX ? 0 : -sg, land: inWorld(ex, ez, 20) && !isSea(ex, ez) && !isSea(w.x, w.z), side: onX ? (sg > 0 ? "east" : "west") : (sg > 0 ? "south" : "north") };
+}
+function edgeSpot(a) {
+  for (let k = EDGE.back; k <= EDGE.back + 900; k += 40) for (const s of [0, 60, -60, 140, -140]) {
+    const x = a.x + a.nx * (k - a.d) - a.nz * s, z = a.z + a.nz * (k - a.d) + a.nx * s;
+    if (inWorld(x, z, 60) && !isSea(x, z) && !isWater(x, z) && slopeAt(x, z, 8) < 0.3 && !obNear(x, z, 6)) return { x, z, yaw: Math.atan2(a.nx, a.nz) };
+  }
+  return { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw };
+}
+function edgeWarn(a) {
+  const fee = rescueFee(), m = Math.max(10, Math.round(a.d / 10) * 10);
+  let aired = false;
+  try {
+    const r = window.TLXRAD, rs = r && r.ready && TLX.here("radio") && r.state();
+    if (rs && rs.on && !r.hold && window.TLXN && TLXN.post) aired = !!TLXN.post({ kind: "edge", place: RG.name, x: a.x, z: a.z, text: `Redning to the rider at the ${a.side} edge of the district: there is no rescue cover past the line, ${m} m ahead of you. Turn round. Carry on and a crew comes out to bring you back, $${fee}.` });
+  } catch (e) { aired = false; }
+  EDGE.via = aired ? "radio" : "toast";
+  EDGE.said = `The mapped land ends ${m} m ahead, and the rescue cover with it. Turn round: carry on and a crew comes out to bring you back, $${fee}. ${INP.dev === "touch" ? "Tap " + btn("tablet") + " for the Map" : btn("tablet") + ": the Map shows where you are"}.`;
+  if (!aired) toast(EDGE.said, "warn");
+}
+function edgeTurn(a) {
+  const fee = rescueFee(), foot = FOOT.on;
+  EDGE.busy = true; EDGE.n++; EDGE.at = null; EDGE.fee = fee;
+  GS.dead = true; TABLET.close();
+  GS.cash = Math.max(0, GS.cash - fee);
+  $("blackMsg").innerHTML = `<b>TURNED BACK</b>You went past the edge of the mapped land. A Red Cross crew came out after you, turned you round and saw you back inside the line.<span>−$${fee}. Your load and your jobs are as they were.</span>`;
+  $("black").hidden = false;
+  setTimeout(() => {
+    const q = edgeSpot(a);
+    if (foot) { if (WN.state === "out") wnStow(false); FOOT.x = q.x; FOOT.z = q.z; FOOT.y = surf(q.x, q.z); FOOT.sp = 0; FOOT.yaw = q.yaw; }
+    else {
+      P.x = q.x; P.z = q.z; P.yaw = q.yaw; P.vx = P.vy = P.vz = 0; P.yr = 0; P.pitch = P.roll = 0;
+      if (VEH.cur) { P.y = surf(P.x, P.z); if (VEH.settle) VEH.settle(); } else P.y = rideSurf(P.x, P.z) + 0.3;
+      towSnap();
+    }
+    recenter(q.x, q.z, false); camState.init = false; camState.yaw = q.yaw;
+  }, 1200);
+  setTimeout(() => { $("black").hidden = true; GS.dead = false; EDGE.busy = false; EDGE.warned = false; save(); }, 3800);
+}
+function edgeTick() {
+  if (EDGE.busy) return;
+  EDGE.at = null;
+  if (EDGE.off || GS.dead || SCHOOL.on || CRASH.on || INT.on || (FISH && FISH.on) || MNT.on || DMT.on || tutHidden()) return;
+  if (!FOOT.on && VEH.cur && VEH.cur.pin === "boat") return;
+  const a = edgeAt();
+  if (!a) { EDGE.warned = false; return; }
+  if (!a.land || a.d >= EDGE.warn) return;
+  EDGE.at = a;
+  if (!EDGE.warned) { EDGE.warned = true; EDGE.warns++; edgeWarn(a); }
+  if (a.d < EDGE.turn) edgeTurn(a);
+}
 function windowTick() {
   if (!RG.stream) return;
   skirtTick();
@@ -7898,7 +7968,7 @@ function blackout(kind) {
   if (SCHOOL.on) { schoolBlackout(kind); return; }
   GS.dead = true; TABLET.close(); if (FISH) FISH.abort(); sarAbort("blackout"); clearRecovery(); if (typeof rescueAbort === "function") rescueAbort();
   if (GS.tour) { GS.tour = null; setTimeout(() => toast("Your tourists got a lift back to town with the rescue crew. No fare."), 4200); }
-  const tow = kind === "tow", wet = kind === "sea", fee = Math.round((tow ? 100 : wet ? 140 : 60) * (1 - (ST ? ST.rescue : 0)));
+  const tow = kind === "tow", wet = kind === "sea", fee = rescueFee(kind);   /* one rule for the fee: the edge of the land charges the plain one (16.4a) */
   const cargo = GS.load.length ? (GS.load.length > 1 ? GS.load.length + " loads" : cargoOf(GS.load[0]).toLowerCase()) : "";
   const bonds = GS.load.reduce((a, j) => a + bondOf(j), 0);
   // a tow, a blackout or the fjord: whatever you were carrying is gone, and so are the bonds on it
@@ -15589,7 +15659,11 @@ function updGameHud() {
     rel = rl; $("arrow").style.transform = `rotate(${(-rl * 180 / Math.PI).toFixed(1)}deg)`; $("arrow").style.color = tt.col;
     $("jobTitle").textContent = tt.title; $("jobSub").textContent = tt.sub(td); $("jobPin").hidden = true;
   } }
-  if (TLX.hud) TLX.hud.compass(camState.yaw, rel, $("jobTitle").textContent, $("jobSub").textContent, $("arrow").style.color);   // the compass strip (tlx-hud.js) shows the same target and text
+  if (EDGE.at) { const e = EDGE.at;                                     // near the edge of the land the compass points back inland and counts the metres down (16.4a)
+    rel = Math.atan2(e.nx, e.nz) - camState.yaw; $("arrow").style.transform = `rotate(${(-rel * 180 / Math.PI).toFixed(1)}deg)`; $("arrow").style.color = "#ff8a3a";
+    $("jobTitle").textContent = "Edge of the mapped land"; $("jobSub").textContent = `${Math.round(e.d)} m to the edge · turn round · past it a rescue crew brings you back, $${rescueFee()}`; $("jobPin").hidden = true;
+  }
+  if (TLX.hud) TLX.hud.compass(camState.yaw, rel, $("jobTitle").textContent, $("jobSub").textContent, $("arrow").style.color, !!EDGE.at);   // the compass strip (tlx-hud.js) shows the same target and text
   const wx = GS.stormPhase === "storm" ? "Storm" : GS.warned ? "Storm coming" : GS.storm > 0.2 ? "Snow showers" : "Clear";
   const sh = steamerAt(GS.hour), shN = steamerNextCall(GS.hour, "arr"), shTxt = sh.s === "in" ? `Ferry in till ${fmtTime(sh.c.dep)}` : sh.s === "leaving" ? "Ferry sailing" : sh.s === "arriving" ? "Ferry arriving" : shN ? `Ferry ${fmtTime(shN.arr)}${shN.state === "delayed" ? " (late)" : ""}` : "No ferry";
   $("clock").textContent = `${wx}${RG.build.quay ? " · " + shTxt : ""} · $${GS.cash}${godAny() ? " · GOD" : ""}`;
@@ -19572,6 +19646,7 @@ function frame(t) {
   if (TT.on) titleTick(dt, t);
   if (!ready) return;
   if (started && RG.stream) windowTick();                                // a streamed land's window follows the rider, a slice of the move a frame (16.3b2b1)
+  if (started && !SEASON.card) edgeTick();                               // the edge of the land: the warning at 400 m, the turn-back (16.4a)
   readInput(dt);
   rescueTick(dt);
   TABLET.step(dt);

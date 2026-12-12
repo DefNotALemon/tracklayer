@@ -736,6 +736,14 @@ a strip shows only the parts you already own for it, each with small bars for wh
 how many of each, and picking one changes what the magazine fills from.
 **Esc** (B on a pad, the ✕ on touch) closes it. Buying a part is still only at Jakt & Våpen. The code is `tlx-gunwheel.js`.
 
+**The edge of the map.** The land you can ride has an edge, and where that edge is land rather than sea (the fell south of
+the Nordkinn, a little of its north tip, the far sides of another land) you are told before you reach it. 400 m out the radio
+cuts in with a safety call if it is switched on; with the radio off, or in a land that has no station, the same warning comes
+as a message. The compass then points back the way you came and counts the metres down, with what going on would cost. Carry
+on to the edge and a Red Cross crew comes out, turns you round and sets you down about half a kilometre back inside: the
+ordinary rescue fee ($60, less with the rescue kit), once, and your load and your jobs are as they were. On foot it is you who
+are walked back; the sled stays where you parked it. The sea edges say nothing: that is boat country.
+
 Fuel and warmth both run down. Villages, cabins and the quay refill them. Run out of warmth
 and the Red Cross sled drags you home, minus the cargo and a fee. A freight card whose leg would
 cost 70% or more of your warmth in the current light and weather, with the kit you're wearing, wears

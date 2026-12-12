@@ -214,6 +214,7 @@ if (sec(4)) {
 // 5: the extent, and the switches
 if (sec(5)) {
   errors.length = 0;
+  await ev("EDGE.off = true; true");   /* the edge of the land (16.4a) would turn a rider put 30 m from it back: this section measures the window (x16_edge.mjs has the edge) */
   await bring(EX, Z0, 4096, 0);
   const a = await J("({ n: WIN.n, j: WIN.jumps, wo: [WO.x, WO.z] })");
   // 90 m inside the land's east edge, and its north-east corner: past the jump's line on the window, nowhere for it to go
@@ -240,6 +241,7 @@ if (sec(5)) {
   await ev("WIN.auto = true; true"); await sleep(900);
   const v = await J("({ n: WIN.n, j: WIN.jumps, wo: [WO.x, WO.z], canon: __canon(), dy: P.y - surf(P.x, P.z) })");
   ok(v.n === b.n + 1 && v.j === b.j + 1 && v.wo[0] === 0 && v.wo[1] === 0 && v.canon.sum === 0 && Math.abs(v.dy) < 0.6, `5 the trigger back on: one jump to the rider's chunk, WO (${v.wo}), canonical, the sled on the snow (${f2(v.dy)} m)`);
+  await ev("EDGE.off = false; true");
   await bring(LZ.sx, LZ.sz, -2048, 0);
   // for scale on this machine at this moment: what windowMove costs for one chunk and for three
   const T = await J("(() => { WIN.auto = false; const a = windowMove(1, 0).ms, b = windowMove(-1, 0).ms, c = windowMove(3, 0).ms, d = windowMove(-3, 0).ms; WIN.auto = true; return { a, b, c, d, hash: __hash() }; })()");

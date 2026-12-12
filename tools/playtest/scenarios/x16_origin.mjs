@@ -122,7 +122,7 @@ ok(h.back[0] === 0 && h.back[1] === 0 && h.back[2], "put back: (0, 0), the depot
 const spot = await J(`(() => { for (let x = -3000; x < 3000; x += 40) { let good = true; for (let z = 3900; z <= 4090 && good; z += 10) if (bioAt(x, z) !== 0 || slopeAt(x, z, 6) > 0.25) good = false; if (good) return [x]; } return null; })()`);
 if (!spot) ok(false, "no dry stretch of the south edge found");
 else {
-  await ev(`crashCancel(); FOOT.on = true; FOOT.x = ${spot[0]}; FOOT.z = 4300; GS.warmth = 100; true`);
+  await ev(`EDGE.off = true; crashCancel(); FOOT.on = true; FOOT.x = ${spot[0]}; FOOT.z = 4300; GS.warmth = 100; true`);   /* EDGE.off: since 16.4a a rider at the land edge is turned back before he reaches the clamp (x16_edge.mjs); this is the clamp, the backstop */
   await down("KeyW");
   await sleep(1200);
   const f = await J(`({ x: FOOT.x, z: FOOT.z, on: FOOT.on })`);

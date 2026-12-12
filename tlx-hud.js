@@ -55,7 +55,7 @@ function cpBuild() {
 }
 function wrap180(d) { return ((d % 360) + 540) % 360 - 180; }
 // yaw: camState.yaw (radians); rel: bearing of the target minus yaw, as updGameHud computes it for the old arrow; title/sub: the job's text; col: its colour
-function compass(yaw, rel, title, sub, col) {
+function compass(yaw, rel, title, sub, col, hold) {   /* hold: the label stays up wherever the target is (the edge of the land: the way back is behind you) */
   if (!cp) { cp = cpBuild(); if (!cp) return; }
   const w = cp.strip.clientWidth || 420, ppd = w / SPAN, head = wrap180(180 - yaw * 180 / Math.PI);
   cp.head = head;
@@ -67,7 +67,7 @@ function compass(yaw, rel, title, sub, col) {
   const now = performance.now(), inCone = Math.abs(offs) < CONE, k = title || "";
   if (inCone && (!cp.inCone || k !== cp.shownKey)) { cp.shownAt = now; cp.shownKey = k; }
   cp.inCone = inCone;
-  const on = inCone && now - cp.shownAt < LBL_SHOW * 1000;
+  const on = !!hold || (inCone && now - cp.shownAt < LBL_SHOW * 1000);
   const lbl = $("cpLbl");
   if (on) { if ($("cpT").textContent !== k) $("cpT").textContent = k; if ($("cpS").textContent !== (sub || "")) $("cpS").textContent = sub || ""; if (col) $("cpT").style.color = col; }
   if (cp.vis !== on) { cp.vis = on; lbl.classList.toggle("on", on); }

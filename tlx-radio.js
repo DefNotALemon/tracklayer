@@ -147,7 +147,7 @@ const clock = () => { const h = ((api.GS.hour % 24) + 24) % 24; return String(Ma
 // the talk after a song: said in the 14 s before the next one
 function talk(st, s, next) {
   const r = mulb((s.seed ^ 0x5bd1e995) | 0), N = window.TLXN, lines = [];
-  const recent = N && N.since ? N.since(api.GS.hour - 30).filter(p => p && p.text && p.kind !== "ski").slice(-12) : [], pickN = () => recent.length ? recent[Math.floor(r() * recent.length)] : null;
+  const recent = N && N.since ? N.since(api.GS.hour - 30).filter(p => p && p.text && p.kind !== "ski" && p.kind !== "edge").slice(-12) : [], pickN = () => recent.length ? recent[Math.floor(r() * recent.length)] : null;
   const name = p => { const w = p && p.who && N.people && N.people.find ? N.people.find(q => q.id === p.who) : null; return p && p.who === "you" ? "a listener" : w ? w.first + (w.vname ? " in " + w.vname : "") : null; };
   lines.push([st.host, `That was "${s.title}". You are on ${st.name}, ${st.tag}. It is ${clock()}.`]);
   if (st.id === "nordkinn") { const p = pickN(); if (p) { const who = name(p); lines.push([who ? who + " rings in" : st.host, who ? `"${p.text}"` : `Word from ${p.place || "the peninsula"}: ${p.text}`]); } else lines.push([st.host, "Ring in with what you have seen out there: the trail, the road, the reindeer. The line is open."]); lines.push([st.host, `The weather: ${wxWord()}.`]); }
@@ -165,7 +165,7 @@ X.talk = talk;
 const QA = [];
 function safety(text, key) { if (!text) return; const k = key || text; if (X.alerts.some(a => a.key === k && performance.now() - a.t < 60000)) return; const a = { key: k, text, t: performance.now(), h: api.GS.hour, played: false, st: null }; X.alerts.push(a); if (X.alerts.length > 30) X.alerts.shift(); QA.push(a); }
 X.safety = safety;
-const SAFE = { storm: 1, road: 1, rescue: 1, avalanche: 1, ice: 1, convoy: 1 };
+const SAFE = { storm: 1, road: 1, rescue: 1, avalanche: 1, ice: 1, convoy: 1, edge: 1 };   /* edge: the rider is 400 m from the edge of the land (tracklayer.js, "the edge of the land") */
 function onPost(p) { if (!p || !p.text || !SAFE[p.kind]) return; if (p.kind === "rescue" && !(Math.hypot((p.x || 0) - api.P.x, (p.z || 0) - api.P.z) < 2500)) return; safety(p.text, p.kind + ":" + p.id); }
 let ph0 = null, warn0 = null;
 function watchWx() { const g = api.GS; if (ph0 === null) { ph0 = g.stormPhase; warn0 = !!g.warned; return; } if (g.warned && !warn0 && g.stormPhase !== "storm") safety("Storm warning for the Nordkinn peninsula. Snow and strong wind within hours. Finish what you are doing and get to shelter.", "warn:" + Math.floor(g.hour)); if (g.stormPhase !== ph0) safety(g.stormPhase === "storm" ? "The storm is over the peninsula now. Visibility on the fell is close to nothing. Do not set out." : "The storm has passed. Roads are being cleared: expect drifts and the plow.", "ph:" + g.stormPhase + Math.floor(g.hour)); ph0 = g.stormPhase; warn0 = !!g.warned; }
