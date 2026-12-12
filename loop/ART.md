@@ -200,7 +200,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    Still `01_depot_air_day`, `02_garage_air_day`. Fixed = the plan follows the shoreline and the slope (REALISM.md
    RD3, the Kjøllefjord street plan), house sizes and set-backs vary, the quay front has sheds and racks. Big:
    split by street. Do after 3's first village so the village kit is reused.
-5. [x] **The sea shows a regular grid to the horizon.** (script v360, %ART5HASH%; beta 0626 #4, 0629 #6, 0631 #2 BUG)
+5. [x] **The sea shows a regular grid to the horizon.** (script v360, 50a1a7c; beta 0626 #4, 0629 #6, 0631 #2 BUG)
    Every view with water had a checker (`64_shore_air_day`, `01_depot_air_day`, `66_quayedge_air_day`, every
    `w6d_top_*`/`along_*`). Cause: the water's colour was multiplied by one product of two sines (18 m by 22 m squares,
    the same to the horizon) and a 3.7 m stripe. Now `buildSea` (tracklayer.js) draws waves: nine trains from a 41 m
