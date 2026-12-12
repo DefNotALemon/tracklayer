@@ -22,6 +22,80 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 19:40 — 16.4a the edge of the land: warned 400 m from a land edge (the radio at home, a toast otherwise), the compass points back, and carrying on turns the rider back once for the rescue fee; script v348 (G4) — d30fd56
+
+Lane A. Triage: report 0620 (16.3b3c, lane A's) read. Last triaged report 619 -> 620. #1-#3 verified, no BLOCKER or
+BUG. #4 is a gap in what was tried, not a finding (the sled parked on pressed snow in the proving ground while its
+trench is let go: its height on the return is unchecked): left listed for the tester. #5 POLISH (the geometry count
+rising about 12 a trip) is the drawn-so-far count the scenario already declines to judge; a dispose-follow is the
+tester's suggestion and stays one. So the pass took the next unticked slice, 16.4, and split it in three in
+EXPANSION.md first: 16.4a the edge (this), 16.4b wilder ground, 16.4c wilder life.
+
+**What was there**: the ride stopped 24 m short of a land's extent with no word said (`collide`'s clamp, the
+walker's, the thrown body's). On the Nordkinn that is the fell at the south edge and a little of the north tip; in a
+streamed land every side that is not sea.
+
+**Built** (decision 5 of "Design notes for 16", in every land by one rule):
+- tracklayer.js, block comment "the edge of the land": `EDGE`, `edgeTick()` once a frame from `frame()`, `edgeAt()`
+  (the rider's distance to the extent, the inward normal, and whether both his place and the point 24 m inside the
+  edge on his line are land), `edgeWarn()`, `edgeTurn()`, `edgeSpot()`.
+- The warning, 400 m out, once per approach (armed again after 520 m clear). At home with the radio on and the news
+  option on: `TLXN.post({ kind: "edge" })`, which tlx-radio (v2: `edge` added to `SAFE`, and kept out of the hosts'
+  talk between songs) airs as a safety cut-in on every station. Otherwise a toast; it names the Map through
+  `btn("tablet")` ("Tab: the Map shows where you are" / "D-pad up: ..." / "Tap TABLET for the Map").
+- The compass: `updGameHud`, last in its chain, points back inland and reads "Edge of the mapped land · N m to the
+  edge · turn round · past it a rescue crew brings you back, $60". The first still showed the catch: the HUD's strip
+  shows a target's label only while the target is under the triangle, and the way back is behind a rider heading
+  out, so nothing was on screen. `TLX.hud.compass` (tlx-hud v2) takes a sixth argument, `hold`: the label stays up.
+- The turn-back, at 40 m (the clamps stay at 24 m as the backstop): the blackout's card with "TURNED BACK", the fee
+  once, the rider set down 560 m inside on the first dry, gentle, clear place on the way in, facing inland. Load,
+  jobs and claims untouched. On foot the walker is turned back (a winch line out is stowed first, or the line would
+  pull him back to the edge and charge him again) and the machine stays parked.
+- **The number decision 5 asked for**: `rescueFee(kind)` is now the one rule, read by `blackout()` too: $60 plain,
+  $100 a tow, $140 the water, less the rescue kit's share. The edge charges the plain one: $60 ($42 with the shovel,
+  strap and snowshoes, $24 with the satellite messenger).
+- Silent: where the rider or the edge is sea, in a boat, mid-crash, on a school course, indoors, at the ice hole, in
+  the first-ride tutorial, during a season card. Nothing saved. `EDGE.off` is the tests' switch.
+- README: a paragraph "The edge of the map" above the fuel and warmth one.
+
+**Numbers** (`x16_edge.mjs`, new; 45 asserts):
+- Home: fingerprint as ever (8448a19c ef41096f 8d258bbe, 20 sites, 3966 yards) before and after. A line in from the
+  south edge that is land all the way at x 3020. 600 m out: nothing. 390 m, radio on: one cut-in ("Redning to the
+  rider at the south edge of the district: there is no rescue cover past the line, 390 m ahead of you..."), no
+  toast, the label held under the compass, the arrow turned to the way back; 2.5 s later still one. Radio off: the
+  toast. At 30 m: the card, $60, 560 m inside, yaw pi, load / jobs / claims as before, $60 in all 3 s later. On
+  foot: the walker 560 m inside, the sled 0.00 m moved. The east edge (39 places 100 m from it): none warned.
+- Proving ground (no radio): the toast 390 m from the east edge in the three wordings, the compass each time; the
+  turn-back once, 560 m inside, $60, WO (4096, 0) before and after; the west (sea) side silent.
+
+**Two older files now switch the edge off where they measure something else** (the game changed, not a regression):
+`x16_jump.mjs` section 5 (puts the rider 30 m from the east edge and in the corner to count window moves) and
+`x16_origin.mjs` section 4 (puts a walker and the sled PAST the south edge to read the 24 m clamp, which is now the
+backstop behind the turn-back).
+
+**Gate**: smoke, x1_save, x16_edge, x16_left, x16_stream, x16_window, x16_tlxedge, x16_letgo, x16_fine, x16_home,
+x16_region, x16_audit, x16_words, x16_props: exit 0, fails 0. x16_jump and x16_origin's edge section green again
+after the switch (re-run alone, with x16_edge on the final tree). x4_hud re-run for the compass change: its one
+known main failure ("speed doesn't overlap the minimap"), nothing else.
+
+**Failing on main, not from this slice** (run on `git archive origin/main` at 936cbf7 with `TL_SRC`, the same lines
+and the same hashes): x16_origin's three "main's to the bit" lines (yard 6aedaf91 against the file's 27cd30af, depth
+9663af7f / 674f162f, surf 26521b9f / ede28de3) and x16_buckets' two (`obstaclesNear`, `yardAt`). Likely cause, not
+bisected: the files hold main's numbers from before the art lane's road fit and the helsesenter drive (v344, v346),
+which plowed new ground at home; the fingerprint's `yards` went to 3966 then and these point hashes were not
+rewritten. Top follow-up below.
+
+**Unverified**: the cut-in by ear (the caption was seen in the still; the tone and the duck are the radio's own, not
+re-tested); the north tip of the Nordkinn by riding there (the rule is the south edge's; only the south was ridden);
+a truck turned back at the edge (`VEH.settle` is called as `leftTick` calls it, but no truck was driven there); the
+card on a 640x360 screen.
+
+**Follow-ups**: first, x16_origin and x16_buckets are red on main (above): rewrite their point hashes from main with
+`X16_WRITE` and say in each file which landing moved them. Then 16.4b (wilder ground: `wild` into the proving
+ground's relief), then 16.4c. 16.5 should draw the
+line on the Map now that it means something. Beta: ride a truck and a rig to the edge; get off 60 m from it and
+walk on; cross it during a storm with a load on a clock.
+
 ## 2026-12-11 18:40 — 16.3b3c fine snow let go: in a streamed land a trench more than 3 km behind the rider is dropped, and a truck saved far from the landing keeps its place through a reload; script v347 (G4) — ea1a5af
 
 Lane A. Triage: reports 0618 (16.3b3b, lane A's) and 0619 (the art lane's item 2) read. Last triaged report 617 ->
