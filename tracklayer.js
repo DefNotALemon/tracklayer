@@ -207,7 +207,7 @@ function provingH(x, z, b) {
    Animals (wildTick, wildSpawn), by k where the rider is: up to (1 + groups * k) times WILD.max groups alive round
    him (6 at the landing, 10 far out; WILD.max = 0 still stops the spawner), herds (reindeer, lemmings: the kinds that
    come more than two at a time) up to (1 + herd * k) the size, and the kinds with `wk` in WILD_KINDS (bear, moose)
-   drawn that much more often. WLIFE.off is the tests' switch. Trees by chunk are 16.4c2 (no streamed land has woods). */
+   drawn that much more often. WLIFE.off is the tests' switch. Trees by chunk (16.4c2, treesBuild) read the same number. */
 const WLIFE = { off: false, k0: 0.06, rock: 1.5, mid: 0.05, size: 0.35, cap: 0.7, groups: 0.7, herd: 0.6 };
 function wildLife(x, z) { return WLIFE.off || !RG.stream || !RG.wild ? 0 : sstep(WLIFE.k0, 1, RG.wild(x, z)); }
 // the proving ground's places: the landing and nothing else. SITES keeps its identity (it is handed out by reference),
@@ -2038,7 +2038,7 @@ function buildPines(birch) {
   const taken = new Set(); for (const [x, z] of birch) taken.add(Math.floor(x / 3) * 8192 + Math.floor(z / 3));
   const busy = (x, z) => { const i = Math.floor(x / 3), j = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (taken.has((i + a) * 8192 + j + b)) return true; return false; };
   const pines = [], WD = RG.woods;
-  for (let n = 0; WD && n < 1200000 && pines.length < 22000; n++) {  // the forest is all in the south, so only sample there
+  for (let n = 0; WD && !RG.stream && n < 1200000 && pines.length < 22000; n++) {  // the forest is all in the south, so only sample there
     const x = (rnd() * 2 - 1) * (HALF - 120), z = WD.pineZ + rnd() * (HALF - 120 - WD.pineZ);
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z); if (h > 165 || h < 3) continue;
@@ -2119,9 +2119,8 @@ function farCullTick(cx, cz) {
     if (far !== f.far) { f.far = far; f.o.layers.mask = far ? 0 : 1; }
   }
 }
-const trunkOf = o => (o.pine ? pineCells : birchCells)[o.cell].tm, capOf = o => (o.pine ? pineCells : birchCells)[o.cell].cap;
-function buildProps() {
-  const rnd = mulberry32(90210);
+const trunkOf = o => o.cref ? o.cref.tm : (o.pine ? pineCells : birchCells)[o.cell].tm, capOf = o => o.cref ? o.cref.cap : (o.pine ? pineCells : birchCells)[o.cell].cap;   /* cref: a tree that came by chunk holds its cell itself (16.4c2) */
+function birchGeos() {                                                  /* the birch's four geometries (near trunk, near snow, far trunk, far snow): buildProps and the trees by chunk (16.4c2) */
   // mountain birch: a pale crooked trunk, a handful of bare limbs, and snow lying along the tops of them
   const bark = (x, py, z, ny) => { const t = clamp(py / 5, 0, 1), k = 0.46 + 0.32 * t; return [k * 0.96, k * 0.9, k * 0.84]; };
   const snowTop = (x, py, z, ny) => { const u = clamp(ny, 0, 1); return [lerp(0.82, 1.0, u), lerp(0.87, 1.0, u), 1.0]; };
@@ -2144,10 +2143,14 @@ function buildProps() {
     loParts.push(paint(new THREE.CylinderGeometry(0.03, 0.07, len, 3).translate(0, len / 2, 0).rotateZ(-tilt).rotateY(ang).translate(0, y0, 0), bark));
     loCaps.push(paint(new THREE.SphereGeometry(0.22, 5, 3).scale(2, 0.5, 1).rotateY(ang).translate(Math.cos(ang) * Math.sin(tilt) * len, y0 + Math.cos(tilt) * len + 0.06, -Math.sin(ang) * Math.sin(tilt) * len), snowTop));
   }
-  const treeLo = mergeGeos(loParts), capLoG = mergeGeos(loCaps);
+  return [treeGeo, capGeo, mergeGeos(loParts), mergeGeos(loCaps)];
+}
+function buildProps() {
+  const rnd = mulberry32(90210);
+  const [treeGeo, capGeo, treeLo, capLoG] = birchGeos();
   // birch stands only in the sheltered south. A few stragglers reach up the valleys; the open fell has none.
   const trees = [], WD = RG.woods;                                      // a land with no woods (16.1b2c1) grows none
-  for (let n = 0; WD && n < 900000 && trees.length < 26000; n++) {
+  for (let n = 0; WD && !RG.stream && n < 900000 && trees.length < 26000; n++) {   /* a streamed land's trees come by chunk (16.4c2, treesBuild) */
     const x = WO.x + (rnd() * 2 - 1) * (HALF - 120), z = WO.z + (rnd() * 2 - 1) * (HALF - 120);
     const b = bioAt(x, z); if (b === 1 || b === 3) continue;
     const h = groundAt(x, z); if (h > 175) continue;
@@ -2214,7 +2217,7 @@ function buildProps() {
   // fallen logs
   const logGeo = paint(new THREE.CylinderGeometry(0.34, 0.38, 1, 8).rotateZ(Math.PI / 2), (x, y, z, ny) => ny > 0.55 ? [0.9, 0.93, 0.98] : [0.28, 0.2, 0.15]);
   const logs = [];
-  for (let n = 0; n < 300000 && logs.length < 360; n++) {
+  for (let n = 0; !RG.stream && n < 300000 && logs.length < 360; n++) {   /* a streamed land's logs come by chunk (16.4c2) */
     const x = WO.x + (rnd() * 2 - 1) * (HALF - 100), z = WO.z + (rnd() * 2 - 1) * (HALF - 100);
     if (bioAt(x, z) !== 2 || nearSite(x, z, 30)) continue;
     logs.push([x, z, 4 + rnd() * 5, rnd() * Math.PI]);
@@ -2248,8 +2251,8 @@ function buildProps() {
    new ones queued, nearest the rider first; propsTick() (windowTick, outside the staged view: it reads the live
    arrays) builds one a frame. api.world.onChunk(enter, leave): enter({ cx, cz, x, z, size }) for every chunk the
    window holds (those already there when the listener registers too), leave before one is dropped.
-   The Nordkinn has no record here and its scatters are untouched. NOT by chunk yet: birches, pines and logs (no
-   streamed land has woods; buildProps lays them round the booted window). */
+   The Nordkinn has no record here and its scatters are untouched. Birches, pines and logs come by chunk too
+   where a land has woods (16.4c2: treesBuild / treesDrop below, called from propsBuild / propsDrop). */
 const PROPS = { step: 2048, pad: 16, tries: 5000, cap: 1100, chunks: new Map(), queue: [], fns: [], geo: null, mat: null, built: 0, dropped: 0, rocks: 0, ms: 0, max: 0 };
 function propSeed(cx, cz) { return (Math.imul(cx | 0, 374761393) ^ Math.imul(cz | 0, 668265263) ^ Math.imul((RG.seed | 0) + 7, 1274126177)) | 0; }
 function propsWant() {                                                  // the chunks the window covers, as [cx, cz]
@@ -2288,6 +2291,7 @@ function propsBuild(cx, cz) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, (lo + hi) / 2, mz), Math.hypot(rr + 4, (hi - lo) / 2 + 4));
     im.castShadow = true; im.receiveShadow = true; im.frustumCulled = true; scene.add(im); c.im = im;
   }
+  treesBuild(c);                                                        /* 16.4c2: the chunk's birches, pines and logs, where the land has woods */
   K.chunks.set(key, c); K.built++; K.rocks += c.obs.length;
   K.ms = performance.now() - t0; if (K.ms > K.max) K.max = K.ms;
   for (const f of K.fns) if (f[0]) { try { f[0](propsInfo(c)); } catch (e) { console.error("onChunk", e); } }
@@ -2298,6 +2302,7 @@ function propsDrop(key) {
   for (const f of K.fns) if (f[1]) { try { f[1](propsInfo(c)); } catch (e) { console.error("onChunk", e); } }
   for (const o of c.obs) { const k = obKey(o.x, o.z), a = obGrid.get(k), i = a ? a.indexOf(o) : -1; if (i >= 0) { a.splice(i, 1); if (!a.length) obGrid.delete(k); } }
   if (c.im) { scene.remove(c.im); c.im.geometry.dispose(); if (c.im.dispose) c.im.dispose(); }
+  treesDrop(c);
   K.chunks.delete(key); K.dropped++; K.rocks -= c.obs.length;
   return true;
 }
@@ -2322,6 +2327,167 @@ function onChunk(enter, leave) {
   if (!f[0] && !f[1]) return;
   PROPS.fns.push(f);
   if (f[0]) for (const c of PROPS.chunks.values()) { try { f[0](propsInfo(c)); } catch (e) { console.error("onChunk", e); } }
+}
+/* ---- trees by chunk (16.4c2) ----
+   In a streamed land with `woods` in its row the birches, the pines and the fallen logs come with the 2048 m chunk,
+   like the rocks (buildProps' three scatters round the booted window are the Nordkinn's and are skipped in a streamed
+   land). treesBuild(c) runs inside propsBuild, treesDrop(c) inside propsDrop.
+   Where the wood is: woodFd() is genSnow's own rule (shelter over 0.25, slope under 0.5, the 300 m field over 0.46
+   and field times shelter over 0.28) read from position, not from the bio grid, so a chunk does not depend on the
+   window that happened to mark it. In the wood a birch try is kept at (field - 0.44) * 5 and a pine at its grove
+   odds, outside it the row's birch() / pine() stragglers at buildProps' odds; nothing above the row's `line` (the
+   tree line; pines stop at 0.94 of it). The Nordkinn's 175 / 165 / 130 m are those fractions of a line of 175.
+   A chunk's trees come from its own seeded stream (the rocks' seed, salted: the rocks' draws are not touched). Every
+   try draws ALL its numbers whether it is kept or not, so a chunk is the same trees on any visit, from any window
+   and on any boot. A pine keeps 3 m off the chunk's birches and pines (the tries' order, which is the stream's).
+   Further out (wildLife k, 16.4c1's number): a try's odds times (1 + tree * k), the chunk's caps times (1 + cap * k
+   at its middle): 1000 birches and 850 pines at a landing, 1600 and 1360 far out, so the fullest window (16 chunks
+   at the cap, 47,360) holds fewer trees than the Nordkinn's 48,000. Logs: 24 to 38 a chunk, in the wood only.
+   Drawn like the Nordkinn's: 512 m cells (absolute, so a cell is the same trees from any window) of two
+   InstancedMeshes, the far geometry past the LOD distance (pineCull walks pineCells / birchCells, which hold these
+   cells while their chunk is loaded). A chunk has its OWN copy of the eight tree geometries' attributes and its
+   cells share them: r128 cannot dispose one of several geometries that share attributes while the others live, and
+   a chunk's cells all go together. A tree's obstacle holds its cell itself (o.cref; o.cell is -1) because the
+   arrays' indexes move when a chunk leaves; treesDrop marks it o.gone for anything still holding it (the wobble list).
+   Tree wells (freshBase) read obGrid as they always did: a new chunk is 2 km or more from the rider when it comes
+   in, so its pines stand before any snow cell under them is made.
+   WOODS.test(on) is the tests' switch: no streamed land has woods yet (17's county will), so it hangs
+   PROVING_TEST_WOODS on the booted streamed row, makes the window's snow again (genSnow marks the wood on the bio
+   grid and thins the snow under it by the row: snow depth, a rock's seat and SAR's "in the forest" read those) and
+   rebuilds the loaded chunks, which leaves the window as a land booted with that row would have it.
+   The Nordkinn has no chunk records: its trees, to the bit, are buildProps' (x16_ways holds their fingerprint). */
+const PROVING_TEST_WOODS = {
+  shelter: (x, z, h) => sstep(0.42, 0.62, fbm(x / 800 + 3.3, z / 800 - 5.1, 2)) * sstep(4, 14, h),
+  birch: (x, z, h) => h > 8, pine: (x, z, h) => h > 8, pineZ: -1e9, line: 900   /* no tree line to speak of: the proving ground's far country stands at 400 m and more, and with a line at 400 it was the barest band */
+};
+const WOODS = { btries: 9000, ptries: 8000, ltries: 600, bcap: 1000, pcap: 850, lcap: 24, tree: 0.8, cap: 0.6, cell: 512, off: false, base: null, mats: null, row0: undefined, trees: 0, birch: 0, pine: 0, logs: 0, ms: 0, max: 0,
+  test(on) {
+    if (!RG.stream || WIN.job) return -1;
+    if (this.row0 === undefined) this.row0 = RG.woods || null;
+    RG.woods = on ? PROVING_TEST_WOODS : this.row0;
+    genSnow(0, GN - 1, 0, GN - 1);                                     // the window's snow and its wood marks (bio 2) by the row, as a boot or a window move would have made them
+    for (const key of Array.from(PROPS.chunks.keys())) propsDrop(key);
+    PROPS.queue = []; propsBoot();
+    return this.trees;
+  } };
+function woodSlope(x, z) { return Math.hypot(groundAt(x + 2, z) - groundAt(x - 2, z), groundAt(x, z + 2) - groundAt(x, z - 2)) / 4; }
+function woodFd(sh, x, z, s) {                                          // the 300 m field's value where the wood stands (sh: the row's shelter there, s: the slope), else 0
+  if (!(sh > 0.25) || s >= 0.5) return 0;
+  const fd = fbm(x / 300 + 40, z / 300 - 3, 3);
+  return fd > 0.46 && fd * sh > 0.28 ? fd : 0;
+}
+function treesBuild(c) {
+  c.tobs = []; c.cells = []; c.lm = null; c.nb = c.np = c.nl = 0;
+  const WD = RG.woods; if (!WD || !RG.stream) return;
+  const t0 = performance.now(), K = PROPS, W = WOODS, s = K.step, x0 = c.cx * s + K.pad, z0 = c.cz * s + K.pad, w = s - 2 * K.pad, rnd = mulberry32(propSeed(c.cx, c.cz) ^ 0x2545f491);
+  const kc = W.off ? 0 : wildLife(c.cx * s + s / 2, c.cz * s + s / 2), line = WD.line || 175, capK = 1 + W.cap * kc;
+  const taken = new Set(), tkey = (i, j) => (i + 8192) * 16384 + j + 8192;
+  const busy = (x, z) => { const i = Math.floor(x / 3), j = Math.floor(z / 3); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (taken.has(tkey(i + a, j + b))) return true; return false; };
+  const birch = [], pine = [], logs = [];
+  for (let n = 0, cap = Math.round(W.bcap * capK); n < W.btries && birch.length < cap; n++) {
+    const x = x0 + rnd() * w, z = z0 + rnd() * w, u = rnd(), sz = 0.7 + rnd() * 0.7, r = [rnd(), rnd(), rnd(), rnd()];
+    const b = bioAt(x, z); if (b === 1 || b === 3) continue;
+    const h = groundAt(x, z); if (h > line) continue;
+    const m = 1 + (W.off ? 0 : W.tree * wildLife(x, z)), sh = WD.shelter(x, z, h), in0 = sh > 0.25;
+    if (!in0 && u > 0.012 * m) continue;                               // the cheap answer first: most tries are open fell
+    const sl = woodSlope(x, z); if (sl > 0.55) continue;
+    const fd = in0 ? woodFd(sh, x, z, sl) : 0;
+    if (fd) { if (u > (fd - 0.44) * 5 * m) continue; }
+    else if (u > 0.012 * m || !WD.birch(x, z, h)) continue;
+    if (nearSite(x, z, 24)) continue;
+    taken.add(tkey(Math.floor(x / 3), Math.floor(z / 3)));
+    birch.push([x, z, sz, r]);
+  }
+  const t1 = performance.now();
+  for (let n = 0, cap = Math.round(W.pcap * capK); n < W.ptries && pine.length < cap; n++) {
+    const x = x0 + rnd() * w, z = z0 + rnd() * w, u = rnd(), sz = 0.7 + rnd() * 0.65, r = [rnd(), rnd(), rnd(), rnd(), rnd()];
+    if (z < WD.pineZ) continue;
+    const b = bioAt(x, z); if (b === 1 || b === 3) continue;
+    const h = groundAt(x, z); if (h > line * 0.94 || h < 3) continue;
+    const m = 1 + (W.off ? 0 : W.tree * wildLife(x, z)), sh = WD.shelter(x, z, h), in0 = sh > 0.25;
+    if (!in0 && u > 0.03 * m) continue;
+    const sl = woodSlope(x, z); if (sl > 0.5) continue;
+    const fd = in0 ? woodFd(sh, x, z, sl) : 0;
+    if (!fd && (u > 0.03 * m || !WD.pine(x, z, h))) continue;
+    const pocket = fbm(x / 170 - 17, z / 170 + 9, 3);
+    if (fd) { if (u > Math.max(0.16, (pocket - 0.38) * 7 * (h < line * 0.74 ? 1 : 0.4)) * m) continue; }
+    else if (u > (pocket > 0.52 ? 0.03 : 0.006) * m) continue;
+    if (nearSite(x, z, 24) || busy(x, z)) continue;
+    taken.add(tkey(Math.floor(x / 3), Math.floor(z / 3)));
+    pine.push([x, z, sz, r]);
+  }
+  for (let n = 0, cap = Math.round(W.lcap * capK); n < W.ltries && logs.length < cap; n++) {
+    const x = x0 + rnd() * w, z = z0 + rnd() * w, len = 4 + rnd() * 5, a = rnd() * Math.PI;
+    const b = bioAt(x, z); if (b === 1 || b === 3) continue;
+    const h = groundAt(x, z); if (h > line) continue;
+    const sh = WD.shelter(x, z, h); if (!(sh > 0.25) || !woodFd(sh, x, z, woodSlope(x, z)) || nearSite(x, z, 30)) continue;
+    logs.push([x, z, len, a]);
+  }
+  const t2 = performance.now(); c.nb = birch.length; c.np = pine.length; c.nl = logs.length;
+  if (!(c.nb + c.np + c.nl)) { W.ms = performance.now() - t0; return; }
+  if (!W.base) {
+    const logGeo = paint(new THREE.CylinderGeometry(0.34, 0.38, 1, 8).rotateZ(Math.PI / 2), (x, y, z, ny) => ny > 0.55 ? [0.9, 0.93, 0.98] : [0.28, 0.2, 0.15]);
+    W.base = birchGeos().concat(pineGeos(), pineGeosLo(), [logGeo]);    // 0-3 birch (near trunk, near snow, far trunk, far snow), 4-5 pine near, 6-7 pine far, 8 the log
+    W.mats = [breezeMat(), breezeMat(true), breezeMat(), breezeMat(true), new THREE.MeshLambertMaterial({ vertexColors: true })];
+  }
+  const own = c.own = W.base.map(g => g.clone());
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const wrap = (g, bs) => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.boundingSphere = bs; return o; };
+  const cellsOf = (list, isPine) => {
+    const by = new Map();
+    for (const t of list) { const key = Math.floor(t[0] / W.cell) + "," + Math.floor(t[1] / W.cell); let a = by.get(key); if (!a) by.set(key, a = []); t.push(groundAt(t[0], t[1]) - 0.25); a.push(t); }
+    for (const a of by.values()) {
+      let mx = 0, mz = 0, lo = 1e9, hi = -1e9, rr = 0;
+      for (const t of a) { mx += t[0]; mz += t[1]; lo = Math.min(lo, t[4]); hi = Math.max(hi, t[4]); } mx /= a.length; mz /= a.length;
+      for (const t of a) rr = Math.max(rr, Math.hypot(t[0] - mx, t[1] - mz));
+      const bs = isPine ? new THREE.Sphere(new THREE.Vector3(mx, (lo + hi) / 2 + 5, mz), Math.hypot(rr + 4, (hi - lo) / 2 + 12)) : new THREE.Sphere(new THREE.Vector3(mx, (lo + hi) / 2 + 3, mz), Math.hypot(rr + 3, (hi - lo) / 2 + 8));
+      const g0 = isPine ? 4 : 0, hiG = [wrap(own[g0], bs), wrap(own[g0 + 1], bs)], loG = [wrap(own[g0 + 2], bs), wrap(own[g0 + 3], bs)];
+      const tm = new THREE.InstancedMesh(hiG[0], W.mats[isPine ? 2 : 0], a.length), cap = new THREE.InstancedMesh(hiG[1], W.mats[isPine ? 3 : 1], a.length);
+      const cell = { tm, cap, x: mx, z: mz, r: bs.radius, lod: 0, hi: hiG, lo: loG, chunk: c.key };
+      a.forEach(([x, z, sz, r, y], i) => {
+        const yaw = r[0] * 6.28, sy = sz * (isPine ? 0.9 + r[1] * 0.3 : 0.85 + r[1] * 0.35);
+        q.setFromAxisAngle(up, yaw); sc.set(sz, sy, sz); p.set(x, y, z); m4.compose(p, q, sc); tm.setMatrixAt(i, m4); cap.setMatrixAt(i, m4);
+        if (isPine) { const v = 0.8 + r[2] * 0.35; tm.setColorAt(i, col.setRGB(v, v * (0.95 + r[3] * 0.12), v * (0.9 + r[4] * 0.1))); }
+        else { const v = 0.85 + r[2] * 0.25; tm.setColorAt(i, col.setRGB(v, v * (0.95 + r[3] * 0.1), v)); }
+        const o = { x, z, r: (isPine ? 0.42 : 0.3) * sz, top: 1e9, tree: i, cell: -1, cref: cell, s: sz, sy, yaw, y, snowy: true, wob: null };
+        if (isPine) o.pine = true;
+        addOb(o); c.tobs.push(o);
+      });
+      tm.castShadow = cap.castShadow = true; tm.frustumCulled = cap.frustumCulled = true; scene.add(tm, cap);
+      (isPine ? pineCells : birchCells).push(cell); c.cells.push(cell);
+    }
+  };
+  cellsOf(birch, false); cellsOf(pine, true);
+  if (logs.length) {
+    let mx = 0, mz = 0, lo = 1e9, hi = -1e9, rr = 0;
+    for (const t of logs) { mx += t[0]; mz += t[1]; } mx /= logs.length; mz /= logs.length;
+    const lm = new THREE.InstancedMesh(own[8], W.mats[4], logs.length);   // the chunk's own copy outright: the cylinder is indexed, and nothing shares it
+    logs.forEach(([x, z, len, a], i) => {
+      const y = groundAt(x, z) + sampleG(freshG, x, z) * 0.55; lo = Math.min(lo, y); hi = Math.max(hi, y); rr = Math.max(rr, Math.hypot(x - mx, z - mz));
+      q.setFromAxisAngle(up, a); sc.set(len, 1, 1); p.set(x, y, z); m4.compose(p, q, sc); lm.setMatrixAt(i, m4);
+      const dx = Math.cos(a), dz = -Math.sin(a);
+      for (let t = -0.5; t <= 0.5; t += 1 / Math.ceil(len / 0.8)) { const o = { x: x + dx * t * len, z: z + dz * t * len, r: 0.42, top: y + 0.36, log: true }; addOb(o); c.tobs.push(o); }
+    });
+    lm.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, (lo + hi) / 2, mz), Math.hypot(rr + 6, (hi - lo) / 2 + 2));
+    lm.castShadow = true; lm.frustumCulled = true; scene.add(lm); c.lm = lm;
+  }
+  W.birch += c.nb; W.pine += c.np; W.logs += c.nl; W.trees += c.nb + c.np;
+  W.ms = performance.now() - t0; if (W.ms > W.max) { W.max = W.ms; W.split = [t1 - t0, t2 - t1, W.ms - (t2 - t0)]; }   /* the slowest chunk: its birch tries, its pine and log tries, its meshes and obstacles (ms) */
+}
+function treesDrop(c) {
+  if (!c.tobs || !(c.tobs.length + c.cells.length) && !c.lm) return;
+  const W = WOODS;
+  for (const o of c.tobs) { o.gone = true; const k = obKey(o.x, o.z), a = obGrid.get(k), i = a ? a.indexOf(o) : -1; if (i >= 0) { a.splice(i, 1); if (!a.length) obGrid.delete(k); } }
+  for (const cell of c.cells) {
+    scene.remove(cell.tm, cell.cap);
+    for (const g of cell.hi.concat(cell.lo)) g.dispose();
+    if (cell.tm.dispose) { cell.tm.dispose(); cell.cap.dispose(); }
+    for (const list of [pineCells, birchCells]) { const i = list.indexOf(cell); if (i >= 0) list.splice(i, 1); }
+  }
+  if (c.lm) { scene.remove(c.lm); c.lm.geometry.dispose(); if (c.lm.dispose) c.lm.dispose(); }
+  if (c.own) for (const g of c.own) g.dispose();
+  W.birch -= c.nb; W.pine -= c.np; W.logs -= c.nl; W.trees -= c.nb + c.np;
+  c.tobs = []; c.cells = []; c.lm = null; c.own = null;
 }
 
 /* ---------------- sled + rider ---------------- */
@@ -4325,7 +4491,7 @@ function updWobble(dt) {
   if (!wobbling.length) return;
   for (let i = wobbling.length - 1; i >= 0; i--) {
     const o = wobbling[i], w = o.wob;
-    if (!w || o.tree === undefined || !(o.pine ? pineCells : birchCells)[o.cell]) { if (o) o.wob = null; wobbling.splice(i, 1); continue; }
+    if (!w || o.tree === undefined || (o.cref ? o.gone : !(o.pine ? pineCells : birchCells)[o.cell])) { if (o) o.wob = null; wobbling.splice(i, 1); continue; }
     w.t += dt;
     const env = Math.exp(-2.4 * w.t), tilt = w.amp * env * Math.sin(w.t * 8.5 / Math.sqrt(o.s));
     if (env < 0.01) { setTree(o, 0); o.wob = null; wobbling.splice(i, 1); } else setTree(o, tilt);
