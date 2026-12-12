@@ -132,7 +132,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    Not done here: the church is still a white box with a cone (item 8/R4 class), and the helsesenter's windows at
    night are item 9.
 3. [ ] **Villages are a handful of houses dropped on open snow, away from the water.** One village a pass.
-   - [x] **Mehamn** (script v349, %HASH3%). It stood on the open plain 430 m from any water, a shop and seven houses in a
+   - [x] **Mehamn** (script v349, cbab6df). It stood on the open plain 430 m from any water, a shop and seven houses in a
      44 m ring at random angles. Now the site is pinned at the head of its bay (616, -3468; the ferry landing 110 m
      down the quay street), and `KIT.plan` (tracklayer.js) lays it out: three streets from the square (the road in,
      the shore street, the quay street), seven houses on lots along them with the door to the street 13-15 m back,
