@@ -174,12 +174,28 @@ function provingLand(x, z) {
 function provingBase(x, z) { return provingH(x, z, landAt(x, z)); }
 // the same land past the window's edge, where landAt has no grid: the coast field itself (the far line, 16.3b2b2)
 function provingBeyond(x, z) { return provingH(x, z, provingLand(x, z)); }
+/* Wilder ground further out (16.4b). A land's `wild(x, z)` is 0 where a rider arrives and 1 in its far country, and a
+   streamed land's height function reads it: here k (0 out to 360 m from the row's seed, which holds the landing 170 m
+   from it, its bench and the shore it was sited on, so those are the ground they were, to the bit; 1 from 6 km) lays
+   hills over the fell it was: one smooth field 900 m to a cell, up to 200 m above and below the old ground far out,
+   and only inland (nothing where the land is under about 60 m, so the shore stays a shore). Long and tall on purpose:
+   the first tries widened the fell's own octaves and added 400 m ridges, which doubled the slope just as well but
+   made the country busy rather than big. Measured over the land (x16_wild.mjs): the mean slope goes 0.11 near the
+   landing, 0.16 in the middle country, 0.22 far out, with about one place in twenty there steeper than a sled climbs.
+   It is absolute and seeded by position alone: the middle is the row's own constant, NOT RG.landing, which
+   provingSites moves onto the shore after the first ground is made (a chunk generated before and after that would
+   differ). So a chunk is the same from any window and on any boot, and provingBeyond (the far line) is the
+   same rule because it is the same function. The Nordkinn's wild is 0 and its ground is baseH, untouched.
+   16.4c reads the same number for what stands and lives on the ground. WILDG.off is the tests' switch (the old fell). */
+const WILDG = { x: -2700, z: 0, r: 6000, k0: 0.06, amp: 400, s: 900, off: false };
+function provingWild(x, z) { return clamp(Math.hypot(x - WILDG.x, z - WILDG.z) / WILDG.r, 0, 1); }
 function provingH(x, z, b) {
   if (b <= 0) return -3 + b * 60;
-  const h = 300 * Math.pow(b, 1.3) + (fbm(x / 430 + 16.01, z / 430 - 3.3, 4) - 0.5) * 80 * sstep(0.05, 0.4, b) + (fbm(x / 115 + 4.4, z / 115 + 9.9, 3) - 0.5) * 12 * sstep(0.01, 0.08, b);
+  const k = WILDG.off ? 0 : sstep(WILDG.k0, 1, provingWild(x, z));
+  let h = 300 * Math.pow(b, 1.3) + (fbm(x / 430 + 16.01, z / 430 - 3.3, 4) - 0.5) * 80 * sstep(0.05, 0.4, b) + (fbm(x / 115 + 4.4, z / 115 + 9.9, 3) - 0.5) * 12 * sstep(0.01, 0.08, b);
+  if (k > 0) h += (vn(x / WILDG.s - 7.7, z / WILDG.s + 21.3) - 0.5) * WILDG.amp * k * sstep(0.3, 1, b);
   return Math.max(h, 0.6);
 }
-function provingWild(x, z) { return clamp(Math.hypot(x - RG.landing.x, z - RG.landing.z) / 6000, 0, 1); }
 // the proving ground's places: the landing and nothing else. SITES keeps its identity (it is handed out by reference),
 // so the Nordkinn's rows are taken out of it; the garage's record stays, placeless, for the readers that hold it.
 function provingSites() {

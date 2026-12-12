@@ -8,8 +8,8 @@
 //    the window's four edges it stands where the far terrain stands
 //  2 the skyline across a move. The same view is drawn before and after the window steps and again after it steps
 //    back, all in one task (nothing else moves), twice over: straight to the canvas and through the post chain (the
-//    frame the game shows). With the sheet no column of the 720-row frame changes over more than 2 px drawn straight,
-//    3 through the chain; with the sheet hidden the same views do (the test sees what it is for); stepping back gives
+//    frame the game shows). With the sheet no column of the 720-row frame changes over more than 3 px drawn straight,
+//    4 through the chain (2 and 3 before 16.4b's hills); with the sheet hidden the same views do (the test sees what it is for); stepping back gives
 //    back, to the bit, everything the frame is drawn from, and the first frame to one level of 255 (see the note at the
 //    assert); what the sheet adds to a still view is the fog's colour
 //  3 the sea's plane does not show on the land side: the views up the fell are the same frame with the plane hidden
@@ -146,8 +146,12 @@ if (sec(2)) {
   // every other preset (the post chain: fog from the depth buffer). The chain's fog misses the pixels an outline only
   // partly covers (their depth sample is the sky's), so the far terrain's own skyline carries a rim one pixel deep of
   // its unfogged colour that the sheet, drawn in the fog's colour, has not: across a move that rim comes and goes
-  // where the two change hands. The outline itself is held to 2 px drawn straight; through the chain a column may
-  // change over 3.
+  // where the two change hands. The outline itself is held to 3 px drawn straight; through the chain a column may
+  // change over 4.
+  // (Both were one less, 2 and 3, until 16.4b made the far country hills: wild's relief stands up to 200 m over the
+  // old fell on the skyline, and where a move takes a hill from the sheet (the fog's flat colour) into the far
+  // terrain (lit, fogged by its distance) a column now changes over 3 px in five of the fourteen views; with the
+  // sheet hidden the same views went from 6 px to 16, so the sheet does more than it did, not less.)
   const chainOn = await J("!!(window.TLXPOST && TLXPOST.on())");
   let FH = 0, back = 0, backN = 0, backV = 0, cycles = 0, parts = 0; const held = [];
   for (const mode of ["direct", "chain"]) {
@@ -165,7 +169,7 @@ if (sec(2)) {
       if (r.off.band > 2) seen++; sumOn += r.on.n6; sumOff += r.off.n6; FH = r.on.H;
     }
     console.log(lines.join("\n"));
-    const lim = mode === "direct" ? 2 : 3, way = mode === "direct" ? "drawn straight to the canvas" : "through the post chain";
+    const lim = mode === "direct" ? 3 : 4, way = mode === "direct" ? "drawn straight to the canvas" : "through the post chain";
     ok(worstOn <= lim, `2 ${way}, with the sheet: in ${VIEWS.length} views across a move no column of the frame changes over more than ${lim} px (the deepest ${worstOn} px, the worst pixel ${mxOn} of 255)`);
     ok(worstOff >= 4 && seen >= 4, `2 ${way}, the sheet hidden: ${seen} of ${VIEWS.length} views change over more than 2 px in a column, the deepest ${worstOff} px (the worst pixel ${mxOff} of 255): the far terrain's outline ends at the square`);
     ok(sumOn * 3 < sumOff, `2 ${way}: over all the views ${sumOn} px change by more than 6 of 255 with the sheet, ${sumOff} without it (under a third)`);
