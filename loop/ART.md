@@ -230,7 +230,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      ease to the mean sooner as the pixel's footprint grows.
      Since 6d the far terrain's waterline is the coast's own; what is left of 6b is the fine patch (the 4 m
      grid's stepped wall round the rider) and the snow's ruler edge.
-   - [x] **6d. BUG (beta 0629 #2): the shore is a sawtooth from the air.** (script v358, %HASH6D%) After 6c made the
+   - [x] **6d. BUG (beta 0629 #2): the shore is a sawtooth from the air.** (script v358, 70e0f0e) After 6c made the
      bluff's face rock, its lip and foot showed as a regular zigzag with teeth of about 20 m, "a folded paper edge"
      (`tlloop/w6c/w6c_air_sea_day.jpg`, `art/i6d/before/`). Cause: a far-terrain vertex is land or sea node by
      node, so the shore was the 8 m grid's staircase (a land vertex of the shore's row lay anywhere from 0 to 11 m
