@@ -6054,7 +6054,10 @@ const SITES = [
   { id: "depot", name: "Kjøllefjord quay", seed: [-1300, -385], type: "depot", clear: 150 },
   { id: "garage", name: "Nordkinn Skuter & Service", seed: null, type: "shop" },
   { id: "dyfjord", name: "Dyfjord", seed: [-2250, -2050], type: "cabin", kind: "village", houses: 4, clear: 70 },
-  { id: "mehamn", name: "Mehamn", seed: [650, -3150], type: "cabin", kind: "village", houses: 7, clear: 90 },
+  /* Mehamn stands at the head of its bay (art & world lane, ART.md item 3): it stood on the open plain 430 m inland
+     with no water in sight. `pin` = the seed is the place itself (computeSites takes it as it lies when it is dry
+     and level); `plan` lays the village out on streets (KIT.plan): metres of street inland and along the shore. */
+  { id: "mehamn", name: "Mehamn", seed: [616, -3468], pin: true, plan: { inland: 72, shore: 120, toward: [2250, -3350] }, type: "cabin", kind: "village", houses: 7, clear: 90 },
   { id: "gamvik", name: "Gamvik", seed: [2250, -3350], type: "cabin", kind: "village", houses: 5, clear: 80 },
   { id: "skjanes", name: "Skjånes", seed: [3450, 650], type: "cabin", kind: "village", houses: 3, clear: 60 },
   { id: "lebesby", name: "Lebesby", seed: [-3050, 1450], type: "cabin", kind: "village", houses: 5, clear: 80 },
@@ -6109,7 +6112,8 @@ function flatSpot(sx, sz, R) {
 function computeSites() {
   for (const s of SITES) {
     if (s.type === "shop") continue;
-    const p = flatSpot(s.seed[0], s.seed[1], s.type === "relay" ? 60 : s.type === "home" ? 30 : 90); s.x = p[0]; s.z = p[1];
+    const pinned = s.pin && !isSea(s.seed[0], s.seed[1]) && !isWater(s.seed[0], s.seed[1]) && bioAt(s.seed[0], s.seed[1]) === 0 && slopeAt(s.seed[0], s.seed[1], 6) < 0.12;
+    const p = pinned ? s.seed : flatSpot(s.seed[0], s.seed[1], s.type === "relay" ? 60 : s.type === "home" ? 30 : 90); s.x = p[0]; s.z = p[1];
     s.y = groundAt(s.x, s.z);
   }
   depot = SITES[0]; garageSite = SITES[1];
@@ -6148,7 +6152,7 @@ function nearestPlug() {
 }
 const STATIONS = [
   { id: "st_kjollefjord", name: "Kjøllefjord Drivstoff", near: "depot", price: 2.45, r0: 130, dir: 0.35 },
-  { id: "st_mehamn", name: "Mehamn Drivstoff", near: "mehamn", price: 2.6, r0: 100, dir: 2.2 },
+  { id: "st_mehamn", name: "Mehamn Drivstoff", near: "mehamn", price: 2.6, r0: 148, dir: 1.75 },   /* on the road in, past the last house of the planned village's inland street (ART.md item 3) */
   { id: "st_lebesby", name: "Lebesby Drivstoff", near: "lebesby", price: 2.55, r0: 100, dir: -0.6 }
 ];
 const fuelFmt = v => "$" + v.toFixed(2) + "/L";
@@ -6771,8 +6775,89 @@ const KIT = (() => {
     return g;
   };
   // a village: a shop on the flat, houses around it (a different KIT.HT type each, dealt by a position hash so no two neighbours
-  // match), a lamp or two, racks down by the shore
+  // match), a lamp or two, racks down by the shore (K.village, below the planned kind)
+  /* ---- a planned village (art & world lane, ART.md item 3) ----
+     A village used to be its shop and a ring of houses at random angles on open snow, with no street and nothing at
+     the water. A site row with `plan` is laid out the way a Finnmark fishing village lies instead:
+       - the square is the site (the shop faces it). The nearest sea decides the frame: n toward the water, t along
+         the shore (toward `plan.toward`);
+       - three streets leave the square: INLAND (the road in), SHORE (along the bay, the road on), and the QUAY
+         street down to the water. tlx-roads.js builds its routes onto them: a road arrives by the gate (the far
+         end) of the arm nearest where it comes from, and the road that ends here runs on down the quay street;
+       - the houses stand on lots along the inland and shore streets, alternate sides first, 13-15 m back (a drive needs 11.5 m to hold its mouth on the street), the door
+         (the gable end) to the street; each door record carries `vst`, its point on the street, for the driveway;
+       - boat sheds (naust) stand gable to the sea either side of the landing, the cod racks beside them, lamps on
+         the street's shoulder.
+     s.vplan = { n, t, qd, arms: { inland, shore, quay } (each { id, pts: [[x, z]...] from the square out }),
+     gates: [inland, shore], lots, sheds, racks, lamps } is what tlx-roads.js and scenarios/w3_village.mjs read.
+     Returns false (and the old ring is built) where no sea lies within 400 m. */
+  K.plan = (s, seed) => {
+    const PL = s.plan, rnd = mulberry32(seed);
+    let qa = 0, qd = 1e9;                                             /* the scan tlx-ferry.js uses for the landing: the quay street runs at it */
+    for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2; for (let r = 20; r < 900; r += 4) if (isSea(s.x + Math.cos(a) * r, s.z + Math.sin(a) * r)) { if (r < qd) { qd = r; qa = a; } break; } }
+    if (qd > 400) return false;
+    const nx = Math.cos(qa), nz = Math.sin(qa); let tx = -nz, tz = nx;
+    if (PL.toward && (PL.toward[0] - s.x) * tx + (PL.toward[1] - s.z) * tz < 0) { tx = -tx; tz = -tz; }
+    const dry = (x, z) => !isSea(x, z) && !isWater(x, z) && groundAt(x, z) > SEA + 0.9;
+    const arm = (id, dx, dz, len) => { const pts = [[s.x, s.z]]; for (let r = 6; r <= len + 0.01; r += 6) { const x = s.x + dx * r, z = s.z + dz * r; if (!dry(x, z) || slopeAt(x, z, 6) > 0.3) break; pts.push([x, z]); } return { id, dx, dz, len: (pts.length - 1) * 6, pts }; };
+    const A = { inland: arm("inland", -nx, -nz, PL.inland || 120), shore: arm("shore", tx, tz, PL.shore || 100), quay: arm("quay", nx, nz, Math.max(12, Math.floor((qd - 28) / 6) * 6)) };
+    const arms = [A.inland, A.shore, A.quay];
+    const offArm = (x, z, skip) => { let b = 1e9; for (const a of arms) { if (a === skip) continue; const u = clamp((x - s.x) * a.dx + (z - s.z) * a.dz, 0, a.len); b = Math.min(b, Math.hypot(x - s.x - a.dx * u, z - s.z - a.dz * u)); } return b; };
+    const V = s.vplan = { n: [nx, nz], t: [tx, tz], qd, arms: A, gates: [A.inland, A.shore].filter(a => a.len >= 36), lots: [], sheds: [], racks: [], lamps: [] };
+    const vl = { site: s.id, types: [], plan: true }; K.vlog.push(vl);
+    // ---- the lots: along the shore street first (both sides, staggered: every house within sight of the water), then
+    // the quay street, then the first lots of the road in; a slot is skipped where the ground or a neighbour says no
+    const n = s.houses || 4, used = [], slots = [];
+    for (let k = 0; k < 5; k++) { const u = 30 + k * 20; if (u <= A.shore.len - 18) slots.push({ a: A.shore, u, side: k % 2 ? 1 : -1 }); }   /* not at the gate: a drive's mouth there shares the ground with the open road's first bank */
+    slots.push({ a: A.quay, u: 34, side: 1 }, { a: A.quay, u: 54, side: -1 }, { a: A.quay, u: 74, side: 1 }, { a: A.inland, u: 30, side: -1 }, { a: A.inland, u: 30, side: 1 }, { a: A.quay, u: 34, side: -1 });
+    for (let k = 0; k < 5; k++) { const u = 30 + k * 20; if (u <= A.shore.len - 18) slots.push({ a: A.shore, u, side: k % 2 ? -1 : 1 }); }
+    for (let k = 1; k < 4; k++) { const u = 30 + k * 20; if (u <= A.inland.len - 18) slots.push({ a: A.inland, u, side: k % 2 ? 1 : -1 }); }
+    for (const sl of slots) {
+      if (V.lots.length >= n) break;
+      const a = sl.a, nt = K.HT.length, prev = used.length ? used[used.length - 1] : -1, first = used.length ? used[0] : -1, last = V.lots.length === n - 1;
+      const px = s.x + a.dx * sl.u, pz = s.z + a.dz * sl.u, lx = -a.dz * sl.side, lz = a.dx * sl.side;      // the lot's point on the street, and the way off it
+      let k = hpos(px + lx * 9, pz + lz * 9, seed) % nt;
+      for (let q = 0; q < nt; q++) { const c = (k + q) % nt; if (!used.includes(c) || (used.length >= nt && c !== prev && !(last && c === first))) { k = c; break; } }
+      const t = K.HT[k], w = t.w[0] + rnd() * (t.w[1] - t.w[0]), d = t.d[0] + rnd() * (t.d[1] - t.d[0]), h = t.h[0] + rnd() * (t.h[1] - t.h[0]);
+      const back = 13 + rnd() * 2 + d / 2, hx = px + lx * back, hz = pz + lz * back, R = Math.max(w, d) / 2;
+      if (!dry(hx, hz) || !dry(hx + lx * R, hz + lz * R) || slopeAt(hx, hz, 5) > 0.25 || offArm(hx, hz, a) < R + 6) continue;
+      if (Math.hypot(hx - (s.x - 11), hz - s.z) < R + 12 || V.lots.some(q => Math.hypot(q.x - hx, q.z - hz) < R + q.R + 5)) continue;
+      const ry = Math.atan2(-lx, -lz) + (rnd() - 0.5) * 0.1;                                            // the door (local +z) to the street
+      used.push(k); vl.types.push(t.id);
+      K.house(hx, hz, w, d, h, ry, K.white, true, t);
+      K.doors[K.doors.length - 1].vst = [px, pz];
+      V.lots.push({ x: hx, z: hz, R, arm: a.id, u: sl.u, side: sl.side, st: [px, pz], back: +(back - d / 2).toFixed(1) });
+    }
+    // ---- at the water: boat sheds either side of the landing (gable to the sea), cod racks beside them
+    const sx0 = s.x + nx * qd, sz0 = s.z + nz * qd, tide = (bx, bz) => { for (let r = 0; r < 140; r += 1.5) if (isSea(bx + nx * r, bz + nz * r)) return r; return -1; };
+    const clearOf = (x, z, r) => !V.lots.some(q => Math.hypot(q.x - x, q.z - z) < q.R + r) && !V.sheds.some(q => Math.hypot(q.x - x, q.z - z) < 5 + r) && !V.racks.some(q => Math.hypot(q.x - x, q.z - z) < 6 + r);
+    [[26, 0], [37, 1], [-30, 2], [48, 0], [-41, 1], [59, 2]].forEach(([u, c], i) => {
+      if (V.sheds.length >= 3) return;
+      const bx = sx0 + tx * u - nx * 60, bz = sz0 + tz * u - nz * 60, r = tide(bx, bz); if (r < 12) return;
+      const D = 7 + (i % 2) * 0.8; let x = 0, z = 0, okk = false;
+      for (let back = 8; back <= 26 && !okk; back += 2) { x = bx + nx * (r - back - D / 2); z = bz + nz * (r - back - D / 2); okk = dry(x, z) && dry(x + nx * D / 2, z + nz * D / 2) && dry(x - nx * D / 2, z - nz * D / 2); }   /* as near the tideline as its whole floor is dry */
+      if (!okk || slopeAt(x, z, 4) > 0.3 || !clearOf(x, z, 4) || offArm(x, z) < 9) return;
+      K.house(x, z, 4.4 + (i % 3) * 0.3, D, 2.2, Math.atan2(nx, nz) + (rnd() - 0.5) * 0.08, [K.red, K.yellow, K.red][c], false);
+      V.sheds.push({ x, z, u });
+    });
+    for (const u of [72, 86, -66, -80]) {
+      if (V.racks.length >= 2) break;
+      const bx = sx0 + tx * u - nx * 70, bz = sz0 + tz * u - nz * 70, r = tide(bx, bz); if (r < 20) continue;
+      const x = bx + nx * (r - 22), z = bz + nz * (r - 22);
+      if (!dry(x, z) || slopeAt(x, z, 4) > 0.25 || !clearOf(x, z, 8) || offArm(x, z) < 10) continue;
+      K.hjell(x, z, 10, Math.atan2(-tz, tx)); V.racks.push({ x, z, u });
+    }
+    // ---- lamps on the shoulder: the square, down each street, the landing
+    for (const [a, u, sd] of [[A.inland, 9, 1], [A.inland, A.inland.len - 6, -1], [A.shore, 44, 1], [A.shore, A.shore.len - 8, -1], [A.quay, A.quay.len - 3, -1]]) {
+      if (u < 6 || u > a.len) continue;
+      const x = s.x + a.dx * u - a.dz * sd * 5.4, z = s.z + a.dz * u + a.dx * sd * 5.4;
+      if (!dry(x, z) || obNear(x, z, 1.2) || offArm(x, z) < 4.6 || V.lots.some(q => Math.hypot(q.st[0] - x, q.st[1] - z) < 6.5)) continue;
+      K.lamp(x, z); V.lamps.push([x, z]);
+    }
+    return true;
+  };
   K.village = (s, seed) => {
+    if (s.plan && K.plan(s, seed)) return;
     const rnd = mulberry32(seed);
     const n = s.houses || 4, used = [], vl = { site: s.id, types: [] }; K.vlog.push(vl);
     for (let i = 0; i < n; i++) {
@@ -13811,6 +13896,21 @@ function townBlocks() {
    is untouched), so a sled or a walker crosses a street edge and a driveway mouth as it always did. The kit builds once,
    here, after tlx-roads has added the network roads, so both resolve their junctions together. TOWNG.road keeps the
    handle the tests read: { roads, meshes, lines }. */
+/* a planned village's driveways (ART.md item 3; KIT.plan gives each door `vst`, its point on the street): a narrow
+   road-kit drive from the street to 1.5 m before the door, packed snow with two bare wheel tracks, ending in the kit's
+   turning place (the yard before the door). A kit ribbon rather than only the plowed lane tlx-roads lays under it,
+   because the far terrain knows no plowing: past the fine snow patch a plowed lane is drawn full of snow, and the
+   houses stood beside their street with nothing joining them to it. */
+function villageDrives(K) {
+  let n = 0;
+  KIT.doors.forEach((D, i) => {
+    if (!D.vst) return;
+    const ex = D.x + D.nx * (D.d / 2 + 1.5), ez = D.z + D.nz * (D.d / 2 + 1.5), L = Math.hypot(ex - D.vst[0], ez - D.vst[1]); if (L < 5) return;
+    const pts = []; for (let k = 0, m = Math.max(3, Math.ceil(L / 2.5)); k <= m; k++) pts.push([D.vst[0] + (ex - D.vst[0]) * k / m, D.vst[1] + (ez - D.vst[1]) * k / m]);
+    if (K.add({ id: "drive:" + i, kind: "drive", pts, snow: () => 0.5, meta: { drive: true } })) n++;
+  });
+  return n;
+}
 function townRoads() {
   const G = TOWNG, K = window.TLXRK;
   const lamps = () => { for (let [x, z] of townBlocks.lamps || []) {          /* RD1b: a lamp never stands on asphalt: where the kit says its spot is road (a street's end bulb, a junction), it moves out, 0.5 m at a time, away from the nearest road */
@@ -13822,6 +13922,7 @@ function townRoads() {
   const drives = KIT.doors.filter(d => d.grid).map(d => ({ x: d.grid[0], z: d.grid[1], dx: d.x, dz: d.z, half: d.rr - 3.5 > 4.6 ? 3.2 : 1.9 }));   /* RD1b: each driveway opens the street's plow bank where it meets the street (wider before the store and the church) */
   G.lines.forEach((l, i) => { const r = K.add({ id: "town:" + (l[4] || i), kind: i === 1 ? "main" : "street", hw: G.HW, pts: [[l[0], l[1]], [l[2], l[3]]], snow: () => 0.28, mouths: drives, meta: { town: true, name: l[4] } }); if (r) ids.push(r.id); });
   if (civ && civ.hosp) { const r = K.add({ id: "town:Helsesenteret", kind: "street", hw: G.HW, pts: civ.hosp.pts, snow: () => 0.28, meta: { town: true, name: "Helsesenteret", civic: true } }); if (r) ids.push(r.id); }
+  villageDrives(K);
   K.build(); lamps();
   G.road = { ids, lines: G.lines.length, meshes: K.meshes, roads: K.roads, kit: K };
 }

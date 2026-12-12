@@ -93,10 +93,13 @@ function findBay(sp) {
   const W = api.world, rt = window.TLXR && TLXR.routes.find(r => r.id === sp.route); if (!rt || !rt.cum || rt.pts.length < 6) return null;
   const p = rt.pts, c = rt.cum, n = p.length, q = TLXS.TYPES[sp.type].tl, need = 1.5 + q.over + q.L + RIG.approach, tot = c[n - 1];
   const at = i => sp.end ? n - 1 - i : i, sAt = i => sp.end ? tot - c[at(i)] : c[at(i)];
+  /* a planned village (tracklayer.js KIT.plan) ends the road with its own streets, down to the quay: the lay-by is looked for from 90 m outside its gate, not among its houses */
+  let tail = 0; if (sp.end) for (let k = rt.segs.length - 1; k >= 0 && rt.segs[k].plan; k--) { const g = rt.segs[k].pts; for (let m = 1; m < g.length; m++) tail += Math.hypot(g[m][0] - g[m - 1][0], g[m][1] - g[m - 1][1]); }
   for (let i = 1; i < n - 2; i++) {
     const a = p[at(i)], s0 = sAt(i);
     if (s0 > RIG.maxS) break;
-    if (sp.end ? s0 < RIG.skipEnd : Math.hypot(a[0] - W.depot.x, a[1] - W.depot.z) < api.townR + RIG.skip) continue;
+    if (tail && (W.STATIONS || []).some(t => t.x !== undefined && Math.hypot(a[0] - t.x, a[1] - t.z) < 70)) continue;   /* nor across a fuel station's forecourt */
+    if (sp.end ? s0 < (tail ? tail + 90 : RIG.skipEnd) : Math.hypot(a[0] - W.depot.x, a[1] - W.depot.z) < api.townR + RIG.skip) continue;
     let j = i; while (j < n - 1 && sAt(j) - s0 < need) j++;
     if (sAt(j) - s0 < need) break;
     const b = p[at(j)], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < need * 0.98) continue;

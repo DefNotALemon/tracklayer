@@ -11,7 +11,7 @@
 // northbound out of Mehamn leave the map: no passage.
 //
 // BOARDING is on foot with the use control (keyboard, pad L3, the touch button: an api.footx provider) at the
-// boarding sign on the pier, or at the waiting shelter on Mehamn's landing (built here: the low shore 430 m north of
+// boarding sign on the pier, or at the waiting shelter on Mehamn's landing (built here: the low shore at the foot of
 // the village, with a plowed lane down to it and a pin on the Map). The first press says what it will cost and when
 // you get there; a second press inside PAX.arm seconds goes aboard. Fare PAX.fare; your sled goes as deck cargo for
 // PAX.sled more if it is the machine you are on and stands within PAX.sledR of the sign (anything towed behind it and

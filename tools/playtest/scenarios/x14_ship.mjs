@@ -96,7 +96,8 @@ if (STILLS) {
 await hour(40.7); s = await ship(); console.log("16:42:", JSON.stringify(s));
 ok(s.s === "arriving" && s.vis && s.d > 100 && s.along > 80 && !s.lines, `16:42: she is in the inlet, ${s.d.toFixed(0)} m off and coming, no lines yet`);
 await hour(41.93); s = await ship(); console.log("17:56:", JSON.stringify(s));
-ok(s.s === "leaving" && s.vis && s.d > 20 && s.along > 20 && s.bow > 0.7 && !s.lines && s.wake === true, `17:56: she is ${s.d.toFixed(0)} m off the pier going out bow first, a wake behind her`);
+/* bow: her heading against the pier's line. She steers for the longest run of open water once 60 m off, which from the pier at the head of the bay (Mehamn moved to its shore: ART.md item 3) is 50 degrees off the pier's line (0.64); it was within 45 (0.7) */
+ok(s.s === "leaving" && s.vis && s.d > 20 && s.along > 20 && s.bow > 0.5 && !s.lines && s.wake === true, `17:56: she is ${s.d.toFixed(0)} m off the pier going out bow first, a wake behind her`);
 await hour(42.4); s = await ship();
 ok(s.s === "away" && !s.vis && !s.lines, "18:24: gone");
 

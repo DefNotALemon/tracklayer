@@ -24,7 +24,7 @@ await shot("wp_close");
 // close, reopen, different spans, other machine/sled
 await ev(`TABLET.toggle(false); true`); await sleep(300);
 await ev(`GS.hour = 12; true`);
-await open(661, -3146, 90); await shot("village_tight");
+await open(616, -3468, 90); await shot("village_tight");
 // phone portrait
 await ev(`(async()=>true)()`);
 const errs = await ev(`JSON.stringify(window.__errs||[])`);

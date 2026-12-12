@@ -825,6 +825,15 @@ hillside and banked up over the dips, so it sits level from side to side and kee
 grade, with snowy banks easing back to the natural slope either side. Each village has plowed
 streets from the road's end to every door.
 
+**Mehamn** is a fishing village on its bay now, not a ring of houses on the open plain 430 m from the
+water. The road from Kjøllefjord comes in past the fuel station and the last house, crosses the square
+in front of the shop and runs on down the quay street to end at the ferry landing; the Gamvik road
+leaves the square along the shore street. The houses stand on lots along those streets with their
+doors to the street, each with its own short drive of packed snow, and at the water three boat sheds
+stand gable to the sea beside the pier, with the cod racks a little along the shore and lamps on the
+street's shoulder. Everything that belongs to the village (the fuel station, the ski loop, the
+curtainsider's lay-by on the road in, the Map's label) moved with it.
+
 In winter the council keeps them plowed: a 6.2 m crowned asphalt road (RD1: worn grey asphalt, wheel paths, cracks and patches,
 faded yellow centre line and white edge lines, gravel shoulders, packed snow and ice with bare tracks in winter, a plow bank
 each side, bare asphalt in summer, a rounded turning place where it ends; the plow clears the whole of a turning place, a

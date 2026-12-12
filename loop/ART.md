@@ -131,15 +131,34 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    (19 asserts + stills). Stills `~/.hermes/cache/scratch/tlloop/art/i2/` (`before/`, `after/`, `tour_before|after/`).
    Not done here: the church is still a white box with a cone (item 8/R4 class), and the helsesenter's windows at
    night are item 9.
-3. [ ] **Villages are a handful of houses dropped on open snow, away from the water.** Mehamn (7), Gamvik (5),
-   Dyfjord (4), Skjånes (3), Lebesby (5), Ifjord (3): no street between the houses, no yards from the air, no quay,
-   boat shed or anything of a harbour, houses half buried in drifts on a ridge. Mehamn and Gamvik are real fishing
-   harbours. Stills `03_dyfjord_air_day`, `04_mehamn_air_day`, `05_gamvik_air_day`, `06_skjanes_air_day`,
-   `07_lebesby_air_day`, `21_ifjord_air_day` (targets: Dyfjord -2250,-2050; Mehamn 661,-3146; Gamvik 2255,-3362;
-   Skjånes 3450,650; Lebesby -3050,1450; Ifjord -2388,3477). Too big for one pass: split one village per pass,
-   Mehamn first (it has the ferry landing and a station). Fixed per village = from the air a street with plowed
-   yards joins every house to the road, the houses stand within 150 m of the shore with a quay or sheds at the
-   water, drifts sit against walls instead of over doors. Belongs with REALISM.md RD plan (RD4): read it first.
+3. [ ] **Villages are a handful of houses dropped on open snow, away from the water.** One village a pass.
+   - [x] **Mehamn** (script v349, %HASH3%). It stood on the open plain 430 m from any water, a shop and seven houses in a
+     44 m ring at random angles. Now the site is pinned at the head of its bay (616, -3468; the ferry landing 110 m
+     down the quay street), and `KIT.plan` (tracklayer.js) lays it out: three streets from the square (the road in,
+     the shore street, the quay street), seven houses on lots along them with the door to the street 13-15 m back,
+     a road-kit drive to every door (`villageDrives`, the kit's new `drive` kind), three boat sheds gable to the sea
+     beside the pier, two cod racks, five lamps on the shoulder. tlx-roads.js builds the routes onto the plan: fv888
+     comes in by the inland street's gate, crosses the square and ends at the landing; the Gamvik road leaves by the
+     shore street's gate (a clean T on the square). The station moved with it (148 m from the square, on the road
+     in), and the curtainsider's lay-by stands 90 m outside the gate, clear of the station. Test
+     `scenarios/w3_village.mjs` (23 asserts + 20 stills; `VILLAGE=<id>` for the next one). Stills
+     `~/.hermes/cache/scratch/tlloop/art/i3/` (`before/`, `tour_after/`, `after/`, `after_day_sheet.jpg`).
+   - [ ] Gamvik (2255, -3362; sea 110 m north: the road should run along the shore), Dyfjord (-2250, -2050), Lebesby
+     (-3050, 1450), Skjånes (3450, 650), Ifjord (-2388, 3477). Stills `05_gamvik_air_day`, `03_dyfjord_air_day`,
+     `06_skjanes_air_day`, `07_lebesby_air_day`, `21_ifjord_air_day`. Fixed per village = from the air a street
+     with drives joins every house to the road, the houses stand within 150 m of the shore with a quay or sheds at
+     the water, drifts sit against walls instead of over doors. REALISM.md RD plan (RD6) has each village's notes.
+   How to do the next one (learnt on Mehamn): give the site row `plan: { inland, shore, toward }` (and `pin: true`
+   with a hand-picked seed when the flat spot the search finds is not at the water; plot the ground first with a
+   dump, as `art/i3/probe_meh.mjs` + `plot_meh.py` did). The shop stands 11 m WEST of the site point and faces east
+   whatever the plan says: pick the square so the shop is not on a street (or teach `buildSites` to turn it). A
+   drive needs 11.5 m from the street's centre line to hold its mouth (the kit lengthens a shorter one into the
+   house), and its corner radius must stay above 3.6 m (the bank's reach) or the bank folds over itself. A site that
+   moves re-aims every road that passes it: pin the neighbour's way out with `aim` in ROADS.routes when a far
+   junction flips (the wind farm's did), and dump the routes before and after (`x3_roaddump_probe`). The Nordkinn's
+   fingerprint (ground hash, site sum, yards) is written in 33 scenario files: `sed` all of them. Tests that held
+   Mehamn's old geometry and were updated with a reason in place: `x14_ferrypax` (lane sample), `x14_ship` (her
+   heading out), `xH_houses` (the village picker's radius).
 4. [ ] **Kjøllefjord is a grid of same-size houses in rows.** From above it reads as a camp, not a town on a bay.
    Still `01_depot_air_day`, `02_garage_air_day`. Fixed = the plan follows the shoreline and the slope (REALISM.md
    RD3, the Kjøllefjord street plan), house sizes and set-backs vary, the quay front has sheds and racks. Big:
@@ -206,14 +225,32 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     mesh's nodes lowered by `yardAt`, or a baked plow mask in its shader), no step at the patch edge in
     `01_depot_air_day` with the sled parked 150 m off.
 
+20. [ ] **Boat sheds are pastel boxes, and nothing lies at the water's edge.** Mehamn's three naust (item 3) are the
+    plain house kit without windows: in the sun they read salmon and cream, not tarred or falu red, with no boat
+    door, slip, boat or net beside them (`art/i3/after/w3_eye_water_day.jpg`). Fixed = a shed kit of its own (wide
+    double door to the sea, a slip of logs down to the tideline, a boat hauled up beside one, a stack of fish boxes),
+    colours inside the bible's palette at noon.
+21. [ ] **The plow bank beside a village street is a wide grey gravel ridge at eye height.** From the shoulder the
+    bank reads as a metre-wide band of grey grit with snow lumps on it (`art/i3/after/w3_eye_quay_day.jpg`,
+    foreground), not as a bank of thrown snow that is dirty only at the road side. Same road-surface look beta 0617
+    #3 and 0619 #4 named at Kaigata and the helsesenter. Fixed = at 1.7 m the bank is white with a dirty foot.
+
 Test debt seen from this lane (not art): `rd1_roads` section J (pole reflector contrast at night) fails about every
 other run on origin/main itself (near pole 1.28 against a floor of 1.5, with the same build passing at 1.85): the
 band's surroundings in the beam read 0.52 or 0.76 between runs. Find what differs before trusting J as a gate line.
+`x3_roadbed` "houses/boulders near the roads stand where they did" fails on origin/main itself (1.87 m at (-1108, -624),
+a thin post standing on the road's own bed, and the lay-by trailers' circles at 0.07-0.11 m): it counts things other
+systems stand ON the bed after it is graded. Skip those before trusting it as a gate line.
 
 Carried from `loop/OPEN.md` build order 1-2 (they count as look defects and jump to the top if confirmed open): the
 visible line 9-12 m out where the snow changes, and mountains keeping one snow colour at every distance. W0 did not
 see either in the tour's stills at pixel ratio 1.5 (far hills read white with haze in `01_depot_air_day`), but the
 tour has no view made to catch them: the next pass shoots `g3_snowlod` and `g3_vista` and ranks them here.
+
+Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the house across the street (the still's
+camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
+plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
+the church street in `w2_church_air_day` belong to item 18.
 
 ### Not yet looked at (W0 took one pass; finish before trusting the ranking)
 - Sheets `s8` (towns2 in storm) and `s14` (nature at dusk, night, storm) were built but not looked at.

@@ -47,7 +47,7 @@ const HC = await J(`({ old: KIT.foot.filter(f => !f.type).length })`);
 ok(HC.old > 0, "F: the town's own houses (" + HC.old + ") keep the untyped original look");
 
 // E: pick the village with the most houses, stand beside it, count draw calls and house-group meshes
-const vil = await J(`(() => { let best = null; for (const s of SITES.filter(s => s.kind === "village")) { const n = KIT.foot.filter(f => f.type && Math.hypot(f.x - s.x, f.z - s.z) < 50).length; if (!best || n > best.n) best = { id: s.id, x: s.x, z: s.z, n }; } return best; })()`);
+const vil = await J(`(() => { let best = null; for (const s of SITES.filter(s => s.kind === "village")) { const n = KIT.foot.filter(f => f.type && Math.hypot(f.x - s.x, f.z - s.z) < 150).length;   /* 150 m: a planned village (Mehamn, ART.md item 3) stands along its streets, not in a 44 m ring */ if (!best || n > best.n) best = { id: s.id, x: s.x, z: s.z, n }; } return best; })()`);
 console.log("E village", JSON.stringify(vil));
 const where = async (x, z, h, dist, ry, yawOff = 0, up = 3.4, at = 2) => {   // camera in front of a house (door side), looking at it
   await ev(`(() => { const x = ${x}, z = ${z}; P.x = x + 14; P.z = z + 14; P.y = surf(P.x, P.z) + 0.3; P.vx = P.vz = P.vy = 0; recenter(x, z, true); FOOT.on = false; return true; })()`);
@@ -55,7 +55,7 @@ const where = async (x, z, h, dist, ry, yawOff = 0, up = 3.4, at = 2) => {   // 
     window.camOv = c => { const a = ${ry} + ${yawOff}; const gy = surf(${x}, ${z}); c.position.set(${x} + Math.sin(a) * ${dist}, gy + ${up}, ${z} + Math.cos(a) * ${dist}); c.lookAt(${x}, gy + ${at}, ${z}); c.updateMatrixWorld(); }; true`);
   await sleep(1500);
 };
-const first = H.find(f => Math.hypot(f.x - vil.x, f.z - vil.z) < 50);
+const first = H.find(f => Math.hypot(f.x - vil.x, f.z - vil.z) < 150);
 await where(first.x, first.z, 0, 14, first.ry, 0.5);
 const E = await J(`({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })`);
 console.log("E", JSON.stringify(E));

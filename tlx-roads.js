@@ -48,7 +48,11 @@ const ROADS = {
   ease: 36,                 // how far from a road's end (a village edge, a forecourt) the bed eases back to the ground, m
   routes: [
     // convoy (3.5c1, tlx-convoy.js): a road over the fell with a barrier at each end; the names of its two ends
-    { id: "fv888", name: "Kjøllefjord–Mehamn road", via: ["depot", "@st_kjollefjord", "windfarm", "@st_mehamn", "mehamn"], convoy: ["Kjøllefjord", "Mehamn"] },
+    // aim: a stop's way out is chosen on its ring toward the NEXT stop; `aim` pins that choice to a fixed point. Mehamn
+    // moved to its bay (ART.md item 3) and its station with it: aimed at the station's new place the wind farm's ring
+    // point flipped a notch, which re-laid the wind farm's junction and the Skjånes road's first kilometre for nothing.
+    // The wind farm's way out stays aimed at where Mehamn's station stood.
+    { id: "fv888", name: "Kjøllefjord–Mehamn road", via: ["depot", "@st_kjollefjord", "windfarm", "@st_mehamn", "mehamn"], convoy: ["Kjøllefjord", "Mehamn"], aim: { windfarm: [596.4, -3069.6] } },
     { id: "gamvik", name: "Gamvik road", via: ["mehamn", "gamvik", "relay"] },
     { id: "dyfjord", name: "Dyfjord road", via: ["depot", "dyfjord"] },
     { id: "skjanes", name: "Skjånes road", via: ["windfarm", "skjanes"] },
@@ -328,7 +332,7 @@ function build(W) {
   for (const r of ROADS.routes) for (const id of r.via) { const p = place(id, W); if (p) waypoints.push(p); }
   G.near = waypoints;
   for (const r of ROADS.routes) {
-    const segs = [], stops = r.via.map(id => place(id, W)).filter(Boolean);
+    const segs = [], stops = r.via.map(id => { const p = place(id, W); if (p) p.via = id; return p; }).filter(Boolean);
     // a fuel station: the road runs along the side of its forecourt (24 x 15 m, long axis back at the village), not
     // through the pumps; the side nearer the stops either way
     stops.forEach((p, i) => { if (!p.st) return; const t = p.st, c = Math.cos(t.ry), s = Math.sin(t.ry), A = stops[i - 1] || p, B = stops[i + 1] || p;
@@ -337,9 +341,22 @@ function build(W) {
       const q = side[0] || p; p.in = p.out = { x: q.x, z: q.z }; });
     // a village, the quay, the wind farm, the lighthouse: the road stops at the edge, on the side it comes in (and leaves
     // by), and a street threads between the houses to the middle (or across, to where the road goes on)
+    // a planned village (tracklayer.js KIT.plan, site.vplan: ART.md item 3) has its own streets: the road comes in by
+    // the GATE (the far end) of the street nearest the way it comes from, and that street is the road's last leg
+    const gate = (p, toward) => { const V = p.site && p.site.vplan; if (!V || !V.gates.length) return null; let b = null, bd = 1e9;
+      for (const a of V.gates) { const e = a.pts[a.pts.length - 1], d = Math.hypot(e[0] - toward.x, e[1] - toward.z); if (d < bd) { bd = d; b = a; } }
+      const e = b.pts[b.pts.length - 1]; return { x: e[0], z: e[1], arm: b }; };
     stops.forEach((p, i) => { if (p.st) return; const A = stops[i - 1], B = stops[i + 1];
-      p.in = A ? ring(p, A, W) : null; p.out = B ? ring(p, B, W) : null; });
+      const aim = r.aim && r.aim[p.via];   /* where a stop's way out was first aimed (see ROADS.routes) */
+      p.in = A ? gate(p, A) || ring(p, A, W) : null; p.out = B ? gate(p, B) || ring(p, aim ? { x: aim[0], z: aim[1] } : B, W) : null; });
     const street = (a, b) => { if (Math.hypot(b.x - a.x, b.z - a.z) > 2) segs.push({ street: true, pts: resample(W.laneRoute(a.x, a.z, b.x, b.z), 6) }); };
+    // the planned village's leg: in by one street to the square, out by another; the road that ENDS here runs on down
+    // the quay street to the water (one road only: the first)
+    const planned = (p, V) => { let pts = [];
+      if (p.in && p.in.arm) pts = p.in.arm.pts.map(q => q.slice()).reverse();
+      if (p.out && p.out.arm) pts = pts.concat(p.out.arm.pts.slice(pts.length ? 1 : 0).map(q => q.slice()));
+      else if (!p.out && pts.length && V.arms.quay && V.arms.quay.len >= 12 && (!V.quayBy || V.quayBy === r.id)) { V.quayBy = r.id; pts = pts.concat(V.arms.quay.pts.slice(1).map(q => q.slice())); }
+      if (pts.length > 1) segs.push({ street: true, plan: p.site.id, pts }); return pts.length > 1; };
     for (let i = 0; i < stops.length; i++) {
       const p = stops[i];
       if (i > 0) {
@@ -347,7 +364,7 @@ function build(W) {
         if (Math.hypot(b.x - a.x, b.z - a.z) < 200) street(a, b);    // a short hop (the quay's edge to the town's fuel station) is a street too
         else { const line = roadLeg(a, b, W); if (line) segs.push({ street: false, pts: line }); }
       }
-      if (!p.st) { if (i === 0) street(p, p.out); else if (i === stops.length - 1) street(p.in, p); else street(p.in, p.out); }
+      if (!p.st && !(p.site && p.site.vplan && planned(p, p.site.vplan))) { if (i === 0) street(p, p.out); else if (i === stops.length - 1) street(p.in, p); else street(p.in, p.out); }
     }
     for (const sg of segs) for (const [x, z] of sg.pts) G.used[cz(z, W) * G.n + cx(x, W)] = 1;   // later routes share this one's trunk
     const pts = []; for (const sg of segs) { for (const q of sg.pts) { const l = pts[pts.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.5) pts.push(q); } }
@@ -501,9 +518,12 @@ R.onRoad = (x, z) => R.near(x, z).d <= ROADS.half;
 
 // ---- village streets: a plowed lane from the road's end in each village to every lit door (Kjøllefjord has its own)
 function streets(W) {
+  // a planned village's doors stand on its streets: each gets a short drive straight out to its point on the street
+  for (const D of W.doors) if (D.vst) { W.addLane([[D.vst[0], D.vst[1]], [D.x + D.nx * (D.d / 2 + 5), D.z + D.nz * (D.d / 2 + 5)]], ROADS.street); R.streets++; }
   for (const s of W.SITES) {
     if (s.kind !== "village" || s.x === undefined) continue;
     for (const D of W.doors) {
+      if (D.vst) continue;
       if (Math.hypot(D.x - s.x, D.z - s.z) > (s.clear || 70) + 30) continue;
       W.addLane(W.laneRoute(s.x, s.z, D.x + D.nx * (D.d / 2 + 5), D.z + D.nz * (D.d / 2 + 5)), ROADS.street); R.streets++;
     }

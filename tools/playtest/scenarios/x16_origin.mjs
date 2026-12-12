@@ -21,7 +21,7 @@ import fs from "node:fs";
 import { boot, ev, sleep, down, up, done } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
-const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -97304.756, depot: [-1300, -385], yards: 3966 };
+const FPW = { hg: "8dd61b31", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -99691.685, depot: [-1300, -385], yards: 4025 };
 const WANT = { ground: "4751fe71", bio: "a3621ac5", land: "ca3a329d", wlv: "b69e2c5", far: "9e746430", yard: "27cd30af", depth: "674f162f", fresh: "b8dd5c15", surf: "ede28de3", n: 20000 };   // main at 5146c08
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };

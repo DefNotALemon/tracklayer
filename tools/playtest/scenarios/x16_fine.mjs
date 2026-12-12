@@ -23,7 +23,7 @@ import fs from "node:fs";
 import { boot, ev, sleep, down, up, done } from "../lib.mjs";
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
-const FPW = { hg: "8448a19c", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -97304.756, depot: [-1300, -385], yards: 3966 };
+const FPW = { hg: "8dd61b31", hf: "ef41096f", hbio: "8d258bbe", sites: 20, siteSum: -99691.685, depot: [-1300, -385], yards: 4025 };
 const WANT = { x: 211, z: -2753, s0: { d: "67121b64", f: "67121b64", sum: 14935.992, live: 0 }, s1: { d: "46ed5cc5", f: "67121b64", sum: 14753.959, live: 7040 }, s2: { d: "608d0e7f", f: "67121b64", sum: 13466.564, live: 7040 },
   s3: { d: "c36cf989", f: "67121b64", sum: 12681.408, live: 7040 }, s4: { d: "caa8e554", f: "67121b64", sum: 13178.747, live: 7040 }, s5: { d: "e3a7172c", f: "67121b64", sum: 12595.128, live: 7040 }, keys: 6, yard: [1, 1, 0], mid: [0.6576, 0.9576] };   // main at aeca6ea, twice
 const KIT = `(() => {

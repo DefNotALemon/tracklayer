@@ -19,7 +19,7 @@ async function view(name, x, z, span) {
 await view("map_town_close", -1300, -385, 200);
 await view("map_town_mid", -1300, -385, 420);
 await view("map_outskirts", -1100, -300, 1500);
-await view("map_village", 661, -3146, 260);
+await view("map_village", 616, -3468, 260);
 await view("map_whole", 0, 0, 8192);
 console.log(bad ? "FAIL" : "ok");
 await done(bad ? 1 : 0);

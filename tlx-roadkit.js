@@ -38,7 +38,8 @@ const KINDS = {
   fv:     { hw: 3.1, sh: 0.9, crown: 0.036, pri: 3, R: 6.0, ridge: 0.34, mark: 3 },   // a fylkesvei: 6.2 m of asphalt, centre + edge lines
   main:   { hw: 2.4, sh: 0.5, crown: 0.028, pri: 2, R: 4.5, ridge: 0.26, mark: 1 },   // a village's main street: a faint dashed centre line
   street: { hw: 2.4, sh: 0.5, crown: 0.028, pri: 2, R: 4.5, ridge: 0.26, mark: 0 },   // side streets: no markings
-  lane:   { hw: 1.7, sh: 0.4, crown: 0.02, pri: 1, R: 4.0, ridge: 0.2, mark: 0 }
+  lane:   { hw: 1.7, sh: 0.4, crown: 0.02, pri: 1, R: 4.0, ridge: 0.2, mark: 0 },
+  drive:  { hw: 1.5, sh: 0.3, crown: 0.02, pri: 0, R: 3.8, ridge: 0.14, mark: 0 }      // a house's drive off a village street (tracklayer.js villageDrives). R stays above the 3.6 m the bank columns reach: a tighter mouth folds the bank over itself at the corners (rd1_roads D)
 };
 RK.KINDS = KINDS;
 const OUTER = [0.45, 1.0, 1.55, 2.15, 2.85, 3.6];            // columns beyond the asphalt edge, as a share of the kind's shoulder (first two) then metres past it
@@ -932,7 +933,9 @@ function plowFit() {
     /* the outline is walked in ~1 m steps, not only at its points: a corner without a fillet is ONE straight chamfer from
        arm edge to arm edge, both ends on plowed ground and the middle of it across the unplowed corner between the arms */
     let n = 0; for (const sc of nd.sec) for (let i = 0; i < sc.P.length; i++) { const p = sc.P[i], o = sc.P[Math.max(0, i - 1)], st = Math.max(1, Math.ceil(Math.hypot(p.x - o.x, p.z - o.z) / 1.1));
-      for (let j = 1; j <= st; j++) { const x = o.x + (p.x - o.x) * j / st, z = o.z + (p.z - o.z) * j / st; if (Y(x, z) >= FIT_Y * pk) continue; put(a0.road, a0.sJ, nd.x, nd.z, x, z, 1.0, pk); n++; } }
+      for (let j = 1; j <= st; j++) { const x = o.x + (p.x - o.x) * j / st, z = o.z + (p.z - o.z) * j / st;
+        /* the way in from the centre is asked too, not only the outline's point: where three roads leave a place at shallow angles the outline lies on their plowed lanes and the wedge of snow BETWEEN two lanes stood through the patch's middle (the wind farm's junction, a village drive's mouth) */
+        if (Y(x, z) >= FIT_Y * pk && Y(nd.x + (x - nd.x) * 0.66, nd.z + (z - nd.z) * 0.66) >= FIT_Y * pk && Y(nd.x + (x - nd.x) * 0.33, nd.z + (z - nd.z) * 0.33) >= FIT_Y * pk) continue; put(a0.road, a0.sJ, nd.x, nd.z, x, z, 1.0, pk); n++; } }
     if (n) RK.fit.nodes++; }
 }
 RK.touchAll = () => { for (const ch of RK.chunks) ch.dirty = true; };

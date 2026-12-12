@@ -11,7 +11,7 @@ await ev(`(() => { WX.at = () => 0; GS.storm = 0;
   tabCull = () => {}; return true; })()`);
 
 // Mehamn (650,-3150) and Gamvik (2250,-3350) village seeds (SITES, tracklayer.js:4247-4248).
-const VILLAGES = [["mehamn", 650, -3150], ["gamvik", 2250, -3350]];
+const VILLAGES = [["mehamn", 616, -3468], ["gamvik", 2250, -3350]];
 
 const doors = JSON.parse(await ev(`(() => { const vs = ${JSON.stringify(VILLAGES)};
   const out = [];
