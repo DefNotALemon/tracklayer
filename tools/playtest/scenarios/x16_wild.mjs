@@ -63,8 +63,8 @@ const KIT = `(() => {
     return { n: R.fr.length, airMax, airN, lift, bad, vmax, step: R.step, grade: R.grade, lim: R.lim, prof: R.prof }; };
   // the place near (x, z) whose line of len m east of it is the gentlest (every 8 m of it dry and clear of rocks; the
   // score is the steepest 8 m of it, along or across): where a sled is ridden without leaving the snow
-  window.__lineE = (x, z, len) => { let best = null; for (let r = 0; r < 1200; r += 40) for (let a = 0; a < 6.28; a += 0.5) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!(inWorld(X - 8, Z, 500) && inWorld(X + len + 8, Z, 500)) || RG.wild(X, Z) < 0.9) continue; let g = 0;
-      for (let d = -8; g < 9 && d <= len; d += 8) { if (isSea(X + d, Z) || isWater(X + d, Z) || obNear(X + d, Z, 5)) g = 9; else g = Math.max(g, Math.abs(groundAt(X + d + 8, Z) - groundAt(X + d, Z)) / 8, Math.abs(groundAt(X + d, Z + 4) - groundAt(X + d, Z - 4)) / 8); }
+  window.__lineE = (x, z, len, clr) => { let best = null; for (let r = 0; r < 1200; r += 40) for (let a = 0; a < 6.28; a += 0.5) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!(inWorld(X - 8, Z, 500) && inWorld(X + len + 8, Z, 500)) || RG.wild(X, Z) < 0.9) continue; let g = 0;
+      for (let d = -8; g < 9 && d <= len; d += 8) { if (isSea(X + d, Z) || isWater(X + d, Z) || obNear(X + d, Z, clr || 5)) g = 9; else g = Math.max(g, Math.abs(groundAt(X + d + 8, Z) - groundAt(X + d, Z)) / 8, Math.abs(groundAt(X + d, Z + 4) - groundAt(X + d, Z - 4)) / 8); }
       if (!best || g < best[2]) best = [X, Z, g]; } return best; };
   return true; })()`;
 const FP = `(() => ({ hg: __h32(ground), hf: __h32(freshG), hbio: __h8(bio), sites: SITES.length, yards: YARDS.length, rg: RG.id, stream: RG.stream, wo: [WO.x, WO.z] }))()`;
@@ -174,9 +174,13 @@ if (sec(5)) {
   // the snow's top is never further from it than the line's own fall over a frame or two.
   ok(s.bad === 0 && s.lift <= 2 * s.lim + 0.3, `5 no hole and no wall on the line: the snow's top is never more than ${f2(s.lift)} m from the puppet (the steepest grade ${f2(s.grade)}, ${f2(s.lim)} m of fall in one of its frames; it is carried level, so the game reads it off the ground in ${s.airN} of ${s.n} frames)`);
   ok(s.step < 1e-6, `5 the ground under the sled never steps as the window moves (${s.step.toExponential(1)} m)`);
-  // and under its own power out there: a sled ridden east from a standstill at wild 0.9+ stays on the snow
+  // and under its own power out there: a sled ridden east from a standstill at wild 0.9+ stays on the snow.
+  // Nobody steers it, and across a side slope it wanders (9 m in 80 m measured): the line must be clear of rocks
+  // 18 m either side, not 5 (beta 0625 #4: since 16.4c1 thickened the far country's rocks it rode into one 9 m
+  // off the line and was thrown, as a rider would be). Searched from a fixed place, not from where the puppet
+  // happened to stop, so every run rides the same line; and 75 m of it, not 110 (at 113 m it stood 18.9 m off).
   await sleep(600);
-  const L = await J(`__lineE(P.x - 300, ${Z0}, 140)`);
+  const L = await J(`__lineE(3000, ${Z0}, 140, 18)`);
   ok(L && L[2] < 0.2, `5 a 140 m line clear of rocks and graded under 0.2 is to be found in the far country` + (L ? ` (at ${Math.round(L[0])}, ${Math.round(L[1])}; its steepest 8 m ${f2(L[2])})` : ""));
   if (L && L[2] < 0.2) {
     await ev(`__put(${L[0]}, ${L[1]}, Math.PI / 2); GS.fuel = Math.max(GS.fuel, 20); GS.warmth = 100; true`); await sleep(1500);
@@ -184,10 +188,10 @@ if (sec(5)) {
     await ev(`__recStart(0, ${L[1]})`);
     await down("KeyW");
     let r = null;
-    for (let t = 0; t < 200; t++) { await sleep(150); r = await J("({ x: P.x, z: P.z, crash: CRASH.on, foot: FOOT.on, n: __rec.fr.length })"); if (r.x - a.x > 110 || r.crash || r.foot || r.n > 2400) break; }
+    for (let t = 0; t < 200; t++) { await sleep(150); r = await J("({ x: P.x, z: P.z, crash: CRASH.on, foot: FOOT.on, n: __rec.fr.length, why: CRASH.on ? CRASH.why : '', v: Math.hypot(P.vx, P.vz), wg: WILD.groups.map(g => g.kind + ' ' + Math.round(Math.hypot(g.x - P.x, g.z - P.z))).join(', ') })"); if (r.x - a.x > 75 || r.crash || r.foot || r.n > 2400) break; }
     await up("KeyW");
     const m = await J("__recStop()");
-    ok(a.w >= 0.9 && r.x - a.x > 60 && !r.crash && !r.foot && m.airMax <= 3 && m.lift < 0.9, `5 ridden under its own power at wild ${f2(a.w)}: ${Math.round(r.x - a.x)} m east from a standstill, up to ${Math.round(m.vmax * 3.6)} km/h, never off the ground for more than 3 frames (${m.airMax} at most, ${m.airN} of ${m.n}; never over ${f2(m.lift)} m from the snow's top), not thrown`);
+    ok(a.w >= 0.9 && r.x - a.x > 60 && !r.crash && !r.foot && m.airMax <= 3 && m.lift < 0.9, `5 ridden under its own power at wild ${f2(a.w)}: ${Math.round(r.x - a.x)} m east from a standstill, up to ${Math.round(m.vmax * 3.6)} km/h, never off the ground for more than 3 frames (${m.airMax} at most, ${m.airN} of ${m.n}; never over ${f2(m.lift)} m from the snow's top; ${f1(Math.abs(r.z - L[1]))} m off its line at the end), not thrown` + (r.crash || r.foot ? ` [${r.crash ? "thrown: " + r.why : "on foot"} at (${Math.round(r.x)}, ${Math.round(r.z)}), ${f1(r.v)} m/s; animals: ${r.wg}]` : ""));
   }
   ok(errors.length === 0, "5 no page error" + errs());
 }
