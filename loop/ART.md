@@ -158,8 +158,27 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      Left: the shore here is a 6 m bluff, so the sheds stand on its lip 10-12 m from the water with no way down
      (item 20 with 6b); the quay street ends at a turning place with nothing at the water; a house's attached
      garage has no drive of its own; snow stands 7 cm through the square's junction patch (`w1_roadfit`: 13.6 m²).
-   - [ ] Dyfjord (-2250, -2050), Lebesby (-3050, 1450), Skjånes (3450, 650), Ifjord (-2388, 3477). Stills
-     `03_dyfjord_air_day`, `06_skjanes_air_day`, `07_lebesby_air_day`, `21_ifjord_air_day`. Fixed per village = from the air a street
+   - [x] **Dyfjord** (script v354, %DYFHASH%). It was a shop and four houses in a ring, the road stopping dead 50 m
+     short of them. Now the road from Kjøllefjord IS the hamlet's main street: in along the shore past the first
+     houses (96 m), across the square in front of the shop, on for 78 m to a turning place among the last houses;
+     an 84 m quay street leaves the square for the water as a street of its own (a T). Eight houses on lots either
+     side of the main street and the quay street, door to the street, a drive each; three boat sheds and two cod
+     racks along the edge above the sea; five lamps. Site point and shop unmoved. New in tlx-roads.js: a road
+     that ENDS in a village whose shore street has two halves runs in by one and on along the other
+     (`vplan.mainBy`), and the quay street is then the village's own, as at Gamvik. Outside the village the road
+     moved by at most 4.3 m, over its last 70 m (z -1893 to the gate); every other road is point for point
+     the same. Test `VILLAGE=dyfjord w3_village` (19 asserts). Stills `~/.hermes/cache/scratch/tlloop/art/i3d/`
+     (`before/`, `tour_after/`, `after2/`, `cmp_sheet.jpg`, `a2d|a2e|a2n_sheet.jpg`).
+     With it, in tlx-roadkit.js (`plowFit`): a junction's patch is asked for clearing along every 0.8 m of the
+     way from its middle to its outline and at the road's full plow strength (it was three points and 80 %): a
+     tongue of half-plowed snow lay in the mouth of a village drive and stood up to 14 cm through the patch
+     (9.3 m² at Dyfjord's first drive). `w1_roadfit` whole map 244 -> 239.7 m² with Dyfjord's nine new kit roads and their
+     junctions in it (263.4 before the fix).
+     Left: the shore is an 8 m bluff, so the sheds stand on its lip and the quay street ends 30 m from the edge
+     with nothing at the water (item 20 with 6b); the bluff's face shows flat dark blobs (6c); the view from
+     the road in costs 426 -> 795 draw calls (see PROGRESS).
+   - [ ] Lebesby (-3050, 1450), Skjånes (3450, 650), Ifjord (-2388, 3477). Stills
+     `06_skjanes_air_day`, `07_lebesby_air_day`, `21_ifjord_air_day`. Fixed per village = from the air a street
      with drives joins every house to the road, the houses stand within 150 m of the shore with a quay or sheds at
      the water, drifts sit against walls instead of over doors. REALISM.md RD plan (RD6) has each village's notes.
    How to do the next one (learnt on Mehamn): give the site row `plan: { inland, shore, toward }` (and `pin: true`
@@ -233,6 +252,14 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     pale blue pond with a hard edge (beta 0622 #4, `w3_eye_in_day`, the road into Mehamn). Fixed = drift size and direction vary with
     exposure (strong on open fell, soft in forest and in the lee of houses, none on plowed ground), no straight
     stripe longer than ~60 m; eye-level stills not flatter (imgstats local contrast not below W0).
+    - [ ] **6c. BUG (beta 0626 #3; the NEXT PASS takes this first): flat dark blobs on the face of a shore bluff.**
+      Where the land drops to the sea in a bluff (Gamvik, Dyfjord: 6-8 m) the face carries soft-edged, flat,
+      near-black grey patches tens of metres across (`tlloop/w3g/w3_air_sea_day.jpg` bottom left and right;
+      `art/i3d/after2/w3_air_sea_day.jpg`, four of them along the face). Not a shadow and not the 6a shingle
+      (that one is ragged and pebbled): most likely the far terrain's steep-ground rock drawn from its 8 m grid.
+      Name it by hiding scene nodes (the rule in the loop skill), then make the face read as rock with snow on
+      its ledges. Fixed = no flat patch darker than 90 luma and wider than 10 m on a shore face in
+      `w3_air_sea_day` of the three planned villages; the same face near and far.
 12. [ ] **Lake ice looks like the snow beside it.** `63_lakeice_*` (-1636, 908): local contrast 0.75, nothing says
     lake. Fixed = wind-swept ice showing dark through thin snow in streaks, a shore line, drift tails.
 13. [ ] **The fell top is big flat facets.** `61_felltop_*` (-1396, 2252; 475 m): 4 m polygons with hard edges and
@@ -290,6 +317,15 @@ Beta 0619 (item 2): #5's "floating slab" in `w2_church_eye_*` is the eave of the
 camera stands under it): move that camera when `w2_civic` is next touched. Its #3 (the pad's way to the door reads as
 plain snow) and #4 (the forecourt's surface) belong to item 21's road-surface look; the pale ruler-edged patches beside
 the church street in `w2_church_air_day` belong to item 18.
+
+Beta 0626 (item 3, Gamvik): layout verified. #3 BUG (dark blotches persist) is not 6a's band: it is on the bluff's
+face, written up as 6c and first for the next pass (it arrived while Dyfjord was half built; Dyfjord was finished
+rather than left staged). The "dark grey patches on the quay street" in the same finding are item 21's road-surface
+look. #4 BUG: the sea's checker from `w3_air_top` is item 5 (the camera stands 150 m up there: move 5 up the list if
+it shows from the seat); the pale rectangular patch beside the street is item 19 (a plowed yard the far terrain does
+not know) or 18's class: look when 19 is taken. #5 (sheds with nothing round them; the causeway reads as a road
+into the sea) is items 20 and 17. #6 (a thin line of houses) answered at Dyfjord with eight houses on three streets;
+Gamvik can take a second row when the kit is next touched.
 
 Beta 0623 (item 6a, the shore): verified, no BUG. #4 (the stepped cliff with a bright lip at the water, no wet band)
 is 6b. #5 (from 35 m up the shingle is a busy salt-and-pepper speckle, luma std 34-43) is added to 6b: ease the pebble

@@ -19,8 +19,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS, ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, sec = n => !ONLY || ONLY.test(String(n));
-const FPW = { hg: "33b5a760", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4053 };
-const HOME = { rocks: 30501, hash: "b6a2c1a0" };   // the Nordkinn's rock obstacles on main (x16_props' own baseline, BASE=1 there)
+const FPW = { hg: "b5d9a790", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4079 };
+const HOME = { rocks: 30503, hash: "6db5ba5c" };   // the Nordkinn's rock obstacles on main (x16_props' own baseline, BASE=1 there)
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";
 const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2), f3 = v => v.toFixed(3);
 const KIT = `(() => {

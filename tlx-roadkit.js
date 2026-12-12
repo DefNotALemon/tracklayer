@@ -935,7 +935,9 @@ function plowFit() {
     let n = 0; for (const sc of nd.sec) for (let i = 0; i < sc.P.length; i++) { const p = sc.P[i], o = sc.P[Math.max(0, i - 1)], st = Math.max(1, Math.ceil(Math.hypot(p.x - o.x, p.z - o.z) / 1.1));
       for (let j = 1; j <= st; j++) { const x = o.x + (p.x - o.x) * j / st, z = o.z + (p.z - o.z) * j / st;
         /* the way in from the centre is asked too, not only the outline's point: where three roads leave a place at shallow angles the outline lies on their plowed lanes and the wedge of snow BETWEEN two lanes stood through the patch's middle (the wind farm's junction, a village drive's mouth) */
-        if (Y(x, z) >= FIT_Y * pk && Y(nd.x + (x - nd.x) * 0.66, nd.z + (z - nd.z) * 0.66) >= FIT_Y * pk && Y(nd.x + (x - nd.x) * 0.33, nd.z + (z - nd.z) * 0.33) >= FIT_Y * pk) continue; put(a0.road, a0.sJ, nd.x, nd.z, x, z, 1.0, pk); n++; } }
+        /* ... and every 0.8 m of it, not at three points: a tongue of half-plowed snow a metre wide lay in a village drive's mouth between the thirds (Dyfjord, ART.md item 3: 9 m² of it stood through the patch) */
+        let clear = true; for (let q = Math.max(3, Math.ceil(Math.hypot(x - nd.x, z - nd.z) / 0.8)), i = q; i >= 1 && clear; i--) clear = Y(nd.x + (x - nd.x) * i / q, nd.z + (z - nd.z) * i / q) >= 0.97 * pk;   /* the whole of the road's own strength, not FIT_Y of it: the patch is a few big flat faces, and ground plowed a fifth less under the middle of one keeps 10-15 cm more snow than its corners */
+        if (clear) continue; put(a0.road, a0.sJ, nd.x, nd.z, x, z, 1.0, pk); n++; } }
     if (n) RK.fit.nodes++; }
 }
 RK.touchAll = () => { for (const ch of RK.chunks) ch.dirty = true; };

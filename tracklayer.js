@@ -6124,7 +6124,11 @@ function renderWx(el) {
 const SITES = [
   { id: "depot", name: "Kjøllefjord quay", seed: [-1300, -385], type: "depot", clear: 150 },
   { id: "garage", name: "Nordkinn Skuter & Service", seed: null, type: "shop" },
-  { id: "dyfjord", name: "Dyfjord", seed: [-2250, -2050], type: "cabin", kind: "village", houses: 4, clear: 70 },
+  /* Dyfjord is a hamlet at the end of its road (ART.md item 3): the road from Kjøllefjord comes in along the shore and
+     IS the main street, past the square and on to a turning place among the last houses; a short street leaves the
+     square for the water. `shoreTo` heads the road's half for where the road already lay, `westTo` runs the other
+     half on in line with it; `sq` stands the square clear of the shop (it faces the main street across its yard). */
+  { id: "dyfjord", name: "Dyfjord", seed: [-2250, -2050], plan: { inland: 0, shore: 96, west: 78, sq: [10, 3.5], toward: [-1300, -385], shoreTo: [-2195.5, -1962.2], westTo: [-2286.7, -2135] }, type: "cabin", kind: "village", houses: 8, clear: 70 },
   /* Mehamn stands at the head of its bay (art & world lane, ART.md item 3): it stood on the open plain 430 m inland
      with no water in sight. `pin` = the seed is the place itself (computeSites takes it as it lies when it is dry
      and level); `plan` lays the village out on streets (KIT.plan): metres of street inland and along the shore. */

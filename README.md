@@ -825,6 +825,13 @@ hillside and banked up over the dips, so it sits level from side to side and kee
 grade, with snowy banks easing back to the natural slope either side. Each village has plowed
 streets from the road's end to every door.
 
+**Dyfjord** is a hamlet on its road now, not four houses in a ring where the road gave out. The road from
+Kjøllefjord comes in along the shore and is the main street: past the first houses, across the square in
+front of the shop and on to a turning place among the last ones. A short street leaves the square for the
+water. Eight houses stand either side with their doors to the street, each with its own short drive of
+packed snow, the boat sheds and cod racks stand along the edge above the sea, and lamps stand on the
+shoulder.
+
 **Gamvik** lies along its shore now, not in a ring round the road. The road from Mehamn is the village's
 shore street: it comes in past the first houses, bends at the square by the shop and runs on toward the
 Slettnes lighthouse. A short quay street leaves the square for the water. Seven houses stand on lots

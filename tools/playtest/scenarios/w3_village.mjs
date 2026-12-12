@@ -4,6 +4,8 @@
 // the ferry landing; the Gamvik road leaves by the shore street; boat sheds and cod racks stand at the water.
 // Gamvik (VILLAGE=gamvik) lies along its shore: the road from Mehamn runs through it as the shore street (in by the west
 // arm, on to the lighthouse by the shore arm) and the quay street is a street of its own off the square.
+// Dyfjord (VILLAGE=dyfjord) is a hamlet at its road's end: the road comes in by the shore arm, crosses the square and runs
+// on along the west arm to a turning place (vplan.mainBy); the quay street is a street of its own, as at Gamvik.
 //   NOSTILLS=1 for the asserts only. Stills: w3_<view>_<day|night>.jpg.  VILLAGE=<site id> (default mehamn).
 import { boot, ev, shot, sleep, done } from "../lib.mjs";
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));

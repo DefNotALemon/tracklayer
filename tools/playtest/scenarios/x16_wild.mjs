@@ -20,7 +20,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS, ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, sec = n => !ONLY || ONLY.test(String(n));
-const FPW = { hg: "33b5a760", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4053 };
+const FPW = { hg: "b5d9a790", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4079 };
 // the landing on main at 76822e9 (v348), before this slice: X16_WRITE on its `git archive`
 const WANT = { x: -2870, z: -8, y: 2.299999952316284, lx: -2870, lz: -2, disc: { n: 22701, h: "68047d8a" } };
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";

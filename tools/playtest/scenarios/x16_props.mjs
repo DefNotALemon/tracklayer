@@ -20,8 +20,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); 
 const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
 const stored = () => raw(`localStorage.getItem("tracklayer.save.v2")`);
 const STILLS = !process.env.NOSTILLS, ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null, sec = n => !ONLY || ONLY.test(String(n));
-const FPW = { hg: "33b5a760", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4053 };
-const HOME = { rocks: 30501, hash: "b6a2c1a0" };   // the Nordkinn's rock obstacles on main (BASE=1). 30503 and 9ab025dc until Gamvik was laid along its shore (art lane item 3: two rocks stood on its new lots and street).; before that: 45a0fd8f until Mehamn moved onto its bay (cbab6df): the same 30503 rocks, the tops of those by its re-aimed roads on new ground
+const FPW = { hg: "b5d9a790", hf: "ef41096f", hbio: "8d258bbe", sites: 20, yards: 4079 };
+const HOME = { rocks: 30503, hash: "6db5ba5c" };   // the Nordkinn's rock obstacles on main (BASE=1). 30501 and b6a2c1a0 until Dyfjord was laid along its road (art lane item 3: two more rocks stand, which ones not traced: most likely where the old ring of houses had cleared them). Before that: 30503 and 9ab025dc until Gamvik was laid along its shore (art lane item 3: two rocks stood on its new lots and street).; before that: 45a0fd8f until Mehamn moved onto its bay (cbab6df): the same 30503 rocks, the tops of those by its re-aimed roads on new ground
 const errs = () => errors.length ? ": " + errors.slice(0, 3).join(" | ").slice(0, 500) : "";
 const KIT = `(() => {
   window.__h32 = a => { const u = new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let x = 2166136261; for (let i = 0; i < u.length; i++) { x ^= u[i]; x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
