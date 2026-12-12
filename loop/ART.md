@@ -171,7 +171,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    beach. Stills `64_shore_air_day` (W0: -3796,-628; since: -3364,668), `44_rd_gamvik_1_air_day`,
    `45_rd_gamvik_2_air_day`. Fixed = the shore has a dark rock/ice-foot band of varying width, the snow edge is
    irregular, nothing straight longer than 10 m at any water edge in the tour.
-   - [x] **6a. The bare shore band is a shore, and the same one near and far** (script v350; done first because
+   - [x] **6a. The bare shore band is a shore, and the same one near and far** (script v350, 8c8cbee; done first because
      beta 0622 #3 called it a BUG on Mehamn: "large dark grey/purple blotches on the snow" either side of the bay
      head). They were the tideline: ground under about 1.5 m over the sea holds no snow (`d *= sstep(0.5, 3.5, h)`
      in the snow's depth), and the far terrain drew all of it in one rock grey, a hundred metres wide on a flat bay
