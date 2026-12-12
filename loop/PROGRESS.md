@@ -22,6 +22,42 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-12 10:45 — 16.5a: the sky of the land you are in; 16.5 split in three (G4) — 19e60f9
+
+Lane A. Triage: report 0628 read (16.4c2 trees by chunk: all verified, two POLISH notes for 17, when a land ships
+woods: the wood is thin from the seat, and a chunk's 17-21 ms build wants a frame timer at speed; nothing to fix
+now). Last triaged report 627 -> 629 (0629 is the art lane's bluff: its BUG is ART.md's). Next unticked slice: 16.5, too big for a pass, so split in EXPANSION.md into
+16.5a (the sky), 16.5b (the Map's chart per region and window), 16.5c (the full regression); this pass built 16.5a.
+
+**Built** (tracklayer.js v357, block comment "the sky of the land this page is"): `skyLat()`, called first thing
+in `boot()` after `regionPeek()`. `CAL_LAT`, `LAT` and `POLE` were constants holding the Nordkinn's 70.9 N; they
+are set from `RG.lat`. Every reader went through those three or `api.world.lat`, so the sun, sunrise and sunset,
+the polar night and its x1.5, the season's name, the stars' axis and the tlx systems' sun follow with no other
+change. `WX.key()`: the fronts, the forecast's noise and the aurora's nights are drawn from the save's seed mixed
+with the region's seed (the save's own seed at home, where the region's is 0). `AUR.lat()`: an active night's odds
+by latitude (1 from 67 N up, 0.58 at 62 N).
+
+**A base-game bug found on the way and fixed**: `CAL.midnightEl` had the declination's sign wrong, so
+`isMidnightSun` was true from late November to late January and false in June. Its one reader is the forecast:
+the Weather app showed no "Aurora:" line on the three forecast days all through the polar night, and showed one
+under the midnight sun.
+
+**Numbers** (`x16_sky.mjs`): home 21 Dec noon -4.34 deg, 64 days of polar night in the year, 21 Jun midnight 4.33
+deg, 78 days of midnight sun (before: "midnight sun" on 79 winter days). The proving ground: 21 Dec noon 4.56
+deg and a day of 5.1 h, 21 Jun noon 51.44, midnight -4.57, 0 days of either. The calendar's and the sky
+geometry's figures agree to a hundredth of a degree in both lands. Home's fronts and aurora nights over 80 days
+are main's rule from the save's seed; the proving ground's are its own and repeat (110 fronts against home's 102
+from the same seed; 24 active aurora nights of 80 against 52). Clock put on 21 Dec noon there: key light 1.9
+(home 0.001), fog luma 0.73 (home 0.31), pay x1, "Early winter", no toast naming the polar night. Stills looked
+at: `tlloop/a165a/s6_proving_21dec_noon.jpg` (low sun, long blue shadows over the fell) and
+`s2_home_21dec_noon.jpg` (the blue noon of the polar night, lamps lit).
+
+**Gate**: smoke, x1_save, x16_sky (27 checks), x16_region, x16_proving, x16_monday, x16_travel, x16_words, x6_lamp, g2_wxradar: each exit 0, fails 0, page errors none. A first run of x16_sky alone lost one line to the harness (a script fetch reset, "giving up"); the gate run was clean.
+
+**Left for 17** (written under the slice): a land's own climate (`WX_MEAN` and `WX.temp` are Finnmark's
+everywhere), "Barents polar low" as a front's origin, and that a system settled from abroad which reads the
+weather reads the land's you are in. Next: 16.5b.
+
 ## 2026-12-12 11:00 — Art lane item 6c: a steep face is rock, on the shore bluffs and everywhere else (G4-style, G8 art lane B) — 6dc34af
 - **Picked up from a dead pass:** the tree held a half-built 6c (the machine restarted at 09:27; `tracklayer.js` and `w6c_bluff.mjs` uncommitted, the scenario failing 2a and 2b). It was art work, so this pass finished it rather than stashing it.
 - **What was wrong (beta 0626 #3, 0627 #3; `art/i6c/before_dyf/w6c_air_sea_day.jpg`):** on a shore bluff the far terrain drew the face white with a soft flat grey blob hanging from each vertex of the lip. Cause (probe `art/i6c/probe1_i6c.mjs`): rock came from the snow depth at the 8 m grid's corners, the lip is the one bare corner, and the corner below it is under the sea, which counts as snowed.
