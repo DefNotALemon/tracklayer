@@ -269,13 +269,23 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      patch arrives (it shifted by up to 8 m before); beta 0629 #3 (pale vertical streaks in the patch's face, its
      face 30 of 255 lighter than the far one) and #4 (every face a straight wall with level beds, no talus or
      gullies) are open, with 6b.
-   - [ ] **6e. BUG (beta 0631 #3), first for the next pass: the bluff's face from a metre off is cartoon paint.**
-     In the fine patch (`tlloop/w6d/w6d_seat_day.jpg`) the ground above the lip shows big soft dark blobs and the
-     face shows white snow in smooth dripping lobes; from 30 m and more the same face reads as bedded rock. Likely
-     cause: `cliffK` in the patch reads a slope taken from the 4 m grid, so the rock mask's edge is a soft band
-     metres wide on ground near 40 degrees, and the ledge snow (`led`, a 0.03 wide step) has no detail under a
-     metre. Fixed = at 1.7 m, 3 m from a face, the rock's edge is ragged at the scale of stones (no soft band wider
-     than 0.3 m), ledge snow lies in thin broken lines, and `w6c_bluff`'s far-against-near step holds.
+   - [x] **6e. BUG (beta 0631 #3): the bluff's face from a metre off is cartoon paint.** (script v361, %6EHASH%)
+     In the fine patch (`tlloop/w6d/w6d_seat_day.jpg`) the ground above the lip showed big soft dark blobs and the
+     face showed white snow in smooth dripping lobes over blurred grey. Cause as guessed: the patch's rock masks
+     (`cliffK` on the ground's slope, the older `rock` on depth and the snow's slope) are cut from the 4 m grid and
+     eased over a tenth of the normal's y, so each edge was a haze up to half a metre wide, and `cliffCol` had no
+     detail under about 10 cm (its ledge snow none under a metre). Now, close to (all of it eases out as a pixel's
+     footprint passes 0.7 m, so far views and the far terrain are what they were): `cliffRag` (stone-sized noise,
+     0.8 m / 25 cm / 8 cm) breaks every one of those edges and they are drawn narrow (`cliffKn`); `cliffCol` has
+     seams between beds of uneven thickness, joints that step from bed to bed, a shade per block, grain to a
+     centimetre, and a ragged edge with islands on the ledge snow. Test `scenarios/w6e_face.mjs` (8 asserts +
+     stills; `PERF=1`; `VILLAGE=`): from 3 m square on, the widest tenth of the stone-to-snow crossings 0.38 /
+     0.03 / 0.36 m on main -> 0.23 / 0.03 / 0.23; from the lip looking down 0.48 / 0.13 / 0.35 -> 0.22 / 0.03 /
+     0.23; grain (mean luma step) 2.0 / 1.1 / 2.1 -> 5.4 / 3.5 / 5.4; `w6c_bluff`'s far-against-near holds.
+     Stills `~/.hermes/cache/scratch/tlloop/art/i6e/` (`b2/` main, `a4/` after, `before_sheet.jpg`, `after_sheet.jpg`, `tour_before|after/`).
+     Left (with 6b, where the patch's shore is rebuilt): the face is still one smooth surface, lit flat (no relief
+     in the normal from the beds, no talus, beta 0629 #4); the snow on it has no thickness or shade of its own; the
+     nearest metre of the seat view is blurred by the picture's own depth of field, which reads as soft paint again.
 7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
    herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
@@ -368,6 +378,18 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     bank reads as a metre-wide band of grey grit with snow lumps on it (`art/i3/after/w3_eye_quay_day.jpg`,
     foreground), not as a bank of thrown snow that is dirty only at the road side. Same road-surface look beta 0617
     #3 and 0619 #4 named at Kaigata and the helsesenter. Fixed = at 1.7 m the bank is white with a dirty foot.
+
+22. [ ] **Night from the air: bright streaks on the horizon and a light pillar over the town.** (beta 0633 #4, BUG)
+    `w5_air190_night` (190 m over Kjøllefjord's fjord): two thin bright horizontal streaks lie on the horizon line
+    with a gap between them, and a pale vertical beam rises from the town to the top of the frame. Not the sea's
+    waves: `art/i5/before/w5_air190_night.jpg` (main before item 5) shows both the same. Name them by hiding
+    scene nodes (likely the far edge of the sea's plane or the far terrain's skirt catching the moon, and a lamp or
+    the lighthouse's beam drawn without a far fade). Fixed = neither in that still; with item 9 (night).
+
+Beta 0633 (item 5, the sea): verified, the checker is gone day, dusk and night. #4 BUG (streaks on the night
+horizon, a light pillar) was there before item 5 (same still on main before it): item 22, not taken before 6e, which
+0631 had named first. #3 (straight down from 150 m the sub-metre ripples are a uniform fine zigzag, the swell weak
+beside them) and #5 (the far sea a plain dark band): polish on item 5, take with 6b when the shallows are done.
 
 Test debt seen from this lane (not art): `rd1_roads` section J (pole reflector contrast at night) fails about every
 other run on origin/main itself (near pole 1.28 against a floor of 1.5, with the same build passing at 1.85): the
