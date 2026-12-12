@@ -4304,6 +4304,11 @@ on main at feec608, v310, headless):
       out after two moves away and back, and on a second boot; the loaded ground against the rule at the east
       limit (worst 0.04 m: the 4 m grid); the puppet and the ridden line above; the README. Stills: the fell at
       wild 0.2, 0.5 and 0.9 from the saddle, in March light.
+      **The ridden line changed on 11 Dec (beta 0625 #4, a test fix, no game change)**: since 16.4c1 put about
+      four times the rocks far out, the unsteered sled, which wanders across a side slope (9 m in 80 m), rode
+      into a boulder 9 m off its line and was thrown, every run. The line is now clear of rocks 18 m either side
+      (it was 5), searched from a fixed place (3000, the landing's z) so every run rides the same one (it stands
+      at (3269, 220), wild 1.00), and ridden 75 m, not 110. A thrown or dismounted run prints why and where.
 - [x] (16.4b as first written, for reference; built as above) `wild(x, z)` drives relief amplitude in a streamed land's `base()` (the proving
       ground's fbm: more amplitude and a rougher octave as `wild` climbs), seeded and absolute so a chunk reads the
       same from any window and on a second boot; `provingBeyond` (the far line) from the same rule; the Nordkinn's

@@ -22,6 +22,43 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-11 23:55 — beta 0625 #4: x16_wild's far-country ride no longer rides into a boulder (a test fix, nothing changes in play) (G4) — 4258418
+
+Lane A. Triage: report 0625 read (16.4c1, lane A's). Last triaged report 624 -> 625. #1-#3 verified. #4 is a BUG
+(test only) on lane A's `x16_wild` section 5, which the art lane's Gamvik pass also saw fail on origin/main's own
+tree: a BUG on landed work comes before the next slice (16.4c2), so the pass took it. #5 (POLISH, not tested: the
+far country's animals and rocks from the seat, night, a truck out there) left listed.
+
+**Cause** (found by printing why, not by the report's guess): the report read it as the line starting at wild 0.88;
+`__lineE` already refuses a start under 0.9 and the failing runs read 0.98. Section 5 run alone on this tree failed
+twice in two runs, the same way: 79-81 m ridden, 0 frames off the ground, and `CRASH.why = "rock"` at (3258, -307).
+The line it had found starts at (3177, -316): nobody steers the test sled, across the side slope it had wandered
+9 m north in 80 m, and the line was only checked for rocks 5 m either side. 16.4c1 put about four times the rocks
+in the far country; a rock at 26 m/s throws the rider, as it should. The game is right, the test's line was too
+narrow. (The 16.4c1 pass ran `x16_wild` green in its first gate run and, as its entry says, not again after the
+last changes to that tree.)
+
+**Changed** (`tools/playtest/scenarios/x16_wild.mjs` only):
+- `__lineE(x, z, len, clr)`: the clearance is a parameter; section 5 asks for 18 m either side.
+- the search starts from a fixed place (3000, the landing's z), not 300 m behind where the puppet happened to
+  stop (3295-3305 between runs), so every run rides the same line: (3269, 220), wild 1.00, steepest 8 m 0.16.
+- ridden 75 m, not 110 (the assert always asked for more than 60): at 113 m the sled stood 18.9 m off its line,
+  at 75 m 10.9 m (the same in two runs).
+- a thrown or dismounted run prints why, where, the speed and the animals' distances; every run prints how far off
+  its line the sled ended.
+
+**Before -> after** (section 5 alone, `ONLY='^5'`): FAIL, FAIL (thrown: rock) -> ok, ok, ok (75 m, 96 km/h,
+0 frames off the ground, at most 0.07 m from the snow's top, 10.9 m off its line, not thrown).
+
+**Gate** (`gate.sh x16_wild`, this tree): smoke exit 0, fails 0; x16_wild (all sections) exit 0, fails 0, page
+errors none (the ridden line: 76 m, 11.0 m off, not thrown); x1_save failed one line in the gate's run ("x = a
+string: save loads, expansion falls back to fresh", the flake the tracklayer skill lists; load average 44) and
+passed alone straight after (21 ok, exit 0, page errors none).
+
+**Not done / to know**: no game code, README or script version changed. The sled's wander on a side slope with
+nobody steering (about 11 m in 75 m at grade 0.16) is the physics as it is, not looked into. Next for lane A:
+16.4c2 (trees by chunk, against a test woods row), then 16.5.
+
 ## 2026-12-11 22:40 — Art lane item 3 (Gamvik): the village lies along its shore, the road through it is its street (G4-style, G8 art lane B) — 99fc1a6
 - **What was wrong (W0 `05_gamvik_air_day`, `art/i3g/before/`):** a shop and five houses in a 45 m ring at random angles, the Gamvik road passing between them with no drive, yard or street of the village's own; nothing at the water 75 m away.
 - **Built:**
