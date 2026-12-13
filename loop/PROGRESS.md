@@ -22,6 +22,47 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-12 22:50 — 14.5a2c2 the Mehamn times in the Calendar and the Weather app; tlx-ferry v5 (G4) — a24cce81
+
+Lane C. Reports above 0631 (0632-0635) are lane A's 16.5b and the art lane's: no BLOCKER or BUG on lane C's work
+(0633 names the ferry only in a sea-wave still), so the pass took the next unticked slice, 14.5a2c2, which closes
+14.5a2c and with it 14.5a2.
+
+**What the player sees.** In the Calendar's Ferry days list every call has a small second line under its times:
+"Mehamn about 11:15" for a northbound call, "boards at Mehamn 17:00–17:45" for a southbound one. Today's lines move
+with a posted delay ("Mehamn about 13:15" when she runs two hours late) and are struck through when today's call is
+cancelled; later days show the timetable's times beside the forecast chip. One more sentence under the list says
+what the times are and the $35 foot fare. The Weather app's "Ferry today" line carries the same: "northbound sails
+09:30 on time (Mehamn about 11:15); southbound ...", inside the brackets of a late call, and none for a cancelled one.
+
+**How.** One bridge in tracklayer.js: `FERRYX` (`api.ferryx`), a list of functions from a ferry call to a short note,
+read through `ferryX(call)` (null = the sentence under the list; a provider that throws is passed over).
+tracklayer.js names no second port. tlx-ferry.js puts `callNote` on it, with the same arithmetic as `sailings()`
+(`PAX.north`, `PAX.south`, `PAX.call`), so the apps and the boarding signs cannot disagree. The Calendar's note is a
+`<small class="tfx">` spanning the row from its second column (one CSS line in index.html), so the chip keeps its
+place. Decision taken without asking: a later day's forecast delay or cancellation does not move or strike that
+day's Mehamn line, because the row's own Kjøllefjord times do not move either (the chip is the forecast).
+
+**Numbers** (`x14_calferry.mjs`, 22 asserts, first run and in the gate): six rows, six notes, each equal to
+`TLXF.sailings()`'s own times; a 2 h northbound delay gives 10:15–11:30 / +2 H / "Mehamn about 13:15", a 1 h
+southbound delay "boards at Mehamn 18:00–18:45", tomorrow's rows unchanged; the cancelled southbound is the one
+struck line of six and the Mehamn sign does not board it; option off gives six rows with no second line and the old
+Weather sentence word for word. The note is 11.5 px type, one line (14.9 px high), inside its row and the tablet at
+1280x720 and at 640x360, no sideways spill.
+
+**Stills** (`~/.hermes/cache/scratch/tlloop/c145c2/`): c3 at 1280x720 looked at: the lines sit under the times in
+grey, the cancelled one struck, chips in place, nothing clipped. At 640x360 the list is below the fold of the
+Calendar page (it scrolls); the scenario now scrolls it up for still c4.
+
+**Not done / not verified.** The Map's corner ferry widget, the minimap ring and the board at the quay say nothing
+of Mehamn. Pad and touch were not run (the apps are read-only text; no new control). The game's own "Ferry delayed"
+notice lies over the top of the Calendar in the stills (it is the base game's, not this slice's).
+
+**Gate.** `gate.sh` smoke, x1_save, x14_calferry, x14_ferrypax, x14_deck, x16_words, ui_responsive: each exit 0, fails 0, page errors none
+(on v363's base; the scenario passed 22/22 a third time alone afterwards). Origin then moved by lane A's regression
+runner (tools only, no game code, script still v363) and playtest 0636, so no second gate was run after the rebase.
+Report 0636 (14.5a2c1, one POLISH: a reload mid-passage puts you back at the quay unpaid; no BUG) arrived during this pass: left for the next pass's triage.
+
 ## 2026-12-12 22:35 — Art lane item 22: the horizon is clean, by night and by day (G4-style, G8 art lane B) — cd495d5
 - **Why this item:** ART.md named item 22 first for this pass: beta 0633 #4, the one BUG still open on this lane (two bright streaks on the night horizon and a light pillar over the town in `w5_air190_night`). Beta 0635 (on 6f) arrived with no BUG: its three polish findings are written into ART.md for 6b.
 - **Named (by hiding scene nodes one at a time and reading the pixel back through the post chain's own picture, `art/i22/probe22.mjs`):** the streaks are the sea's plane, and only in the chain (the plain render has none). The chain mixes fog in from the depth buffer and reads depth past 0.99999 (about 5.5 km with this camera) as sky, so the plane's last kilometre got no haze: bright under the moon against a dark sky, a dark band by day (item 5's "thin dark line across the far end of the fjord"), and from 900 m up a dark triangle of sea hanging in the haze. The same held for fell seen corner to corner across the map (a lit, unhazed strip of land on the skyline, 30-45 of 255 over its surroundings at night). The pillar is the depot's guide beacon (`beaconMat`: a 1 km column over the place you are sent to, shown for the depot whenever you are away from it; reports 0010 and 0012 shaped it): the game's way-finding, not a defect. It stays.
