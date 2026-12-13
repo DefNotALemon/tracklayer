@@ -39,10 +39,27 @@ const ROW = { id: "skiff", name: "Fjordsnekka 460", kind: "skiff", boat: true, y
   blurb: "A 4.6 m welded aluminium skiff with a 20 hp tiller outboard. Open to the weather, light, quick on flat water.",
   mass: 330, power: 14700, fmax: 1500, top: 10.8, fuel: 25, burn: 1, slots: 4, cold: 1.25,
   len: 4.6, wid: 1.72, draft: 0.32, hitchKg: 0, hitchZ: 0,
-  eye: [-0.22, 1.08, -1.42], seat: { x: -0.22, z: -1.55, y: 0.30 } };
-const HB = 0.85, HL = 2.3;                                                     // half beam, half length (m)
-const FLOOR = -0.14, GUN = 0.48;                                               // the floor inside, the gunwale amidships (boat frame, waterline = 0)
+  eye: [-0.22, 1.08, -1.42], seat: { x: -0.22, z: -1.55, y: 0.30 },
+  hb: 0.85, hl: 2.3, floor: -0.14, plant: { x: 0.42, z0: -1.1, z1: 1.2 },
+  spec: "4.6 m welded aluminium · 20 hp tiller outboard",
+  how: "Fast on flat water, wet and cold in a blow; the fjords never freeze, the lakes do. Mind the shallows: she draws 32 cm." };
+const HB = 0.85, HL = 2.3;                                                     // half beam, half length (m): the skiff's, and the BERTH BOX every jetty, berth and the yard are sited for (no hull may be bigger)
+const FLOOR = -0.14, GUN = 0.48;                                               // the skiff's floor inside and her gunwale amidships (boat frame, waterline = 0)
 const MAX_BOATS = 2;
+/* ---------------- more than one hull (14.5b1) ----------------
+   HULLS is the table of boats this file can sell, float and berth; the skiff is its first row and was once the only
+   one (`ROW` everywhere). A row carries what differs from boat to boat: the vehicle numbers tlx-vehicles.js reads
+   (id, name, kind, cost, mass, fuel, slots, cold, eye), the water numbers (power, fmax, top, draft, burn), her box
+   (hb half beam, hl half length, floor, bw(z) the half beam along her, seat, plant: where a boot lands inside) and
+   the garage's words (spec, how, blurb). Every hull is a tlx-vehicles kind of its own (TLXV.addKind per row) sharing
+   one implementation; a record's hull is defOf(r), a runtime's is R.def. What is the PLACE's stays one size: the
+   berths, the jetties' piles and the yard's slip are sited once at boot for the berth box above, MAX_BOATS counts
+   all your boats together, and the tow, the yard, the haul-out, storm wear and the crossing take any hull.
+   TLXB.addHull(row) adds a row (missing fields are the skiff's); the færing (14.5b2) is the first to use it. */
+const HULLS = [ROW];
+const hullById = id => HULLS.find(h => h.id === id) || null;
+const isBoat = r => !!r && !!hullById(r.id);
+const defOf = r => (r && hullById(r.id)) || ROW;
 // things you do from the boat that live in their own file (14.3: tlx-seafish.js, the handline) plug in with TLXB.addOn:
 // { init(api, kit), tick(R, r, isCur, dt), use(R), useLabel(R), useHint(R), grab(R, thr, brk), stop(R), pose(R, fig) }
 const ADDONS = [];
@@ -150,7 +167,8 @@ function buildDock(D) {
   api.scene.add(g); D.mesh = g;
 }
 // the skiff pushes off the jetty: its piles are a wall
-function dockPush(P, vx, vz) {
+function dockPush(P, vx, vz, d = ROW) {
+  const HB = d.hb, HL = d.hl;                                                   // this boat's own box (14.5b1)
   for (const D of DOCKS) {
     const q = dockLocal(D, P.x, P.z), hw = D.wid / 2 + HB * 0.92, fx = Math.sin(D.yaw), fz = Math.cos(D.yaw);
     if (q.u < -1 || q.u > D.len + HL * 0.6 || Math.abs(q.v) >= hw) continue;
@@ -292,16 +310,18 @@ function seaBoard(dt) {
   seaT -= dt; if (seaT > 0) return;
   seaT = 2;
   const posted = GS.jobs.filter(j => j.sea).length;
-  if (posted >= SEA_MAX || seaJobs().length >= ROW.slots || !boats().some(b => !b.hard)) return;   // nothing new while every boat is on the hard (14.4b3)
+  const afl = boats().filter(b => !b.hard);
+  if (posted >= SEA_MAX || !afl.length || seaJobs().length >= Math.max(...afl.map(b => defOf(b).slots))) return;   // nothing new while every boat is on the hard (14.4b3); no more than your roomiest boat afloat carries (14.5b1)
   const j = seaPost(); if (!j) return;
   seaT = SEA_GAP; api.TABLET.refresh("parcels");
-  if (!seaSaid) { seaSaid = true; api.TABLET.notify({ app: "parcels", title: "Sea freight for the skiff", body: `${j.cargo}, ${shortSite(j.from).toLowerCase() === "quay" ? "quay jetty" : shortSite(j.from) + " jetty"} to ${shortSite(j.dest)}: ${api.fmtCash(j.pay)}. Jobs marked BY BOAT load and hand over at the jetties.`, ttl: 9 }); }
+  if (!seaSaid) { seaSaid = true; api.TABLET.notify({ app: "parcels", title: `Sea freight for the ${defOf(boats()[0]).kind}`, body: `${j.cargo}, ${shortSite(j.from).toLowerCase() === "quay" ? "quay jetty" : shortSite(j.from) + " jetty"} to ${shortSite(j.dest)}: ${api.fmtCash(j.pay)}. Jobs marked BY BOAT load and hand over at the jetties.`, ttl: 9 }); }
 }
 
 /* ---------------- the model: a lofted V hull, thwarts, floorboards, the outboard and its tiller ---------------- */
 function bw(z) { return z > -0.5 ? HB * (1 - Math.pow((z + 0.5) / 2.8, 2)) : HB - 0.07 * ((-0.5 - z) / 1.8); }   // half beam at the gunwale
 function sheer(z) { return GUN + 0.3 * Math.pow(sstep(-0.2, HL, z), 1.6); }
 function keelY(z) { return -0.28 + 0.6 * Math.pow(sstep(0.4, HL, z), 1.8); }
+ROW.bw = bw;                                                                   // the skiff's own lines; a hull row brings its own bw (14.5b1)
 function chine(z) { return [bw(z) * 0.78, lerp(-0.13, 0.5, Math.pow(sstep(0.6, HL, z), 1.5))]; }
 function hullGeo() {
   const st = []; for (let i = 0; i <= 22; i++) st.push(-HL + (2 * HL) * i / 22);
@@ -339,6 +359,8 @@ function mats() {
   return MAT;
 }
 function runtime(r, d) {
+  d = d || defOf(r);
+  if (d.build) { const R = d.build(r, d, { T, api, mats, RTS }); R.def = d; if (!RTS.has(r.uid)) RTS.set(r.uid, R); return R; }   // a hull with a model of its own (14.5b1; the færing, 14.5b2)
   const M = mats(); if (!HULL) HULL = hullGeo();
   const grp = new T.Group(); grp.rotation.order = "YXZ"; grp.visible = false;
   const body = new T.Group(); grp.add(body);
@@ -372,7 +394,7 @@ function runtime(r, d) {
   R0.nav.push(add(new T.SphereGeometry(0.04, 8, 6), M.navW, 0.55, sheer(-HL) + 0.72, -HL + 0.12, 0, 0, 0, body, false));
   // the helmsman: a walker figure, posed seated at the tiller each frame (built lazily: no figures from init)
   const R = Object.assign({ grp, body, om: R0.om, prop: R0.prop, tillerG: R0.tiller, nav: R0.nav, drvBody: new T.Group(), drvArms: new T.Object3D(),
-    yr: 0, til: 0, heave: 0, hv: 0, pitch: 0, pv: 0, roll: 0, rv: 0, A: null, aground: 0, warnT: 0, lastW: null, spray: 0, parcels: -1, pbox: null, cond: r.cond }, {});
+    yr: 0, til: 0, heave: 0, hv: 0, pitch: 0, pv: 0, roll: 0, rv: 0, A: null, aground: 0, warnT: 0, lastW: null, spray: 0, parcels: -1, pbox: null, cond: r.cond, def: d }, {});
   R.drvBody.visible = false; body.add(R.drvBody);
   api.scene.add(grp); RTS.set(r.uid, R);
   return R;
@@ -384,7 +406,7 @@ function driverFig(R) {
   return g;
 }
 function poseSeated(R) {
-  const g = driverFig(R), U = g.userData, d = ROW;
+  const g = driverFig(R), U = g.userData, d = R.def || ROW;
   if (addon("pose", R, g)) return;                                              // working a handline over the side (tlx-seafish.js)
   g.position.set(d.seat.x, d.seat.y - 0.93, d.seat.z); g.rotation.set(0, 0.35, 0);   // turned a little toward the tiller
   U.torso.rotation.set(0.12, 0, 0); U.torso.position.y = 0.93; U.head.rotation.set(-0.06, -0.3, 0);
@@ -414,7 +436,7 @@ const _sw = [0, 0, 0];
 const RHO_K = 7.0;                                                            // N per (m/s)^2: 20 hp through the prop tops out ~10.8 m/s
 function load(R) { const L = api.GS.load || []; return L.filter(j => j && !j.big).length; }
 function core(R, dt) {
-  const P = api.P, input = api.input, FOOT = api.FOOT, GS = api.GS, HELP = api.HELP, w = api.world, d = ROW, t = api.now();
+  const P = api.P, input = api.input, FOOT = api.FOOT, GS = api.GS, HELP = api.HELP, w = api.world, d = R.def || ROW, HL = d.hl, t = api.now();
   if (HELP.on && HELP.kind === "sea") { P.vx = P.vz = P.vy = 0; P.y = Math.max(w.rideSurf(P.x, P.z), P.wl - 0.5); P.gnd = true; P.wet = true; return; }
   let dep = depthAt(P.x, P.z);
   if (dep < 0.12) { relaunch(R); dep = depthAt(P.x, P.z); }
@@ -460,8 +482,8 @@ function core(R, dt) {
     if (rev && dMid >= d.draft * 0.8) { const st = depthAt(P.x - fx2 * (HL - 0.1), P.z - fz2 * (HL - 0.1)); if (st >= d.draft) { vx = -fx2 * 0.6; vz = -fz2 * 0.6; } }
   } else R.aground = Math.max(0, R.aground - dt);
   R.warnT = Math.max(0, R.warnT - dt);
-  [vx, vz] = dockPush(P, vx, vz);
-  [vx, vz] = yardPush(P, vx, vz);
+  [vx, vz] = dockPush(P, vx, vz, d);
+  [vx, vz] = yardPush(P, vx, vz, d);
   P.x += vx * dt; P.z += vz * dt;
   P.x = w.clampX(P.x, 30); P.z = w.clampZ(P.z, 30);
   P.vx = vx; P.vz = vz; P.vy = 0; P.gnd = true; P.wet = false; P.sink = 0; P.airT = 0;
@@ -488,13 +510,13 @@ function core(R, dt) {
       api.emit(P.x + fx2 * 1.2 + lx2 * sd * 0.75, P.y + 0.05, P.z + fz2 * 1.2 + lz2 * sd * 0.75, lx2 * sd * 1.6 + vx * 0.3, 0.8 + spd * 0.12, lz2 * sd * 1.6 + vz * 0.3, 0.6, 0.8);
       api.emit(P.x - fx2 * 2.5, P.y - 0.05, P.z - fz2 * 2.5, -fx2 * 1.2, 0.4, -fz2 * 1.2, 0.8, 1.2); }
   }
-  R.prop.rotation.z += (F / d.fmax) * 40 * dt;
+  if (R.prop) R.prop.rotation.z += (F / d.fmax) * 40 * dt;
   R.brake = rev ? 1 : 0;
 }
 // out of the water (a reset to the last safe spot on land, a damaged save): back to the last water she floated on
 function relaunch(R) {
   const P = api.P; let p = R.lastW;
-  if (!p || depthAt(p.x, p.z) < ROW.draft + 0.1) p = nearestWater(P.x, P.z);
+  if (!p || depthAt(p.x, p.z) < (R.def || ROW).draft + 0.1) p = nearestWater(P.x, P.z);
   if (!p) return;
   P.x = p.x; P.z = p.z; if (p.yaw !== undefined) P.yaw = p.yaw; P.vx = P.vz = 0; R.yr = 0;
 }
@@ -508,8 +530,8 @@ function place(R, P, isCur) {
   const grp = R.grp; grp.visible = true;
   grp.position.set(P.x, P.y, P.z);
   grp.rotation.set(-(isCur ? R.pitch : P.pitch), P.yaw, (isCur ? R.roll : P.roll));
-  R.om.rotation.y = -R.til * 0.55;                                              // the motor swings against the tiller
-  const night = 1 - api.dayFactor(); for (const m of R.nav) m.visible = night > 0.35;
+  if (R.om) R.om.rotation.y = -R.til * 0.55;                                    // the motor swings against the tiller
+  const night = 1 - api.dayFactor(); for (const m of R.nav || []) m.visible = night > 0.35;
 }
 const tmpP = { x: 0, z: 0, yaw: 0, y: 0, pitch: 0, roll: 0 };
 function parkedTick(R, r, dt) {
@@ -525,7 +547,7 @@ function parcels(R, n) {                                                       /
   if (R.parcels === n) return; R.parcels = n;
   if (R.pbox) { R.body.remove(R.pbox); R.pbox = null; }
   if (!n) return;
-  const g = new T.Group(), M = mats();
+  const g = new T.Group(), M = mats(), FLOOR = (R.def || ROW).floor;
   for (let i = 0; i < n; i++) { const m = new T.Mesh(new T.BoxGeometry(0.38, 0.26, 0.32), M.parcel); m.position.set((i % 2 ? -0.22 : 0.22), FLOOR + 0.16 + Math.floor(i / 4) * 0.27, 0.55 + ((i >> 1) % 2) * 0.36); m.rotation.y = (i * 0.37) % 0.3; m.castShadow = true; g.add(m); }
   R.body.add(g); R.pbox = g;
 }
@@ -547,8 +569,8 @@ function tick(R, r, isCur, dt) {
     R.drvBody.visible = seated && !api.fp();
     if (R.drvBody.visible) poseSeated(R);
     if (seated) dockWork(R); else R.atSite = undefined;
-    const ST = api.ST(); if (ST) ST.coldMul = seated ? R.baseCold * ROW.cold : R.baseCold;
-    R.tillerG.rotation.y = 0;
+    const ST = api.ST(); if (ST) ST.coldMul = seated ? R.baseCold * (R.def || ROW).cold : R.baseCold;
+    if (R.tillerG) R.tillerG.rotation.y = 0;
   } else { R.drvBody.visible = false; parkedTick(R, r, dt); }
   parcels(R, isCur ? load(R) : (r.load || []).filter(j => j && !j.big).length);
   if (r === boats()[0]) seaBoard(dt);
@@ -558,9 +580,9 @@ function tick(R, r, isCur, dt) {
 /* ---------------- getting in and out ---------------- */
 function toW(P, lx, lz) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); return [P.x + fz * lx + fx * lz, P.z - fx * lx + fz * lz]; }
 function toL(P, x, z) { const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw), dx = x - P.x, dz = z - P.z; return [dx * fz - dz * fx, dx * fx + dz * fz]; }
-function hullDist(px, pz, yaw, x, z) {
+function hullDist(px, pz, yaw, x, z, d = ROW) {
   const fx = Math.sin(yaw), fz = Math.cos(yaw), dx = x - px, dz = z - pz, lx = dx * fz - dz * fx, lz = dx * fx + dz * fz;
-  return Math.hypot(Math.max(0, Math.abs(lx) - HB), Math.max(0, Math.abs(lz) - HL));
+  return Math.hypot(Math.max(0, Math.abs(lx) - d.hb), Math.max(0, Math.abs(lz) - d.hl));
 }
 function standY(x, z) { const f = floorAt(x, z); return f !== null ? f : api.world.surf(x, z); }
 function standable(x, z, wl) {                                                  // can a boot stand here to step in or out?
@@ -570,27 +592,28 @@ function standable(x, z, wl) {                                                  
   const y = w.surf(x, z); return y <= wl + 1.4 && y >= wl - 0.2;
 }
 // where to stand: the nearest standable spot within reach of the gunwale (sides and bow), or null
-function landSpot(P) {
+function landSpot(P, d = ROW) {
   const wl = api.world.wlvAt(P.x, P.z) ?? P.y; let best = null, bd = 1e9;
-  const cands = [];
-  for (const sd of [-1, 1]) for (const lz of [-0.9, -0.3, 0.3, 0.9, -1.5, 1.4]) for (let off = 0.35; off <= 1.15; off += 0.2) cands.push([sd * (bw(lz) + off), lz, off]);
+  const cands = [], bw = d.bw || ROW.bw, HL = d.hl, kz = HL / ROW.hl;           // the skiff's stations, scaled to this hull's length (14.5b1)
+  for (const sd of [-1, 1]) for (const lz of [-0.9 * kz, -0.3 * kz, 0.3 * kz, 0.9 * kz, -1.5 * kz, 1.4 * kz]) for (let off = 0.35; off <= 1.15; off += 0.2) cands.push([sd * (bw(lz) + off), lz, off]);
   for (let off = 0.25; off <= 1.0; off += 0.25) for (const lx of [0, -0.3, 0.3]) cands.push([lx, HL + off, off + 0.3]);
   for (const [lx, lz, off] of cands) { const [x, z] = toW(P, lx, lz); if (!standable(x, z, wl)) continue; const s = off + Math.abs(lz) * 0.08; if (s < bd) { bd = s; best = { x, z, lx, lz }; } }
   return best;
 }
 // keyframes for stepping in (u 0 -> 1); getting out runs them backwards. base "S": hip height over the spot you stand on;
 // "B": over the boat's waterline. at: where the hips are between the stand spot (0), the plant point inside (1) and the seat (2).
-const KF = [
+const kfOf = d => d._kf || (d._kf = [
   { u: 0.00, base: "S", h: 0.93, at: 0.0, yaw: 0, tor: 0.06, th: [0, 0], kn: [0.06, 0.06], an: [0, 0], ar: [-0.15, -0.15], az: [0.1, 0.1], fo: [-0.25, -0.25] },
   { u: 0.18, base: "S", h: 0.86, at: 0.08, yaw: 0, tor: 0.35, th: [-0.85, 0.12], kn: [1.25, 0.35], an: [0.2, 0.1], ar: [-0.85, -0.7], az: [0.3, 0.3], fo: [-0.6, -0.6] },
   { u: 0.38, base: "S", h: 0.62, at: 0.55, yaw: 0, tor: 0.55, th: [-0.55, 0.45], kn: [0.85, 0.75], an: [0.2, 0.3], ar: [-1.1, -1.0], az: [0.35, 0.35], fo: [-0.5, -0.5] },
-  { u: 0.56, base: "B", h: FLOOR + 0.78, at: 1.0, yaw: 0.2, tor: 0.6, th: [-0.25, -1.25], kn: [0.7, 1.7], an: [0.25, 0.4], ar: [-1.15, -0.95], az: [0.25, 0.3], fo: [-0.45, -0.6] },
-  { u: 0.74, base: "B", h: FLOOR + 0.74, at: 1.35, yaw: 1.4, tor: 0.5, th: [-0.7, -0.7], kn: [1.2, 1.2], an: [0.3, 0.3], ar: [-0.9, -0.9], az: [0.2, 0.2], fo: [-0.6, -0.6] },
-  { u: 0.88, base: "B", h: ROW.seat.y + 0.12, at: 1.85, yaw: 2.6, tor: 0.3, th: [-1.2, -1.2], kn: [1.45, 1.45], an: [0.15, 0.15], ar: [-0.4, -0.4], az: [0.2, 0.2], fo: [-0.7, -0.7] },
-  { u: 1.00, base: "B", h: ROW.seat.y, at: 2.0, yaw: 3.0, tor: 0.12, th: [-1.42, -1.42], kn: [1.38, 1.38], an: [0.05, 0.05], ar: [0.25, -0.5], az: [0.35, -0.08], fo: [-0.9, -0.75] }
-];
+  { u: 0.56, base: "B", h: d.floor + 0.78, at: 1.0, yaw: 0.2, tor: 0.6, th: [-0.25, -1.25], kn: [0.7, 1.7], an: [0.25, 0.4], ar: [-1.15, -0.95], az: [0.25, 0.3], fo: [-0.45, -0.6] },
+  { u: 0.74, base: "B", h: d.floor + 0.74, at: 1.35, yaw: 1.4, tor: 0.5, th: [-0.7, -0.7], kn: [1.2, 1.2], an: [0.3, 0.3], ar: [-0.9, -0.9], az: [0.2, 0.2], fo: [-0.6, -0.6] },
+  { u: 0.88, base: "B", h: d.seat.y + 0.12, at: 1.85, yaw: 2.6, tor: 0.3, th: [-1.2, -1.2], kn: [1.45, 1.45], an: [0.15, 0.15], ar: [-0.4, -0.4], az: [0.2, 0.2], fo: [-0.7, -0.7] },
+  { u: 1.00, base: "B", h: d.seat.y, at: 2.0, yaw: 3.0, tor: 0.12, th: [-1.42, -1.42], kn: [1.38, 1.38], an: [0.05, 0.05], ar: [0.25, -0.5], az: [0.35, -0.08], fo: [-0.9, -0.75] }
+]);                                                                            // per hull (14.5b1): her floor and her seat set the heights
 const _k = { base: "S", h: 0, at: 0, yaw: 0, tor: 0, th: [0, 0], kn: [0, 0], an: [0, 0], ar: [0, 0], az: [0, 0], fo: [0, 0] };
-function keyAt(u) {
+function keyAt(u, d = ROW) {
+  const KF = kfOf(d);
   u = clamp(u, 0, 1); let i = 0; while (i < KF.length - 2 && u > KF[i + 1].u) i++;
   const a = KF[i], b = KF[i + 1], e = api.sm((u - a.u) / (b.u - a.u)), o = _k;
   for (const f of ["at", "yaw", "tor"]) o[f] = lerp(a[f], b[f], e);
@@ -602,7 +625,7 @@ function keyAt(u) {
 function poseStep(R, k) {
   const FOOT = api.FOOT, P = api.P, A = R.A, g = FOOT.g, U = g.userData;
   const [plx, plz] = A.plant, sx = A.sx, sz = A.sz;
-  const [px, pz] = toW(P, plx, plz), [cx, cz] = toW(P, ROW.seat.x, ROW.seat.z);
+  const [px, pz] = toW(P, plx, plz), [cx, cz] = toW(P, (R.def || ROW).seat.x, (R.def || ROW).seat.z);
   let x, z;
   if (k.at <= 1) { x = lerp(sx, px, k.at); z = lerp(sz, pz, k.at); } else { x = lerp(px, cx, k.at - 1); z = lerp(pz, cz, k.at - 1); }
   const hy = b => b === "S" ? A.sy : P.y;
@@ -624,35 +647,35 @@ function walkStep(dt, tx, tz, spd) {                                           /
   const bob = api.poseWalker(g, dt); g.position.set(FOOT.x, FOOT.y + bob, FOOT.z); g.rotation.y = FOOT.yaw;
   return dist - st;
 }
-function plantFor(P, sx, sz) {                                                 // the floor spot inside nearest where you stand
-  const [lx, lz] = toL(P, sx, sz); return [clamp(lx, -0.42, 0.42), clamp(lz, -1.1, 1.2)];
+function plantFor(P, sx, sz, d = ROW) {                                        // the floor spot inside nearest where you stand
+  const [lx, lz] = toL(P, sx, sz), q = d.plant || ROW.plant; return [clamp(lx, -q.x, q.x), clamp(lz, q.z0, q.z1)];
 }
-function nearMount(R) { const F = api.FOOT, P = api.P; return hullDist(P.x, P.z, P.yaw, F.x, F.z) < 2.0; }
+function nearMount(R) { const F = api.FOOT, P = api.P; return hullDist(P.x, P.z, P.yaw, F.x, F.z, R.def) < 2.0; }
 function doMount(R) {
-  const F = api.FOOT, P = api.P, MNT = api.MNT;
-  const hd = hullDist(P.x, P.z, P.yaw, F.x, F.z);
+  const F = api.FOOT, P = api.P, MNT = api.MNT, d = R.def || ROW;
+  const hd = hullDist(P.x, P.z, P.yaw, F.x, F.z, d);
   if (hd > 2.4) { api.toast("Get back to the boat first.", "warn"); return; }
   if (Math.hypot(P.vx, P.vz) > 0.8) { api.toast("She's drifting off: wait for her to come back alongside.", "warn"); return; }
   // stand at the gunwale: the reachable spot nearest you, or where you are if that's already close enough
-  const ls = landSpot(P); let sx = F.x, sz = F.z;
+  const ls = landSpot(P, d); let sx = F.x, sz = F.z;
   if (ls && Math.hypot(ls.x - F.x, ls.z - F.z) < 3.5) { sx = ls.x; sz = ls.z; }
   else if (hd > 1.15) { api.toast("Too far to step across. Bring her alongside the jetty or nose her into a low bit of shore.", "warn"); return; }
   MNT.on = true; MNT.t = 0; MNT.stepped = false; MNT.dur = 99; F.ski = false; F.dig = false; F.fwd = F.turn = F.sp = 0;
-  R.A = { dir: "in", ph: 0, t: 0, sx, sz, sy: standY(sx, sz), plant: plantFor(P, sx, sz), heeled: false };
+  R.A = { dir: "in", ph: 0, t: 0, sx, sz, sy: standY(sx, sz), plant: plantFor(P, sx, sz, d), heeled: false };
 }
 function doDismount(R) {
-  const F = api.FOOT, P = api.P, DMT = api.DMT;
+  const F = api.FOOT, P = api.P, DMT = api.DMT, d = R.def || ROW;
   if (Math.hypot(P.vx, P.vz) > 0.8) { api.toast("Stop the boat first.", "warn"); return; }
-  const ls = landSpot(P);
+  const ls = landSpot(P, d);
   if (!ls) { api.toast("Nowhere to step out here. Bring her alongside the jetty or nose her into a low bit of shore.", "warn"); return; }
   for (const o of ADDONS) if (o.stop) o.stop(R);                                // the handline comes in before you step out
   DMT.on = true; DMT.t = 0; DMT.stepped = false; DMT.dur = 99;
   F.dig = false; F.sp = F.fwd = F.turn = F.go = 0; F.crouch = 0; F.ski = false; F.shoe = false; F.on = true;
   F.g.userData.shoes && F.g.userData.shoes.forEach(s => s.visible = false);
   P.vx = P.vz = 0; api.camState.init = false;
-  R.A = { dir: "out", ph: 0, t: 0, sx: ls.x, sz: ls.z, sy: standY(ls.x, ls.z), plant: plantFor(P, ls.x, ls.z), heeled: false };
+  R.A = { dir: "out", ph: 0, t: 0, sx: ls.x, sz: ls.z, sy: standY(ls.x, ls.z), plant: plantFor(P, ls.x, ls.z, d), heeled: false };
   R.drvBody.visible = false;
-  poseStep(R, keyAt(1));
+  poseStep(R, keyAt(1, d));
 }
 const T_STEP = 2.2;
 function mountTick(R, dt) {
@@ -661,11 +684,11 @@ function mountTick(R, dt) {
   A.t += dt; MNT.t = A.t;
   if (A.ph === 0) {                                                             // walk to the gunwale
     const left = walkStep(dt, A.sx, A.sz, 1.6);
-    if (left < 0.04) { A.ph = 1; A.t = 0; A.sy = standY(A.sx, A.sz); A.plant = plantFor(P, A.sx, A.sz); }
+    if (left < 0.04) { A.ph = 1; A.t = 0; A.sy = standY(A.sx, A.sz); A.plant = plantFor(P, A.sx, A.sz, R.def); }
     return;
   }
   const u = clamp(A.t / T_STEP, 0, 1);
-  poseStep(R, keyAt(u));
+  poseStep(R, keyAt(u, R.def));
   if (!A.heeled && u > 0.42) { A.heeled = true; const [lx] = A.plant; R.rv += (lx >= 0 ? 1 : -1) * 0.9; R.hv -= 0.35; api.thud(0.2); }   // weight onto the gunwale side: she heels and dips
   if (u >= 1) {
     MNT.on = false; F.on = false; F.dig = false; F.crouch = 0; F.g.visible = false; R.A = null;
@@ -677,7 +700,7 @@ function dismountTick(R, dt) {
   if (!A || A.dir !== "out") { DMT.on = false; return; }
   A.t += dt; DMT.t = A.t;
   const u = clamp(A.t / (T_STEP * 0.9), 0, 1);
-  poseStep(R, keyAt(1 - u));
+  poseStep(R, keyAt(1 - u, R.def));
   if (!A.heeled && u > 0.5) { A.heeled = true; const [lx] = A.plant; R.rv += (lx >= 0 ? 1 : -1) * 0.8; R.hv += 0.25; api.thud(0.2); }
   if (u >= 1) {
     F.x = A.sx; F.z = A.sz; F.y = standY(A.sx, A.sz); F.crouch = 0; F.step = 0; F.sp = 0; DMT.on = false; R.A = null;
@@ -694,15 +717,16 @@ function driver(R) {
     // an empty tank at sea (14.4a): the help control calls the harbour boat's tow instead of a fuel sled; what the warning says
     help: () => helpTow(R), helpText: () => `for a tow to the ${homeJ()} (${api.fmtCash(towFee(R.rec))})`,
     use: () => !!addon("use", R), useLabel: () => addon("useLabel", R), useHint: () => addon("useHint", R) || "", grab: (thr, brk) => !!addon("grab", R, thr, brk),
-    get mass() { return ROW.mass + 90; },
+    get mass() { return (R.def || ROW).mass + 90; },
     core: dt => core(R, dt),
     restat(ST) {
+      const ROW = R.def || HULLS[0];                                            // this boat's own row (14.5b1)
       R.baseCold = ST.coldMul;
       ST.fuel = ROW.fuel; ST.slots = ROW.slots; ST.bays = 0; ST.winch = 0; ST.camp = 0; ST.campCap = 0; ST.burn = ROW.burn; ST.power = 1; ST.light = Math.max(ST.light, 1);
       ST.coldMul = R.baseCold * ROW.cold; ST.cool = 0; ST.groom = 0;
     },
     visual() { place(R, api.P, true); },
-    eye(v) { R.grp.updateMatrixWorld(true); return R.grp.localToWorld(v.set(ROW.eye[0], ROW.eye[1], ROW.eye[2])); },
+    eye(v) { const e = (R.def || ROW).eye; R.grp.updateMatrixWorld(true); return R.grp.localToWorld(v.set(e[0], e[1], e[2])); },
     mount: () => doMount(R), dismount: () => doDismount(R),
     mountTick: dt => mountTick(R, dt), dismountTick: dt => dismountTick(R, dt),
     nearMount: () => nearMount(R)
@@ -717,16 +741,16 @@ function reset(R) {
 }
 
 /* ---------------- buying: the garage's Boats tab ---------------- */
-function boats() { return S().owned.filter(r => r.id === ROW.id); }
-function farBoats() { return (window.TLXV && TLXV.far ? TLXV.far() : []).filter(f => f.r && f.r.id === ROW.id); }   // in other lands (16.2b1): listed, never drawn, towed or launched from here
+function boats() { return S().owned.filter(isBoat); }                           // every hull of yours in this land (14.5b1)
+function farBoats() { return (window.TLXV && TLXV.far ? TLXV.far() : []).filter(f => isBoat(f.r)); }   // in other lands (16.2b1): listed, never drawn, towed or launched from here
 function freeBerth(skip) {
   const s = S(), P = api.P, taken = [];
   for (const r of s.owned) { if (r === skip) continue; const cur = s.cur === r.uid; taken.push(cur ? [P.x, P.z] : [r.x, r.z]); }
   for (const D of DOCKS) for (const sd of [-1, 1]) { if (D.site !== api.world.depot || !berthOK(D, sd)) continue; const b = berthPose(D, sd); if (taken.every(([x, z]) => Math.hypot(x - b.x, z - b.z) > 3)) return b; }
   return null;
 }
-function buy() {
-  const s = S(), GS = api.GS;
+function buy(id) {
+  const s = S(), GS = api.GS, ROW = hullById(id) || HULLS[0];                   // which hull (14.5b1): the skiff when none is named
   if (api.tutHidden()) { api.toast("Collect your first sled first.", "warn"); return; }
   if (boats().length >= MAX_BOATS) { api.toast(`The jetty has room for ${MAX_BOATS} of your boats.`, "warn"); return; }
   if (GS.cash < ROW.cost) { api.toast(`The ${ROW.name} is ${api.fmtCash(ROW.cost)}. You have ${api.fmtCash(GS.cash)}.`, "warn"); return; }
@@ -738,11 +762,15 @@ function buy() {
   api.save(); api.garageRefresh();
 }
 function garageRows(body, row) {
-  const GS = api.GS, n = boats().length, full = n >= MAX_BOATS;
-  const spec = `${ROW.year} · 4.6 m welded aluminium · 20 hp tiller outboard · ${ROW.fuel} L tank · carries ${ROW.slots} parcels · open boat`;
-  const how = `Moored at the ${landHas("quay") ? "jetty below the quay" : "jetty at " + atName()}. Fast on flat water, wet and cold in a blow; the fjords never freeze, the lakes do. Mind the shallows: she draws 32 cm.`;
-  row(ROW.name, `${spec}\n<span style="color:#9fd8a8">${how}</span>\n${ROW.blurb}`, n ? `Owned ×${n} · $${ROW.cost}` : "$" + ROW.cost, full || GS.cash < ROW.cost ? "locked" : "", () => buy(), String(ROW.year));
-  for (const r of boats()) {
+  const GS = api.GS, all = boats(), full = all.length >= MAX_BOATS;
+  for (const ROW of HULLS) {                                                    // a row per hull on sale (14.5b1)
+    const n = all.filter(r => r.id === ROW.id).length;
+    const spec = `${ROW.year} · ${ROW.spec} · ${ROW.fuel} L tank · carries ${ROW.slots} parcels · open boat`;
+    const how = `Moored at the ${landHas("quay") ? "jetty below the quay" : "jetty at " + atName()}. ${ROW.how}`;
+    row(ROW.name, `${spec}\n<span style="color:#9fd8a8">${how}</span>\n${ROW.blurb}`, n ? `Owned ×${n} · $${ROW.cost}` : "$" + ROW.cost, full || GS.cash < ROW.cost ? "locked" : "", () => buy(ROW.id), String(ROW.year));
+  }
+  for (const r of all) {
+    const ROW = defOf(r);
     const e = document.createElement("div"); e.className = "bfoot";
     let D = DOCKS[0], dd = 1e9; for (const Q of DOCKS) { const d = Math.hypot(r.x - Q.x, r.z - Q.z); if (d < dd) { dd = d; D = Q; } }
     dd = Math.round(dd);
@@ -751,7 +779,7 @@ function garageRows(body, row) {
   }
   for (const f of farBoats()) {                                                 /* 16.2b1: a boat lies in the land you left her in */
     const e = document.createElement("div"); e.className = "bfoot";
-    e.textContent = `${ROW.name}: ${Math.round(clamp(Number(f.r.cond == null ? 100 : f.r.cond) || 0, 0, 100))}% hull, ${f.r.hard ? "hauled out" : "afloat"} ${f.on}, a crossing away.`;
+    e.textContent = `${defOf(f.r).name}: ${Math.round(clamp(Number(f.r.cond == null ? 100 : f.r.cond) || 0, 0, 100))}% hull, ${f.r.hard ? "hauled out" : "afloat"} ${f.on}, a crossing away.`;
     body.appendChild(e);
   }
   const note = document.createElement("div"); note.className = "bfoot"; note.textContent = `Walk out along the jetty and get in. Step out at any jetty or onto a low bit of shore. ${DOCKS.length > 1 ? `${DOCKS.length - 1} villages have a jetty of their own: tie up alongside and their parcels hand over there. ` : ""}${yardHere() ? `Dents from the shallows are mended at the boatyard beside the ${homeJ()}, ${api.fmtCash(YARD.perPt)} a point of hull.` : YARD_AWAY}`;
@@ -804,7 +832,7 @@ function fade(fn) {                                                            /
   setTimeout(() => { try { fn(); } finally { setTimeout(() => { FADE.style.opacity = "0"; }, 450); } }, 560);
 }
 function tow(uid, lenient) {
-  const s = S(), GS = api.GS, P = api.P, r = s.owned.find(q => q.uid === uid && q.id === ROW.id); if (!r) return false;
+  const s = S(), GS = api.GS, P = api.P, r = s.owned.find(q => q.uid === uid && isBoat(q)); if (!r) return false;
   const why = towBlock(r, lenient); if (why) { api.toast(why, "warn"); return false; }
   const km = towKm(r), fee = Math.min(towFee(r), Math.max(0, GS.cash)), short = fee < towFee(r), b = freeBerth(r), cur = s.cur === r.uid, aboard = aboardOf(r), R = RTS.get(r.uid);
   const dry = fuelOf(r) <= 0;
@@ -829,7 +857,7 @@ function tow(uid, lenient) {
 }
 function helpTow(R) { if (!R.towing) tow(R.rec.uid, true); return true; }
 // how far a tank takes her flat out, km (the burn in core at the speed the drag settles on)
-function rangeKm(fuel) { const pw = ROW.power * 0.55, v = ROW.top, f = Math.min(1, pw / v / ROW.fmax); return fuel / ((0.0007 + f * 0.0115) * ROW.burn) * v / 1000; }
+function rangeKm(fuel, d = ROW) { const pw = d.power * 0.55, v = d.top, f = Math.min(1, pw / v / d.fmax); return fuel / ((0.0007 + f * 0.0115) * d.burn) * v / 1000; }
 function mark(uid) {
   const r = S().owned.find(q => q.uid === uid); if (!r) return;
   const p = posOf(r); api.mark(p.x, p.z);
@@ -841,12 +869,13 @@ function appRender(el) {
   let h = U.tabHead("BOATS · YOUR MOORINGS", "Boats", money(GS.cash));
   h += `<div class="tsub">${bs.length} of ${MAX_BOATS} berths taken at the ${homeJ()} · ${towB()} tows for ${money(TOW.base)} and ${money(TOW.perKm)} a kilometre by sea${clamp(GS.storm || 0, 0, 1) > 0.5 ? " " + U.chip("HEAVY WEATHER RATE", "due") : ""}</div>`;
   bs.forEach((r, i) => {
+    const ROW = defOf(r);                                                       // this boat's own row (14.5b1)
     const w = whereOf(r), aboard = aboardOf(r), f = fuelOf(r), c = clamp(Number(r.cond == null ? 100 : r.cond), 0, 100), n = loadOf(r), km = towKm(r), why = towBlock(r), home = w.at === DOCKS[0] || !!w.hard;
     const chips = (aboard ? U.chip("ABOARD", "ok") : w.hard ? U.chip("HAULED OUT", "ok") : w.at ? U.chip("MOORED", "ok") : U.chip("AFLOAT")) + (f <= 0 ? U.chip("NO FUEL", "due") : f < ROW.fuel * 0.2 ? U.chip("LOW FUEL", "due") : "") + (c < 99.5 ? U.chip(`HULL ${Math.round(c)}%`, c < 60 ? "due" : "") : "");
     const extra = aboard ? "" : `<button type="button" class="tbtn ghost" data-tf="btm:${r.uid}" data-act="btm:${r.uid}">MARK ON MAP</button>`;
     h += U.tabCard({ tf: "btc:" + r.uid, title: ROW.name + (bs.length > 1 ? " · no. " + (i + 1) : ""), chips,
       meta: `${w.text[0].toUpperCase() + w.text.slice(1)}${home ? "" : ` · ${km.toFixed(1)} km by sea from the ${homeJ()}`}`,
-      note: `Fuel ${f.toFixed(0)} of ${ROW.fuel} L${f > 0 ? `: about ${Math.round(rangeKm(f))} km flat out, further at an easy pace` : ": the tank is dry"}. `
+      note: `Fuel ${f.toFixed(0)} of ${ROW.fuel} L${f > 0 ? `: about ${Math.round(rangeKm(f, ROW))} km flat out, further at an easy pace` : ": the tank is dry"}. `
         + (c < 99.5 ? `Hull ${Math.round(c)}%: the dents cost her ${Math.round(25 * (1 - c / 100))}% of her power. ` : "Hull sound. ")
         + `${n ? `${n} of ${ROW.slots} parcels aboard` : "Nothing aboard"}.`
         + (home ? "" : ` ${aboard ? "A tow takes you along with her" : "A tow brings her home without you"}; what's aboard stays aboard.`),
@@ -880,7 +909,7 @@ function appRender(el) {
   { const fb = farBoats();                                                      /* 16.2b1: the boats you left in another land */
     if (fb.length) { h += U.sec("In other lands", "where you left them");
       h += `<div class="tsml2">${fb.map(f => { const c = clamp(Number(f.r.cond == null ? 100 : f.r.cond) || 0, 0, 100);
-        return `<div class="tsm2" style="grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto"><b>${U.esc(ROW.name)}</b><span>${f.r.hard ? "Hauled out" : "Afloat"} ${U.esc(f.on)}, a crossing away.</span>${c < 99.5 ? U.chip(`HULL ${Math.round(c)}%`, c < 60 ? "due" : "") : ""}</div>`; }).join("")}</div>`; } }
+        return `<div class="tsm2" style="grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto"><b>${U.esc(defOf(f.r).name)}</b><span>${f.r.hard ? "Hauled out" : "Afloat"} ${U.esc(f.on)}, a crossing away.</span>${c < 99.5 ? U.chip(`HULL ${Math.round(c)}%`, c < 60 ? "due" : "") : ""}</div>`; }).join("")}</div>`; } }
   if (DOCKS.length) {
     const b0 = bs[0] && posOf(bs[0]);
     h += U.sec("Jetties", b0 ? "by sea from your boat" : "");
@@ -1025,9 +1054,9 @@ function buildYard(B) {
   Object.assign(B, { mesh: g, floor: fy, door: { x: pd[0], z: pd[1] }, foot: { x: pf[0], z: pf[1] }, shed: { x: ps[0], z: ps[1] } });
 }
 // the skiff can't run through the shed, the head of the slip or the walk across: pushed out the nearest way, like the jetty's piles
-function yardPush(P, vx, vz) {
+function yardPush(P, vx, vz, d = ROW) {
   if (!BY || !BY.rects) return [vx, vz];
-  const D = BY.D, q = dockLocal(D, P.x, P.z), fx = Math.sin(D.yaw), fz = Math.cos(D.yaw), m = HB * 0.95;
+  const D = BY.D, q = dockLocal(D, P.x, P.z), fx = Math.sin(D.yaw), fz = Math.cos(D.yaw), m = d.hb * 0.95;
   for (const r of BY.rects) {
     const a = q.v - (r.v0 - m), b = (r.v1 + m) - q.v, e = q.u - (r.u0 - m), d = (r.u1 + m) - q.u;
     if (a <= 0 || b <= 0 || e <= 0 || d <= 0) continue;
@@ -1055,7 +1084,7 @@ function repairBlock(r) {
   return "";
 }
 function repair(uid) {
-  const GS = api.GS, r = S().owned.find(q => q.uid === uid && q.id === ROW.id); if (!r) return false;
+  const GS = api.GS, r = S().owned.find(q => q.uid === uid && isBoat(q)); if (!r) return false;
   const why = repairBlock(r); if (why) { api.toast(why, "warn"); return false; }
   const c = repairCost(r), was = Math.round(condOf(r));
   GS.cash -= c; r.cond = 100;
@@ -1132,7 +1161,7 @@ function haulBlock(r) {
   return "";
 }
 function haulOut(uid) {
-  const GS = api.GS, r = S().owned.find(q => q.uid === uid && q.id === ROW.id); if (!r) return false;
+  const GS = api.GS, r = S().owned.find(q => q.uid === uid && isBoat(q)); if (!r) return false;
   const why = haulBlock(r); if (why) { api.toast(why, "warn"); return false; }
   if (S().cur === r.uid) TLXV.swapTo(null);                                     // she was the one you last stepped out of: your sled is your machine again
   if (S().cur === r.uid) { api.toast("Not just now.", "warn"); return false; }
@@ -1154,7 +1183,7 @@ function launchBlock(r) {
   return "";
 }
 function launch(uid) {
-  const r = S().owned.find(q => q.uid === uid && q.id === ROW.id); if (!r) return false;
+  const r = S().owned.find(q => q.uid === uid && isBoat(q)); if (!r) return false;
   const why = launchBlock(r); if (why) { api.toast(why, "warn"); return false; }
   const b = freeBerth(r), R = RTS.get(r.uid);
   delete r.hard; r.x = b.x; r.z = b.z; r.yaw = b.yaw;
@@ -1174,7 +1203,7 @@ const yardTab = {
     return bs.map((r, i) => {
       const why = r.hard ? launchBlock(r) : haulBlock(r), w = whereOf(r), c = condOf(r);
       const chips = `<span class="ifchip${r.hard ? " ok" : ""}">${r.hard ? "on the hard" : yEsc(w.text)}</span><span class="ifchip${c < 60 ? " bad" : ""}">hull ${Math.round(c)}%</span>`;
-      return `<div class="ifit${r.hard ? " on" : ""}"><div class="ifhd"><span class="ifnm">${yEsc(ROW.name + (bs.length > 1 ? " · no. " + (i + 1) : ""))}</span><span class="ifpr">${r.hard ? "launch paid for" : api.fmtCash(HARD.fee)}</span></div>
+      return `<div class="ifit${r.hard ? " on" : ""}"><div class="ifhd"><span class="ifnm">${yEsc(defOf(r).name + (bs.length > 1 ? " · no. " + (i + 1) : ""))}</span><span class="ifpr">${r.hard ? "launch paid for" : api.fmtCash(HARD.fee)}</span></div>
         <p class="ifnote">${yEsc(r.hard ? "Out of the weather on the yard's hard. Launching puts her back on a berth at the " + homeJ() + "." : "Afloat. Hauled out she takes no wear from storms, and nobody can take her out.")}${why ? " " + yEsc(why) : ""}</p><div class="ifchips">${chips}</div>
         <button type="button" data-byh="${yEsc(r.uid)}" ${why ? "disabled" : ""}>${r.hard ? "Launch her" : "Haul her out · " + api.fmtCash(HARD.fee)}</button></div>`;
     }).join("");
@@ -1192,7 +1221,7 @@ const YPROV = {
     const F = api.FOOT; if (!BY || !F.on || api.MNT.on || api.DMT.on || (api.INT && api.INT.on) || (api.shopOpen && api.shopOpen()) || (api.tablet && api.tablet())) return null;   /* beta 0332 #5 / 0336 #2: not under the tablet */
     if (Math.hypot(F.x - BY.door.x, F.z - BY.door.z) > YARD.door) return null;
     const dent = boats().filter(r => condOf(r) < 99.5), here = dent.find(r => atYard(r));
-    if (here) return { label: "REPAIR", hint: () => api.keyHint("use", `have the yard mend the ${ROW.name}'s hull (${api.fmtCash(repairCost(here))})`), act: () => repair(here.uid) };
+    if (here) return { label: "REPAIR", hint: () => api.keyHint("use", `have the yard mend the ${defOf(here).name}'s hull (${api.fmtCash(repairCost(here))})`), act: () => repair(here.uid) };
     // the counter (14.4b2): with a boat of yours the door also opens the yard's shop panel (the handline's tackle, tlx-seafish.js)
     const counter = boats().length && api.shop && window.TLX && TLX.stores && TLX.stores[YARD.store];
     return { label: "BOATYARD", hint: () => api.keyHint("use", "ask at the boatyard" + (counter ? " · hull repairs, handline tackle, the haul-out" : "")), act: () => { api.toast(
@@ -1204,6 +1233,7 @@ const YPROV = {
 };
 
 function init(a) {
+  if (api) return;                                                              // one set-up however many hulls are kinds (14.5b1)
   api = a; T = a.THREE;
   const D = siteDock(a.world.depot.x, a.world.depot.z, []);
   if (D) { D.site = a.world.depot; D.name = a.world.has && !a.world.has("quay") ? "jetty" : "quay jetty"; DOCKS.push(D); buildDock(D); siteVillageDocks(); }
@@ -1215,7 +1245,7 @@ function init(a) {
   a.TABLET.register({ id: "boats", name: "Boats", icon: B_ICON, order: 8.6, live: 4,
     hidden: () => !boats().length && !farBoats().length, badge: () => boats().some(r => fuelOf(r) <= 0) ? "!" : "", render: appRender });
   a.TABLET.addLayer("docks", () => DOCKS.map(D => { const e = dockEnd(D); return { x: e.x, z: e.z, name: D.name, kind: "dock" }; }));
-  for (const o of ADDONS) if (o.init) o.init(a, { ROW, HB, HL, FLOOR, GUN, DOCKS, bw, sheer, depthAt, shortSite, boats, landHas, yardHere, homeJ });
+  for (const o of ADDONS) if (o.init) o.init(a, { ROW, HULLS, defOf, isBoat, HB, HL, FLOOR, GUN, DOCKS, bw, sheer, depthAt, shortSite, boats, landHas, yardHere, homeJ });
   if (BY && BY.hard && window.TLX && !(TLX.shopTabs || []).includes(yardTab)) TLX.shopTabs = (TLX.shopTabs || []).concat([yardTab]);   // after the tackle's tabs: the counter still opens on Lines
 }
 /* ---------------- the boat you steer aboard crosses with you (16.2b2b1) ----------------
@@ -1241,14 +1271,27 @@ function crossSpot() {
   }
   return null;
 }
-function crossLine(n) {
-  const k = ROW.kind;
+function crossLine(n, d = ROW) {
+  const k = d.kind;
   return n && n.at === "off" ? `The ${k} came across with you: the berths at the ${homeJ()} are taken, so she lies off its end. Your sled stands at ${atName()}.`
     : `The ${k} came across with you: she is on a berth at the ${homeJ()}, and your sled stands at ${atName()}.`;
 }
 // tlx-vehicles.js calls init first thing in its own init (a reload may put you straight back in the boat), and adds the tab
-TLXV.addKind(ROW, { init, runtime, driver, tick, reset, cross: { why: crossWhy, spot: crossSpot, line: crossLine }, dist: (r, x, z, yaw) => r.hard ? 1e9 : hullDist(x, z, yaw, api.FOOT.x, api.FOOT.z) - 0.6,
-  tab: { id: "boats", name: "Boats", render: garageRows } });
+const BTAB = { id: "boats", name: "Boats", render: garageRows };               // one Boats tab for every hull
+function implOf(d) {
+  return { init, runtime, driver, tick, reset, cross: { why: crossWhy, spot: crossSpot, line: n => crossLine(n, d) },
+    dist: (r, x, z, yaw) => r.hard ? 1e9 : hullDist(x, z, yaw, api.FOOT.x, api.FOOT.z, defOf(r)) - 0.6, tab: BTAB };
+}
+// another hull (14.5b1): a row like the skiff's, whatever it leaves out being the skiff's; no bigger than the berth box
+function addHull(row) {
+  if (!row || !row.id || hullById(row.id)) return hullById(row && row.id);
+  const d = Object.assign({}, ROW, { build: null, _kf: null }, row, { boat: true });
+  d.hb = Math.min(d.hb, HB); d.hl = Math.min(d.hl, HL);
+  if (!row.bw) d.bw = z => ROW.bw(z * ROW.hl / d.hl) * d.hb / ROW.hb;           // the skiff's lines, scaled to her box
+  HULLS.push(d); TLXV.addKind(d, implOf(d));
+  return d;
+}
+TLXV.addKind(ROW, implOf(ROW));
 window.TLXB = { YARD, HARD, WEAR, homeJ, yardHere, haulOut, haulBlock, launch, launchBlock, hardPose, yardTick, yardScen: () => BY && BY.scen, rt: uid => RTS.get(uid), yard: () => BY && { x: BY.shed.x, z: BY.shed.z, door: BY.door, foot: BY.foot, floor: BY.floor, side: BY.sd, off: BY.v, len: BY.uF - BY.uT, u0: BY.u0, ud: BY.ud, yaw: BY.D.yaw, walk: BY.walk, rects: BY.rects, mesh: BY.mesh }, repair, repairCost, repairBlock, atYard,
-  addOn: o => { ADDONS.push(o); }, ROW, DOCKS, seaKm, seaKmAt, tow, towFee, towKm, towBlock, whereOf, rangeKm, mark, TOW, seaPost, seaJobs, seaHold: t => { seaT = t; }, siteDock: (x, z) => siteDock(x, z, []), dockFor, dockAt, aimFor, dockEnd, seaLinked, sea: () => SEA, shoreNormal, floorAt, depthAt, landSpot: () => landSpot(api.P), crossSpot, berthPose, berthOK, buy, hullDist, waveAt, keyAt };
+  addOn: o => { ADDONS.push(o); }, ROW, HULLS, addHull, defOf, isBoat, boats, MAX_BOATS, plantFor, DOCKS, seaKm, seaKmAt, tow, towFee, towKm, towBlock, whereOf, rangeKm, mark, TOW, seaPost, seaJobs, seaHold: t => { seaT = t; }, siteDock: (x, z) => siteDock(x, z, []), dockFor, dockAt, aimFor, dockEnd, seaLinked, sea: () => SEA, shoreNormal, floorAt, depthAt, landSpot: () => { const c = S().owned.find(r => r.uid === S().cur); return landSpot(api.P, defOf(c)); }, crossSpot, berthPose, berthOK, buy, hullDist, waveAt, keyAt };
 })();
