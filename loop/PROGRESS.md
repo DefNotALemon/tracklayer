@@ -22,6 +22,51 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-12 22:25 — 14.5a2c1 trucks as deck cargo on the ferry; 14.5a2c split in two; tlx-ferry v4 (G4) — 8801afc
+
+Lane C. Worktree was 101 commits behind main (lane C's last pass was 11 Dec); rebased clean. Reports 0607-0635 were
+searched for lane C's systems (boats, the ferry, upkeep and lights): 0608 and 0618 name them only in passing, 0622 /
+0626 / 0627 / 0633 are the art lane's (0622 verified the quay street ends 14 m from the ferry sign); no BLOCKER or BUG
+on lane C's work, so the pass took the next unticked slice. 14.5a2c (trucks on deck AND the Calendar's Mehamn times)
+was split: 14.5a2c1 trucks, built here; 14.5a2c2 the Calendar and Weather lines, next (it needs a bridge in
+tracklayer.js; this one needed none).
+
+**What the player sees.** Park the truck you came in within 40 m of the boarding sign and it ships with you: the
+sign's hint reads "$125 with the pickup", the quote "$35 for you and $90 for the pickup on deck: $125", and on arrival
+"the pickup craned off by the sign on the landing". $90 a pickup, $160 a freight chassis (the tractor unit, the plow
+truck with its blade). Short of the fare you are told what a foot passenger pays. A truck with something on its ball
+or fifth wheel, or parked further off, stays, and the quote says why and what it would cost. The sign's timetable
+line now lists four fares ($35 / $80 / $125 / $195).
+
+**How.** `cargoOf(port)` in tlx-ferry.js replaces `sledAt`: the machine in hand is the sled or, through
+`TLXV.state().cur` + `TLXV.pose`, a wheeled truck (a boat gives null). On foot tlx-vehicles already makes the nearest
+owned machine current, so `P` is that truck and landing it is setting `P` (the fields `swapTo` clears). `truckSpot`
+picks the place: 7-31 m round the sign, dry, within 0.9 m of the sign's height at the middle and both ends (the shelf
+6 m under the Kjøllefjord slab's edge and Mehamn's shore bank are out by that rule), plowed first, clear of solid
+things, 7 m from your other machines and the gangway's foot, not on the way onto the pier. One bridge:
+`TLXV.loadOf(uid)` (tlx-vehicles' `xLoad`, read-only) so a coupled semitrailer is seen. tracklayer.js is untouched,
+so the script stays v362.
+
+**Numbers** (`x14_deck.mjs`, 29 asserts, first run and in the gate): the pickup set down 7.0 m from Mehamn's sign,
+0.21 m above the sign's ground, plowed (yardAt 1), 6.5 m inland of the planks' line and 54 m from the gangway's foot,
+pitch -0.02 / roll 0.03 rad, 0.00 m of drift in two seconds; the plow truck later on the same spot with the pickup
+64 m off; at Kjøllefjord the plow truck 7.0 m from the sign on the slab (0.00 m height difference), 15.2 m from the
+gangway's foot. Cash 500 -> 375 (pickup north), 100 -> 65 (on foot south, truck left 70 m off), 1000 -> 805 -> 610
+(plow truck both ways). After a reload the plow truck is within 1 m of where it was set down.
+
+**Stills** (`~/.hermes/cache/scratch/tlloop/c145/out1/`): d1 the pickup behind Mehamn's shelter, level, about 2 m
+clear of its back wall, the pier and the boat sheds beyond; d3 the plow truck on the quay slab, level, clear of the
+bollards and the shed. Both were shot with the clock moved for light, so the ship is not in them and stale toasts
+cover the middle of the frame: they show where the truck stands, not the arrival as a player sees it.
+
+**Not done / not verified.** The boom at Mehamn does not lift and nothing is seen going aboard: the pier's deck is a
+walkers' floor, so the crane stays a fade as for the sled (the old slice line promised a lifting boom; listed under
+the slice). A truck with any trailer does not ship. The "no room to land it" branch was not reached. Pad and touch
+were not run (same provider and hint as the keyboard's). The four-wheelers would pay $90: untested. No look at the
+longer hint at 640x360.
+
+**Gate.** `gate.sh` smoke, x1_save, x14_deck, x14_ferrypax, x14_gangway, x14_ship: each exit 0, fails 0, page errors none. Origin had not moved at the fetch before landing (no rebase after the gate).
+
 ## 2026-12-12 21:55 — Art lane item 6f: bare stone from arm's length (G4-style, G8 art lane B) — a9071b2
 - **Why this item:** beta 0634 (on 6e, this lane's last landing) named one BUG, #3: in the seat still with a bank at the shoulder the snow ends in big soft-edged dark tongues beside the new ragged edge. A BUG on the lane's own landing comes first. A pass at 13:09 had built the shader part and died before measuring it (left `tracklayer.js` modified and `w6f_arm.mjs` untracked, nothing staged); this pass finished it rather than stash it: it was this lane's art work and the stills showed it right.
 - **Cause:** not flat ground missing 6e's mask (0634's guess). 6e drew each stone edge a fixed few centimetres wide (`cliffKn` 0.015, the `rock` and lip masks likewise) with no noise finer than 8 cm: a line from 3 m, a band 15-30 pixels wide round smooth tongues from under a metre. `cliffCol`'s grain stopped at about a centimetre and blurred the same way.
