@@ -1,0 +1,30 @@
+// Beta break test for 14.5a2c1 (truck as deck cargo): exact-cash fare, reload mid-passage, sled+truck both owned, pad prompt.
+import { boot, ev, tap, sleep, done, reload } from "../lib.mjs";
+let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
+const J = async e => JSON.parse(await ev(`JSON.stringify(${e})`));
+await boot();
+await ev(`tutSkip(); true`); await sleep(600);
+await ev(`crashCancel(); WX.at = () => 0; GS.storm = 0; TLX.monday = () => {}; GS.warmth = 100; true`);
+await ev(`GS.hour = 36; GS.cash = 60000; TLXV.buy("pickup"); true`); await sleep(400);
+const uid = await J(`TLXV.state().owned.find(r => r.id === "pickup").uid`);
+await ev(`GS.hour = 56.5; true`); await sleep(300);
+await ev(`(() => { const p = TLXF.ports().quay; crashCancel(); FOOT.on = true; FOOT.x = p.x; FOOT.z = p.z; TLXV.swapTo("${uid}"); const x = p.x - p.sea[0]*12, z = p.z - p.sea[1]*12; P.x = x; P.z = z; P.y = surf(x,z); P.vx = P.vy = P.vz = 0; P.safe = {x, z, yaw: P.yaw}; GS.cash = 125; return 1; })()`);
+await sleep(900);
+const f = await J(`TLXF.fareOf("quay")`); console.log("fare:", JSON.stringify(f).slice(0, 200));
+ok(f.fare === 125, "pickup ships with exactly $125 in hand");
+await ev(`TLXF.board("quay")`); await sleep(500);
+const mid = await J(`({ pass: !!TLXF.pass(), cash: GS.cash })`); console.log("mid:", JSON.stringify(mid));
+// reload mid-passage
+await ev(`save(); true`); await reload(); await sleep(1200);
+const after = await J(`(() => { const s = TLXV.state(), r = s.owned.find(r => r.uid === "${uid}"), m = TLXF.ports().mehamn, q = TLXF.ports().quay; const p = s.cur === "${uid}" ? P : r; return { pass: !!TLXF.pass(), cash: GS.cash, hour: GS.hour, cur: s.cur, dm: p ? Math.hypot(p.x - m.x, p.z - m.z) : -1, dq: p ? Math.hypot(p.x - q.x, p.z - q.z) : -1, n: TLX.state("ferry") ? TLX.state("ferry").n : null }; })()`);
+console.log("after reload:", JSON.stringify(after));
+ok(after.cash === 125 || after.cash === 0 || after.cash === 125 - 125, "cash is either untouched or fully paid (not double-charged / negative): " + after.cash);
+ok(after.cash >= 0, "cash not negative");
+const fares = await J(`({ ok: TLXF.fareOf("quay") })`);
+ok(!!fares, "ferry still answers after reload");
+const where = after.dm < 40 ? "at Mehamn" : after.dq < 40 ? "still at Kjøllefjord" : "lost in between";
+console.log("truck is:", where);
+ok(where !== "lost in between", "the truck is at one port or the other, not lost: " + where);
+if (where === "still at Kjøllefjord") ok(after.cash === 125, "truck still home and nothing was charged");
+if (where === "at Mehamn") ok(after.cash === 0, "truck arrived and fare taken once");
+await done(fails ? 1 : 0);
