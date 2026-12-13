@@ -651,10 +651,13 @@ aboard, on keyboard, pad or touch alike: no button. At the sign, or at the gangw
 control tells you the next sailing (FERRY) or, during a call, quotes the sailing and the fare
 (FARE). If she is the boat that takes nobody from here, or you are short of the fare, you are told
 so at her door and nothing is taken. **$35** a head; your sled goes as deck cargo for **$45** more if it is
-parked within 40 m of the sign (what it tows and carries comes with it). A truck or a boat stays
-behind. The screen goes dark, the clock runs on to her arrival, and you stand at the head of her
-gangway at the other port, looking down it: walk down and you have landed. The sled is craned off
-by the sign; the fare is taken on arrival. If she sails while you are standing on the gangway you
+parked within 40 m of the sign (what it tows and carries comes with it). **A truck ships too**: the
+one you came in, parked within 40 m of the sign, goes as deck cargo for **$90** (a pickup) or
+**$160** (a tractor unit or the plow truck, blade and all), provided nothing is hitched or coupled
+to it; the sign's hint and the quote name it and the price, and tell you why when it has to stay.
+A boat stays behind. The screen goes dark, the clock runs on to her arrival, and you stand at the head of her
+gangway at the other port, looking down it: walk down and you have landed. The sled or the truck is
+craned off by the sign (a truck onto level plowed ground a few metres from it); the fare is taken on arrival. If she sails while you are standing on the gangway you
 are waved back to its foot. Delays move the times, a cancelled call
 doesn't sail, and a foot passenger at Mehamn is never left behind for want of cash.
 Mehamn kai has a **timber pier** running 64 m out from the landing into the inlet, and the ferry
@@ -663,8 +666,8 @@ to the pier and lies alongside it with her lines ashore, southbound from 17:00 t
 window) and northbound from 11:15 to 11:45 (so a passenger from Kjøllefjord steps off beside her),
 then leaves bow first with a wake behind her. Near Mehamn a line tells you when she is alongside and
 when she casts off, and you hear her horn. You can walk the pier out to its head (a ramp leads up
-onto the planks; a red and white boom at the waterline leaves a gap for people, sleds and trucks
-stay ashore). A cancelled call does not come, a late one comes
+onto the planks; a red and white boom at the waterline leaves a gap for people: sleds and trucks
+do not drive onto it, the ship's crane takes them from the landing). A cancelled call does not come, a late one comes
 late. With the option off there is no ship and no gangway; the pier stays.
 
 **Hunger and thirst** are two more stats (0-100, both start full). They drain slowly with game time (about 90 and 60

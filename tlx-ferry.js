@@ -15,7 +15,7 @@
 // the village, with a plowed lane down to it and a pin on the Map). The first press says what it will cost and when
 // you get there; a second press inside PAX.arm seconds goes aboard. Fare PAX.fare; your sled goes as deck cargo for
 // PAX.sled more if it is the machine you are on and stands within PAX.sledR of the sign (anything towed behind it and
-// what is strapped on come with it). A truck or a boat stays behind. The passage is a fade: the clock runs on to her
+// what is strapped on come with it). Since 14.5a2c1 the truck you came in ships the same way, by its size (cargoOf). A boat stays behind. The passage is a fade: the clock runs on to her
 // arrival (in steps of PAX.step h, so the roads, the mail and the weather see hours pass, not a night's sleep), you
 // stand at the other port with the sled beside you, and the fare is taken on arrival. A foot passenger at Mehamn is
 // never refused for want of cash (the purser takes what you have): nobody is stranded on the far coast.
@@ -29,7 +29,7 @@
 (() => {
 "use strict";
 if (!window.TLX || !TLX.register) return;
-const PAX = { fare: 35, sled: 45, north: 1.75, south: 2.0, call: 0.75, reach: 4.5, sledR: 40, arm: 8, step: 1, stepMs: 130, darkMs: 600 };
+const PAX = { fare: 35, sled: 45, truck: 90, lorry: 160, north: 1.75, south: 2.0, call: 0.75, reach: 4.5, sledR: 40, arm: 8, step: 1, stepMs: 130, darkMs: 600 };
 let api = null, T = null, Q = null, M = null, FADE = null, ARM = null, PASS = null, PINNED = false;
 const S = () => TLX.state("ferry") || {};
 const on = () => !!(api && Q && M && TLX.on("ferrypax"));
@@ -53,9 +53,26 @@ function status(port, H = api.GS.hour) {
   const now = live.find(s => H >= s.open && H < s.dep) || null;
   return { now, next: now || live[0] || null, cancelled: all[0] && all[0].cancelled ? all[0] : null };
 }
-// does the sled come too? Only the sled itself (the machine you're on when no truck or boat is), parked by the sign
-function sledAt(port) { const P = api.P; return !api.veh.cur && !api.BOG.on && Math.hypot(P.x - port.x, P.z - port.z) < PAX.sledR; }
-function fareOf(port) { const sled = sledAt(port); return { sled, fare: PAX.fare + (sled ? PAX.sled : 0) }; }
+/* What goes on deck with you (14.5a2c1): the machine in hand, parked within PAX.sledR of the sign. That is the sled
+   (when no truck or boat is your machine) or the TRUCK you came in: on foot the nearest machine you own is the one in
+   hand, so the truck beside the sign is it. A truck pays by its size (PAX.truck; a freight-licence chassis PAX.lorry)
+   and must stand alone: a rig on its ball, the sled trailer or a semitrailer keeps it ashore (`why` says so, and the
+   quote tells you); a blade bolted to it rides with it. A boat never ships. Returns null, or
+   { kind: "sled" | "truck", name, fee, why ("" = she takes it), uid, def }. */
+function cargoOf(port) {
+  const P = api.P, near = !api.BOG.on && Math.hypot(P.x - port.x, P.z - port.z) < PAX.sledR;
+  if (!api.veh.cur) return near ? { kind: "sled", name: "sled", fee: PAX.sled, why: "" } : null;
+  const V = window.TLXV, s = V && V.state && V.state(), uid = s ? s.cur : null, tp = uid != null && V.pose ? V.pose(uid) : null;
+  if (!tp || !tp.def) return null;                                              // a boat: she stays on her own sea
+  const d = tp.def, c = { kind: "truck", name: d.kind || "truck", fee: d.lic === "freight" ? PAX.lorry : PAX.truck, why: "", uid, def: d };
+  if (!near) { c.why = `bring it within ${PAX.sledR} m of the sign to ship it`; return c; }
+  const h = V.haul && V.haul(), xl = V.loadOf ? V.loadOf(uid) : null;
+  if (V.rigOn && V.rigOn() === uid) c.why = "unhitch what is on its ball to ship it";
+  else if (h && h.on === uid) c.why = "unhitch the sled trailer to ship it";
+  else if (xl && xl.kg > 0 && !xl.own) c.why = "uncouple the trailer to ship it";
+  return c;
+}
+function fareOf(port) { const c = cargoOf(port), cargo = c && !c.why ? c : null; return { sled: !!cargo, cargo, stays: c && c.why ? c : null, fare: PAX.fare + (cargo ? cargo.fee : 0) }; }
 const idle = () => { const F = api.FOOT; return !PASS && F.on && !api.MNT.on && !api.DMT.on && !(api.INT && api.INT.on) && !(api.tablet && api.tablet()) && !(api.shopOpen && api.shopOpen()) && !api.HELP.on && !api.busy() && !api.GS.dead; };
 function portAt(x, z) { return ports().find(p => Math.hypot(x - p.x, z - p.z) < PAX.reach) || null; }
 // why you can't go aboard just now ("" = you can)
@@ -66,7 +83,7 @@ function block(port) {
   if (!st.now) return timetable(port);
   const f = fareOf(port);
   if (GS.cash < f.fare && !(port === M && !f.sled)) return f.sled && GS.cash >= PAX.fare
-    ? `With the sled it is ${cash(f.fare)} and you have ${cash(GS.cash)}. On foot it is ${cash(PAX.fare)}: leave the sled more than ${PAX.sledR} m from the sign and it stays here.`
+    ? `With the ${f.cargo.name} it is ${cash(f.fare)} and you have ${cash(GS.cash)}. On foot it is ${cash(PAX.fare)}: leave the ${f.cargo.name} more than ${PAX.sledR} m from the sign and it stays here.`
     : `The fare is ${cash(f.fare)}. You have ${cash(GS.cash)}.`;
   return "";
 }
@@ -75,7 +92,7 @@ function timetable(port) {
   const can = st.cancelled ? ` The ${port.dir} due to sail ${t(st.cancelled.dep)} is cancelled for weather.` : "";
   if (st.now) return `The ${port.dir} ferry for ${d} is boarding: she sails ${t(st.now.dep)}, ${d} about ${t(st.now.arr)}.`;
   if (!st.next) return `No ferry for ${d} on the board.${can}`;
-  return `Next ferry for ${d}: the ${port.dir} boards here from ${t(st.next.open)} and sails ${t(st.next.dep)}${st.next.delay ? " (running " + st.next.delay + " h late)" : ""}, ${d} about ${t(st.next.arr)}. ${cash(PAX.fare)} on foot, ${cash(PAX.fare + PAX.sled)} with a sled on deck.${can}`;
+  return `Next ferry for ${d}: the ${port.dir} boards here from ${t(st.next.open)} and sails ${t(st.next.dep)}${st.next.delay ? " (running " + st.next.delay + " h late)" : ""}, ${d} about ${t(st.next.arr)}. ${cash(PAX.fare)} on foot, ${cash(PAX.fare + PAX.sled)} with a sled on deck, ${cash(PAX.fare + PAX.truck)} with a pickup, ${cash(PAX.fare + PAX.lorry)} with a lorry.${can}`;
 }
 function press(port) {
   const why = block(port); if (why) { api.toast(why, status(port).now ? "warn" : "info"); ARM = null; return false; }
@@ -83,7 +100,7 @@ function press(port) {
   if (!walk && ARM && ARM.port === port && now < ARM.until) { ARM = null; return board(port); }
   const st = status(port), f = fareOf(port), d = other(port).name, t = api.fmtTime;
   ARM = walk ? null : { port, until: now + PAX.arm * 1000 };
-  api.toast(`${port.dir[0].toUpperCase() + port.dir.slice(1)} ferry: sails ${t(st.now.dep)}, ${d} about ${t(st.now.arr)}. ${f.sled ? `${cash(PAX.fare)} for you and ${cash(PAX.sled)} for the sled on deck: ${cash(f.fare)}` : `${cash(f.fare)} on foot${api.veh.cur ? "; what you drove here stays here" : "; your sled stays here (bring it within " + PAX.sledR + " m of the sign to ship it)"}`}, paid on arrival. ${walk ? "Walk up the gangway to go aboard." : api.btn("use") + " again to go aboard."}`, "info");
+  api.toast(`${port.dir[0].toUpperCase() + port.dir.slice(1)} ferry: sails ${t(st.now.dep)}, ${d} about ${t(st.now.arr)}. ${f.cargo ? `${cash(PAX.fare)} for you and ${cash(f.cargo.fee)} for the ${f.cargo.name} on deck: ${cash(f.fare)}` : `${cash(f.fare)} on foot${f.stays ? `; the ${f.stays.name} stays here (${f.stays.why}, ${cash(f.stays.fee)})` : api.veh.cur ? "; what you came in stays here" : "; your sled stays here (bring it within " + PAX.sledR + " m of the sign to ship it)"}`}, paid on arrival. ${walk ? "Walk up the gangway to go aboard." : api.btn("use") + " again to go aboard."}`, "info");
   return true;
 }
 function fadeEl() {
@@ -93,7 +110,7 @@ function fadeEl() {
 function board(port) {
   const why = block(port); if (why) { api.toast(why, "warn"); return false; }
   const st = status(port), f = fareOf(port);
-  PASS = { from: port, to: other(port), arr: st.now.arr, dep: st.now.dep, sled: f.sled, fare: f.fare, t: performance.now(), last: 0, x: api.FOOT.x, z: api.FOOT.z };   // x, z: where you went aboard (the gangway's head, or the sign)
+  PASS = { from: port, to: other(port), arr: st.now.arr, dep: st.now.dep, sled: f.sled, cargo: f.cargo, fare: f.fare, t: performance.now(), last: 0, x: api.FOOT.x, z: api.FOOT.z };   // x, z: where you went aboard (the gangway's head, or the sign)
   api.FOOT.sp = 0; if (api.TABLET.close) api.TABLET.close();
   fadeEl().style.opacity = "1";
   return true;
@@ -109,6 +126,26 @@ function sledSpot(p) {
   }
   return null;
 }
+// where the crane sets a truck down: level ground at the sign's own height (never the shelf under the slab's edge or
+// the shore bank), plowed if there is any, clear of houses, the pier's foot, your other machines and the gangway's foot
+function truckSpot(p, d) {
+  const W = api.world, s = window.TLXV ? TLXV.state() : null, y0 = W.groundAt(p.x, p.z), half = (d.len || 5.5) / 2, keep = [];
+  if (s) { for (const r of s.owned || []) if (r && r.uid !== s.cur && Number.isFinite(r.x)) keep.push([r.x, r.z]); if (s.sled && Number.isFinite(s.sled.x)) keep.push([s.sled.x, s.sled.z]); const h = s.haul; if (h && Number.isFinite(h.x)) keep.push([h.x, h.z]); }
+  const G = p.gang; if (G) keep.push([G.ox, G.oz]);
+  const dry = (x, z) => !W.isSea(x, z) && !W.isWater(x, z) && Math.abs(W.groundAt(x, z) - y0) < 0.9;
+  for (const plowed of [true, false]) for (let r = 7; r <= 31; r += 3) for (let i = 0; i < 16; i++) {
+    const a = p.yaw + i * Math.PI / 8, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
+    if (!dry(x, z) || (plowed && W.yardAt(x, z) < 0.5) || W.obNear(x, z, half + 0.6) || W.slopeAt(x, z, 4) > 0.12) continue;
+    if (keep.some(k => Math.hypot(x - k[0], z - k[1]) < 7)) continue;
+    if (PIER && p === M) { const q = pierLocal(x, z); if (q.w > PIER.w0 - 9 && Math.abs(q.u - SHIP.pu) < SHIP.wid / 2 + 3) continue; }   // the way onto the pier stays open
+    for (const yaw of [p.yaw, p.yaw + Math.PI / 2, p.yaw + Math.PI, p.yaw - Math.PI / 2]) {
+      const fx = Math.sin(yaw), fz = Math.cos(yaw); let ok = true;
+      for (const o of [-half, half]) { const ex = x + fx * o, ez = z + fz * o; if (!dry(ex, ez) || W.obNear(ex, ez, 1.3)) { ok = false; break; } }
+      if (ok && Math.abs(W.groundAt(x + fx * half, z + fz * half) - W.groundAt(x - fx * half, z - fz * half)) < 0.5) return { x, z, yaw };
+    }
+  }
+  return null;
+}
 function arrive() {
   const p = PASS, to = p.to, GS = api.GS, F = api.FOOT, P = api.P, W = api.world, st = S();
   GS.hour = Math.max(GS.hour, p.arr);
@@ -116,17 +153,20 @@ function arrive() {
   // she is alongside with her gangway out: you stand at its head, in her door, looking down it (no gangway: at the sign)
   const G = to.gang; let walked = false;
   if (G) { gangSync(); if (G.out) { const s = G.len - 0.5; F.x = G.ox + G.dx * s; F.z = G.oz + G.dz * s; F.yaw = Math.atan2(-G.dx, -G.dz); F.y = G.y0 + G.rise * s / G.len; G.armed = false; walked = true; } }
-  let shipped = false;
-  if (p.sled && !api.veh.cur) {
+  let shipped = false; const c = p.cargo, noun = c ? c.name : "sled";
+  if (c && c.kind === "sled" && !api.veh.cur) {
     const s = sledSpot(to);
     if (s) { P.x = s.x; P.z = s.z; P.yaw = to.yaw; P.vx = P.vy = P.vz = 0; P.yr = 0; P.pitch = P.roll = 0; P.y = W.surf(s.x, s.z) + 0.3; P.safe = { x: s.x, z: s.z, yaw: P.yaw }; if (api.towSnap) api.towSnap(); shipped = true; }
+  } else if (c && c.kind === "truck" && api.veh.cur && window.TLXV && TLXV.state().cur === c.uid) {   // still the machine in hand: P is the truck
+    const s = truckSpot(to, c.def);
+    if (s) { P.x = s.x; P.z = s.z; P.yaw = s.yaw; P.vx = P.vy = P.vz = 0; P.yr = 0; P.pitch = P.roll = 0; P.sink = 0; P.wet = false; P.stuckT = 0; P.y = W.surf(s.x, s.z); P.safe = { x: s.x, z: s.z, yaw: s.yaw }; shipped = true; }
   }
   const fare = shipped ? p.fare : PAX.fare, paid = Math.min(fare, Math.max(0, GS.cash)); GS.cash -= paid;
   st.n = (st.n | 0) + 1;
   api.recenter(F.x, F.z, true); api.camState.init = false; api.camState.yaw = F.yaw;
   const back = status(to).next, t = api.fmtTime;
   const lie = to === M && BERTH && !NOSHIP ? shipAt() : null;
-  api.toast(`${to.name}, ${t(GS.hour)}. ${cash(paid)} for the passage${shipped ? walked ? `, the sled craned off by the sign on the ${to === Q ? "quay" : "landing"}` : ", the sled craned off beside you" : ""}${paid < fare ? " (all you had on you: the purser let it go)" : ""}. ${back ? `The ${to.dir} for ${p.from.name} boards here from ${t(back.open)} and sails ${t(back.dep)}.` : ""}${lie && lie.s === "in" ? ` She lies at the pier here until ${t(lie.till)}.` : ""}`, "good");
+  api.toast(`${to.name}, ${t(GS.hour)}. ${cash(paid)} for the passage${shipped ? walked || c.kind === "truck" ? `, the ${noun} craned off by the sign on the ${to === Q ? "quay" : "landing"}` : ", the sled craned off beside you" : c && c.kind === "truck" ? `. No room to land the ${noun} here: it stayed at ${p.from.name}, and you paid for yourself only` : ""}${paid < fare ? " (all you had on you: the purser let it go)" : ""}. ${back ? `The ${to.dir} for ${p.from.name} boards here from ${t(back.open)} and sails ${t(back.dep)}.` : ""}${lie && lie.s === "in" ? ` She lies at the pier here until ${t(lie.till)}.` : ""}`, "good");
   api.save(); if (api.TABLET.refresh) api.TABLET.refresh();
   endPass();
 }
@@ -504,8 +544,8 @@ const PROV = {
     if (!on() || !idle()) return null;
     const F = api.FOOT, port = portAt(F.x, F.z) || ports().find(p => gangNear(p.gang, F.x, F.z)) || null; if (!port) return null;
     const st = status(port), d = other(port).name;
-    if (st.now && gangOut(port)) { const f = fareOf(port); return { label: "FARE", hint: () => api.keyHint("use", `fare · ${port.dir} ferry for ${d}, sails ${api.fmtTime(st.now.dep)} · ${cash(f.fare)}${f.sled ? " with the sled" : ""} · board by the gangway`), act: () => press(port) }; }
-    if (st.now) { const f = fareOf(port); return { label: "BOARD", hint: () => api.keyHint("use", `board the ${port.dir} ferry for ${d} · sails ${api.fmtTime(st.now.dep)} · ${cash(f.fare)}${f.sled ? " with the sled" : ""}`), act: () => press(port) }; }
+    if (st.now && gangOut(port)) { const f = fareOf(port); return { label: "FARE", hint: () => api.keyHint("use", `fare · ${port.dir} ferry for ${d}, sails ${api.fmtTime(st.now.dep)} · ${cash(f.fare)}${f.cargo ? " with the " + f.cargo.name : ""} · board by the gangway`), act: () => press(port) }; }
+    if (st.now) { const f = fareOf(port); return { label: "BOARD", hint: () => api.keyHint("use", `board the ${port.dir} ferry for ${d} · sails ${api.fmtTime(st.now.dep)} · ${cash(f.fare)}${f.cargo ? " with the " + f.cargo.name : ""}`), act: () => press(port) }; }
     return { label: "FERRY", hint: () => api.keyHint("use", `ferry to ${d}${st.next ? " · boards " + api.fmtTime(st.next.open) : ""}`), act: () => { api.toast(timetable(port), "info"); } };
   }
 };
@@ -523,8 +563,8 @@ function init(a) {
   if (a.TABLET.addLayer && !PINNED) { PINNED = true; a.TABLET.addLayer("marks", () => on() ? [{ x: M.x, z: M.z, name: "MEHAMN KAI · FERRY", glyph: "F", col: "#9fc4e8" }] : []); }
 }
 TLX.register({ id: "ferry", v: 1, state0: () => ({ n: 0 }), migrate: st => st, init, tick });
-if (TLX.option) TLX.option({ id: "ferrypax", name: "Ferry as a passenger", hint: "The coastal ferry takes you (and your sled, as deck cargo) between Kjøllefjord and Mehamn for a fare: northbound from the pier in the morning, southbound from Mehamn's landing in the evening. Off = she carries freight and mail only." });
-window.TLXF = { PAX, ports: () => ({ quay: Q, mehamn: M }), sailings: (id, H) => sailings(id === "mehamn" ? M : Q, H === undefined ? api.GS.hour : H).map(s => ({ open: s.open, dep: s.dep, arr: s.arr, cancelled: s.cancelled, delay: s.delay })), status: id => status(id === "mehamn" ? M : Q), timetable: id => timetable(id === "mehamn" ? M : Q), fareOf: id => fareOf(id === "mehamn" ? M : Q), block: id => block(id === "mehamn" ? M : Q), press: id => press(id === "mehamn" ? M : Q), board: id => board(id === "mehamn" ? M : Q), pass: () => PASS, armed: () => !!ARM, on,
+if (TLX.option) TLX.option({ id: "ferrypax", name: "Ferry as a passenger", hint: "The coastal ferry takes you (and your sled or truck, as deck cargo) between Kjøllefjord and Mehamn for a fare: northbound from the pier in the morning, southbound from Mehamn's landing in the evening. Off = she carries freight and mail only." });
+window.TLXF = { PAX, ports: () => ({ quay: Q, mehamn: M }), sailings: (id, H) => sailings(id === "mehamn" ? M : Q, H === undefined ? api.GS.hour : H).map(s => ({ open: s.open, dep: s.dep, arr: s.arr, cancelled: s.cancelled, delay: s.delay })), status: id => status(id === "mehamn" ? M : Q), timetable: id => timetable(id === "mehamn" ? M : Q), fareOf: id => fareOf(id === "mehamn" ? M : Q), block: id => block(id === "mehamn" ? M : Q), press: id => press(id === "mehamn" ? M : Q), board: id => board(id === "mehamn" ? M : Q), pass: () => PASS, cargoOf: id => cargoOf(id === "mehamn" ? M : Q), truckSpot: (id, d) => truckSpot(id === "mehamn" ? M : Q, d), armed: () => !!ARM, on,
   SHIP, pier: () => PIER, berth: () => BERTH, ship: () => SHP, lines: () => LINES, shipAt, shipPose: st => shipPose(st || shipAt()), pierFloor, pierAt,
   GANG, gang: id => (id === "mehamn" ? M : Q) ? (id === "mehamn" ? M : Q).gang || null : null, gangFloor };
 })();
