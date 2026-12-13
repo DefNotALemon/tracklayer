@@ -286,7 +286,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      Left (with 6b, where the patch's shore is rebuilt): the face is still one smooth surface, lit flat (no relief
      in the normal from the beds, no talus, beta 0629 #4); the snow on it has no thickness or shade of its own; the
      nearest metre of the seat view is blurred by the picture's own depth of field, which reads as soft paint again.
-  - [x] **6f. BUG (beta 0634 #3): from arm's length the stone's edge is soft tongues again.** (script v362)
+  - [x] **6f. BUG (beta 0634 #3): from arm's length the stone's edge is soft tongues again.** (script v362, a9071b2)
     In 0634's seat still (`tlloop/w6e/w6e_seat_day.jpg`, the bank at the shoulder) the snow ended in big
     soft-edged grey tongues right beside 6e's ragged edge on the face. Not flat ground missing the mask: 6e drew
     every stone edge a fixed few centimetres wide with nothing finer than 8 cm in it, which is a line from 3 m and
