@@ -286,6 +286,29 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
      Left (with 6b, where the patch's shore is rebuilt): the face is still one smooth surface, lit flat (no relief
      in the normal from the beds, no talus, beta 0629 #4); the snow on it has no thickness or shade of its own; the
      nearest metre of the seat view is blurred by the picture's own depth of field, which reads as soft paint again.
+  - [x] **6f. BUG (beta 0634 #3): from arm's length the stone's edge is soft tongues again.** (script v362)
+    In 0634's seat still (`tlloop/w6e/w6e_seat_day.jpg`, the bank at the shoulder) the snow ended in big
+    soft-edged grey tongues right beside 6e's ragged edge on the face. Not flat ground missing the mask: 6e drew
+    every stone edge a fixed few centimetres wide with nothing finer than 8 cm in it, which is a line from 3 m and
+    a band 15-30 pixels wide from under a metre, and the grain blurred the same way. Now the edges' width follows
+    the pixel's footprint under 15 mm a pixel (`cliffSh`: about two pixels wide however near, unchanged past about
+    14 m), `cliffRag` gains two finer octaves (2.7 cm and 9 mm) and `cliffCol` grain of a few millimetres and a
+    centimetre-ragged edge on its ledge snow, all through `fdNw` (the value noise on a lattice that wraps every
+    1024 cells: the plain hash loses its precision at those scales 4 km from the origin). Test
+    `scenarios/w6f_arm.mjs` (6 asserts + stills; `PERF=1`; `VILLAGE=`; a crossing's width is measured against the
+    stone's own tone beside it, not a fixed luma): from 0.8 m the median crossing 8 / - / 4 px on main -> 4 / - /
+    4, the widest tenth 14 / - / 8 -> 6 / - / 8; grain 3.4 / 0.7 / 3.1 -> 5.3 / 2.6 / 4.8; the seat still's bank
+    median 14-16 px -> 4, widest tenth 24 -> 14-18; from 3 m the same stone and snow shares. GPU p10, alone,
+    main -> after: arm 3.64 -> 4.18 ms, lip 3.48 -> 3.68, 3 m face 4.49 -> 4.67, seat 3.36 -> 3.60 (a face
+    filling the frame pays 0.2-0.5 ms; nothing where no stone is near). Stills
+    `~/.hermes/cache/scratch/tlloop/art/i6f/` (`before/` main, `a2/` after, `before_sheet.jpg`, `after_sheet.jpg`).
+    Left: 0634 #2 (from 1-3 m the ledge snow is stretched high-contrast patches, "a camouflage print"; the snow
+    needs thickness and a shaded rim, with 6b), #4 (regular vertical bands every few metres along the bluff from
+    mid range, "a pleated curtain": most likely `cliffCol`'s joints at one spacing, or the 4 m grid's facets lit
+    in turn; name it by drawing `cliffCol`'s terms one at a time before fixing), #5 (a dark vertical smear where
+    the face turns a corner: `cliffRag`/`cliffCol` project the face on one sheared plane, so a face lying along
+    the shear (about 45 degrees, facing north-west) streaks; blend two projections by the normal there), and the
+    depth of field on the nearest metre.
 7. [ ] **Lone homes and cabins have no way to them.** Strandbu, Fjellstua, Neset (and the five other homes), both
    herder cabins: a house on a dune with no track. Stills `25_strandbu_air_day`, `26_fjellstua_air_day`,
    `27_neset_air_day`, `23_sandfjord_air_day`, `24_risfjord_air_day`. Fixed = a sled or foot track (packed snow, not
@@ -385,6 +408,10 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     waves: `art/i5/before/w5_air190_night.jpg` (main before item 5) shows both the same. Name them by hiding
     scene nodes (likely the far edge of the sea's plane or the far terrain's skirt catching the moon, and a lamp or
     the lighthouse's beam drawn without a far fade). Fixed = neither in that still; with item 9 (night).
+
+Beta 0634 (item 6e, the rock face): verified. #3 BUG (soft dark tongues beside the new edge in the seat still) was
+6f, fixed. #2, #4, #5 are written under 6f's "Left" and go with 6b. No BUG open on this lane's landings after 6f
+except item 22 (night streaks and pillar, older than item 5): FIRST for the next pass, then 6b.
 
 Beta 0633 (item 5, the sea): verified, the checker is gone day, dusk and night. #4 BUG (streaks on the night
 horizon, a light pillar) was there before item 5 (same still on main before it): item 22, not taken before 6e, which

@@ -325,6 +325,10 @@ function snowFieldGLSL() {
   return `float fdH1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
      float fdN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
        return mix(mix(fdH1(i), fdH1(i + vec2(1.0, 0.0)), f.x), mix(fdH1(i + vec2(0.0, 1.0)), fdH1(i + vec2(1.0, 1.0)), f.x), f.y); }
+     // the same noise for detail of a centimetre or less: its lattice wraps every 1024 cells, so the hash keeps its
+     // precision 4 km from the origin (the repeat is metres of a grain no wider than a finger: not seen)
+     float fdNw(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 a = mod(i, 1024.0), b = mod(i + 1.0, 1024.0);
+       return mix(mix(fdH1(a), fdH1(vec2(b.x, a.y)), f.x), mix(fdH1(vec2(a.x, b.y)), fdH1(b), f.x), f.y); }
      // The bare shore (art lane, ART.md 6a). Ground under about 1.5 m over the sea holds no snow, and on a flat bay
      // head that is a hundred metres of it: drawn in one rock grey it lay on the snow like a dark card from the air,
      // and the fine patch drew the same ground pale, so it changed tone as you rode up. Both draw this now, from the
@@ -372,10 +376,17 @@ function snowFieldGLSL() {
      float cliffRag(vec3 wp, float fp) {
        float kf = 1.0 - smoothstep(0.12, 0.7, fp); if (kf < 0.001) return 0.0;
        vec2 q = wp.xz + wp.y * vec2(0.83, -0.57);
-       return ((fdN(q * 1.3 + 23.0) - 0.5) * 0.5 + (fdN(q * 4.1 + 7.0) - 0.5) * 0.32 + (fdN(q * 13.0 + 51.0) - 0.5) * 0.18 * (1.0 - smoothstep(0.03, 0.2, fp))) * kf;
+       float r = (fdN(q * 1.3 + 23.0) - 0.5) * 0.5 + (fdN(q * 4.1 + 7.0) - 0.5) * 0.32 + (fdN(q * 13.0 + 51.0) - 0.5) * 0.18 * (1.0 - smoothstep(0.03, 0.2, fp));
+      if (fp < 0.02) r += (fdNw(q * 37.0 + 11.0) - 0.5) * 0.1 * (1.0 - smoothstep(0.005, 0.02, fp));        /* from arm's length (6f): the edge has detail to a centimetre */
+      if (fp < 0.006) r += (fdNw(q * 110.0 + 3.0) - 0.5) * 0.06 * (1.0 - smoothstep(0.0015, 0.006, fp));
+      return r * kf;
      }
+     // From arm's length (ART.md 6f). An edge drawn a fixed few centimetres wide is a line from 3 m and a soft band
+     // 30 pixels wide from under a metre. cliffSh scales such a width with the pixel's footprint, so the edge stays
+     // about two pixels wide however near the eye is (1 at 15 mm a pixel, about 14 m off, and beyond: no change).
+     float cliffSh(float fp) { return clamp(fp / 0.015, 0.05, 1.0); }
      float cliffKn(vec2 p, float ny, float rag, float fp) {
-       float w = mix(0.05, 0.015, 1.0 - smoothstep(0.12, 0.7, fp));
+       float w = mix(0.05, 0.015 * cliffSh(fp), 1.0 - smoothstep(0.12, 0.7, fp));
        return 1.0 - smoothstep(0.75 - w, 0.75 + w, ny + (fdN(p * 0.13 + 41.0) - 0.5) * 0.06 + rag * 0.13);
      }
      vec4 cliffCol(vec3 wp, float fp) {
@@ -402,12 +413,16 @@ function snowFieldGLSL() {
          tone *= 1.0 + (fdH1(vec2(bi, floor(jaU)) + 3.0) - 0.5) * 0.24 * kf;   /* each block its own shade */
          if (kc > 0.001) tone *= 1.0 + (fdN(q * 23.0 + 5.0) * 0.6 + fdN(q * 71.0 + 9.0) * 0.4 - 0.5) * 0.8 * kc;
          ledF = ((fdN(q * 5.0 + 17.0) - 0.5) * 0.13 + (fdN(q * 17.0 + 4.0) - 0.5) * 0.07) * kf;
+         if (fp < 0.005) { float kn = 1.0 - smoothstep(0.0012, 0.005, fp);   /* from arm's length (6f): grain of a few millimetres, and the ledge snow's edge to a centimetre */
+           tone *= 1.0 + (fdNw(q * 210.0 + 2.0) * 0.55 + fdNw(vec2(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8) * 330.0 + 8.0) * 0.45 - 0.5) * 0.55 * kn;
+           ledF += ((fdNw(q * 52.0 + 29.0) - 0.5) * 0.035 + (fdNw(q * 140.0 + 6.0) - 0.5) * 0.02) * kn; }
        }
        vec3 rk = mix(vec3(0.045, 0.046, 0.055), vec3(0.2, 0.195, 0.2), smoothstep(0.2, 0.8, tone));
        rk = mix(rk, vec3(0.2, 0.17, 0.11), smoothstep(0.55, 0.8, n2) * 0.3 * km);                    // lichen warmth
        // snow lies in thin broken lines along the ledges, and in a few wider shelves
        float led = fdN(vec2(h1 * 0.21 + 11.0, yy * 2.1 + 4.0)) * 0.45 + fdN(vec2(h1 * 0.9, yy * 5.0 + 9.0)) * 0.33 + fdN(vec2(h1 * 2.6, yy * 10.0 + h2 * 1.3)) * 0.22;
-       float sn = mix(0.18, smoothstep(0.61, 0.64, led + ledF), km);
+       float snW = 0.015 * clamp(fp / 0.005, 0.08, 1.0);   /* 6f: the ledge snow's edge stays a pixel or two wide close to */
+       float sn = mix(0.18, smoothstep(0.625 - snW, 0.625 + snW, led + ledF), km);
        return vec4(rk, 1.0 - sn);
      }
      // wind frame: x along the 0.8/0.6 axis, wandering by up to 140 m, plus the 20-35 m warp that frays the dune outlines
@@ -1205,9 +1220,10 @@ patchMat.onBeforeCompile = sh => {
       // close to, the edges of bare stone are ragged at the scale of stones (cliffRag, ART.md 6e): the slope and the depth they are cut from come off a 4 m grid
       float clFa = length(dFdx(vWP)), clFb = length(dFdy(vWP)), clFp = min(max(clFa, clFb), 3.0 * min(clFa, clFb));   /* a face seen edge on keeps its beds (the long axis of the footprint alone washed it to one grey) */
       float clKf = 1.0 - smoothstep(0.12, 0.7, clFp), clRg = 0.0; if (vGndY < 0.88 || (vFresh < 0.2 && vSlopeY < 0.85)) clRg = cliffRag(vWP, clFp);   /* only where an edge can be: level deep snow does not pay for the noise */
-      float rock = (1.0 - smoothstep(mix(0.03, 0.06, clKf), mix(0.14, 0.085, clKf), vFresh + clRg * 0.07)) * (1.0 - ice) * (1.0 - smoothstep(mix(0.55, 0.64, clKf), mix(0.78, 0.69, clKf), vSlopeY + clRg * 0.2));
+      float clSh = cliffSh(clFp), clWa = mix(0.055, 0.0125 * clSh, clKf), clWb = mix(0.115, 0.025 * clSh, clKf), clWc = mix(0.06, 0.015 * clSh, clKf), clCa = mix(0.085, 0.0725, clKf);   /* from arm's length the edges stay a pixel or two wide (cliffSh, ART.md 6f) */
+      float rock = (1.0 - smoothstep(clCa - clWa, clCa + clWa, vFresh + clRg * 0.07)) * (1.0 - ice) * (1.0 - smoothstep(0.665 - clWb, 0.665 + clWb, vSlopeY + clRg * 0.2));
       // a steep face is bedded rock with snow on its ledges, the same one the far terrain draws (cliffCol, ART.md 6c)
-      float clK = (1.0 - ice) * (1.0 - bare) * cliffKn(vWP.xz, vGndY, clRg, clFp) * (1.0 - smoothstep(mix(0.82, 0.865, clKf), mix(0.94, 0.895, clKf), vSlopeY + clRg * 0.1));   /* vGndY: the GROUND's slope (fillCell), so a trench wall or a plow heap in deep snow is never a face; vSlopeY: and the snow lying level on the lip above a face stays snow */
+      float clK = (1.0 - ice) * (1.0 - bare) * cliffKn(vWP.xz, vGndY, clRg, clFp) * (1.0 - smoothstep(0.88 - clWc, 0.88 + clWc, vSlopeY + clRg * 0.1));   /* vGndY: the GROUND's slope (fillCell), so a trench wall or a plow heap in deep snow is never a face; vSlopeY: and the snow lying level on the lip above a face stays snow */
       rock *= 1.0 - clK;
       col = mix(col, rockC * (1.0 + clRg * 1.1), rock);
       if (clK > 0.001) { vec4 clC = cliffCol(vWP, clFp); float clR = clK * clC.a;
