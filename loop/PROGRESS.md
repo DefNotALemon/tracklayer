@@ -22,6 +22,51 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-13 03:40 — 14.5b1 the boats file takes more than one hull; tlx-boats v16 (G4) — b2395e38
+
+Lane C. Reports above 0632: 0633-0635 are the art lane's; 0636 (14.5a2c1, the truck as deck cargo) has no
+BLOCKER or BUG (#1 POLISH: a reload in mid passage cancels the passage with nothing charged; listed in the
+Status row). So the pass took the next unticked slice, 14.5b (the rowboat), and split it as its own note said:
+this pass is the refactor, the next the færing (14.5b2, design and asserts written into EXPANSION.md).
+
+**What changed.** `tlx-boats.js` read one hull (`ROW`, `HB`, `HL`, `FLOOR`) everywhere. It now has a table,
+`HULLS`, with the skiff as its first row; a row carries the vehicle numbers, the water numbers, her box
+(`hb`, `hl`, `floor`, `bw(z)`, `seat`, `plant`) and the garage's words, and may bring its own model (`build`).
+Each hull is a tlx-vehicles kind of its own sharing one implementation (`implOf(d)`, `init` once);
+`defOf(r)` / `R.def` give a boat's row. Per boat now: stats on boarding, mass, eye, seat, step-in keys, plant
+spot, gunwale spots, the hull box for reach and for the jetty's and yard's walls, draft, cold, range, the
+garage's rows and lines, the app's and the yard tab's names, the crossing's line. The place stays one size:
+berths, piles and the slip are sited for the berth box (the skiff's), `MAX_BOATS` counts all hulls, and the
+tow, repair, haul-out, storm wear and crossing take any hull. The sea board posts no more than the roomiest
+boat afloat carries. `TLXB.addHull(row)`, `TLXB.buy(id)`. No tracklayer.js or tlx-vehicles.js change, no
+`?v=` bump of the main script; nothing a player can see yet.
+
+**Numbers.** `x14_hulls.mjs` part A, the skiff against main (WANT printed by the same file on `git archive
+origin/main` with `BASE=1`): row, range 41.93 km, seven step-in keys, hull box distances, garage row and
+lines, the app's card, fees, berth, cash: all identical before → after. Flat out 8.73 m/s → 8.73 m/s. Part
+B, a test dinghy added at run time (0.7 x 1.9 m box, 12 L, 2 parcels, $900): garage rows 1 → 2, bought on
+the other berth, a third boat of either kind refused, app cards by name with 25 L / 12 L and 42 km / 11 km,
+aboard 12 L / 2 parcels / 280 kg (skiff 25 / 4 / 420), reach 0.10 m at 0.8 m abeam (skiff 0), 4.06 m/s
+flat out, stepped out onto the planks and back in, towed home, mended (20 points, $160), both hauled out
+(cradle + shed) and launched, sea board 2 jobs with only the dinghy afloat and a third once the skiff is
+launched. 46 asserts.
+
+**Found, not changed.** The skiff settles at 8.73 m/s flat out on main; her row's `top` and the 14.1 notes
+say 10.8. Same before and after, so it is not this slice's; the færing's speeds will be measured, not read
+off the row. `rangeKm` uses `top`, so the app's "42 km flat out" is a little generous.
+
+**Left for 14.5b2** (listed under the slice): the handline's `K.ROW.seat`, the cradle's keel height, the yard
+door's "Their Fjordsnekka 460", "L tank" for a boat with none, fuel in `core`.
+
+**Gate.** Two batches side by side (16 other headless Chromes running), `NOSTILLS=1`: smoke, x1_save,
+x14_hulls, x14_skiff, x14_skiff_break, x14_skiff_storm, x14_docks, x14_docks_break, x14_seajobs, x14_fishing,
+x14_boatsapp, x14_yard, x14_yard_break, x14_tackle_break, x14_haulout, x14_deck, x14_ferrypax, x16_boats,
+x16_carryboat, x16_machines, x16_audit, x2_boat_tiller_badpos_beta: exit 0, fails 0, page errors none.
+Failed in the batch and clean run alone: x14_tackle (one toast read), x16_ways (the seven touch lines of
+part 4), x16_sysaudit (exit 13, scripts failed to load). **x14_fishing_break fails on main too**, the same
+line ("back aboard the hint offers the handline again (null)", run on `git archive origin/main`): not this
+slice's; it is lane C's file, so it is the next pass's first job before 14.5b2.
+
 ## 2026-12-12 22:50 — 14.5a2c2 the Mehamn times in the Calendar and the Weather app; tlx-ferry v5 (G4) — a24cce81
 
 Lane C. Reports above 0631 (0632-0635) are lane A's 16.5b and the art lane's: no BLOCKER or BUG on lane C's work
