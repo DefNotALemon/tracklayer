@@ -94,6 +94,19 @@ function timetable(port) {
   if (!st.next) return `No ferry for ${d} on the board.${can}`;
   return `Next ferry for ${d}: the ${port.dir} boards here from ${t(st.next.open)} and sails ${t(st.next.dep)}${st.next.delay ? " (running " + st.next.delay + " h late)" : ""}, ${d} about ${t(st.next.arr)}. ${cash(PAX.fare)} on foot, ${cash(PAX.fare + PAX.sled)} with a sled on deck, ${cash(PAX.fare + PAX.truck)} with a pickup, ${cash(PAX.fare + PAX.lorry)} with a lorry.${can}`;
 }
+/* The Calendar and the Weather app (14.5a2c2): the game's ferry list is Kjøllefjord's own, and through api.ferryx
+   each call's row there gains when she is at Mehamn. A NORTHBOUND call is at Mehamn PAX.north h after she sails
+   ("Mehamn about 11:15"); a SOUTHBOUND one boards there before she comes here ("boards at Mehamn 17:00–17:45").
+   The call handed over already carries its delay (both times move with it); the caller strikes a cancelled one.
+   With no call (null) it is the one sentence under the list. Option off or no second port: "" (the list as before). */
+function callNote(c) {
+  if (!on()) return "";
+  const t = api.fmtTime, m = M.name;
+  if (!c) return `She takes passengers to ${m} and back: the northbound lands you there, the southbound boards there before she comes here. ${cash(PAX.fare)} on foot; the sign on the pier has the fares.`;
+  if (c.dir === Q.dir) return `${m} about ${t(c.dep + PAX.north)}`;
+  if (c.dir === M.dir) return `boards at ${m} ${t(c.arr - PAX.south - PAX.call)}–${t(c.arr - PAX.south)}`;
+  return "";
+}
 function press(port) {
   const why = block(port); if (why) { api.toast(why, status(port).now ? "warn" : "info"); ARM = null; return false; }
   const now = performance.now(), walk = gangOut(port);                          // her gangway is out: the sign quotes, your feet do the rest
@@ -560,11 +573,13 @@ function init(a) {
   for (const [p, site] of [[Q, siteGangQuay], [M, siteGangMehamn]]) { try { const G = site(p); if (G) { buildGang(G); p.gang = G; } } catch (e) { console.error("TLX ferry gangway", e); p.gang = null; } }
   if (!PREVFLOOR && a.veh && a.veh.floor !== floorAt) { PREVFLOOR = a.veh.floor || null; a.veh.floor = floorAt; }   // no pier: the gangway is still a floor
   if (!a.footx.includes(PROV)) a.footx.push(PROV);
+  if (a.ferryx && !a.ferryx.includes(callNote)) a.ferryx.push(callNote);
   if (a.TABLET.addLayer && !PINNED) { PINNED = true; a.TABLET.addLayer("marks", () => on() ? [{ x: M.x, z: M.z, name: "MEHAMN KAI · FERRY", glyph: "F", col: "#9fc4e8" }] : []); }
 }
 TLX.register({ id: "ferry", v: 1, state0: () => ({ n: 0 }), migrate: st => st, init, tick });
 if (TLX.option) TLX.option({ id: "ferrypax", name: "Ferry as a passenger", hint: "The coastal ferry takes you (and your sled or truck, as deck cargo) between Kjøllefjord and Mehamn for a fare: northbound from the pier in the morning, southbound from Mehamn's landing in the evening. Off = she carries freight and mail only." });
 window.TLXF = { PAX, ports: () => ({ quay: Q, mehamn: M }), sailings: (id, H) => sailings(id === "mehamn" ? M : Q, H === undefined ? api.GS.hour : H).map(s => ({ open: s.open, dep: s.dep, arr: s.arr, cancelled: s.cancelled, delay: s.delay })), status: id => status(id === "mehamn" ? M : Q), timetable: id => timetable(id === "mehamn" ? M : Q), fareOf: id => fareOf(id === "mehamn" ? M : Q), block: id => block(id === "mehamn" ? M : Q), press: id => press(id === "mehamn" ? M : Q), board: id => board(id === "mehamn" ? M : Q), pass: () => PASS, cargoOf: id => cargoOf(id === "mehamn" ? M : Q), truckSpot: (id, d) => truckSpot(id === "mehamn" ? M : Q, d), armed: () => !!ARM, on,
   SHIP, pier: () => PIER, berth: () => BERTH, ship: () => SHP, lines: () => LINES, shipAt, shipPose: st => shipPose(st || shipAt()), pierFloor, pierAt,
+  callNote,
   GANG, gang: id => (id === "mehamn" ? M : Q) ? (id === "mehamn" ? M : Q).gang || null : null, gangFloor };
 })();

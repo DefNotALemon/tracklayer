@@ -4459,6 +4459,8 @@ function bigHit(pct, why) {
 }
 // listeners for the groomer drag's pass (tlx-trails.js): f(x, z, heading (yaw, rad), width m), called beside groomStamp
 const GROOMX = [];
+const FERRYX = [];                         /* 14.5a2c2: fns (a ferry call { dir, arr, dep, state, delay }, hours absolute) -> a short note for that call's row in the Calendar and the Weather app's "Ferry today" line ("" for none); called with null for one sentence under the list. A port further up the coast (tlx-ferry.js) tells its own times here: this file names none. */
+function ferryX(c) { for (const f of FERRYX) { try { const r = f(c); if (r) return String(r); } catch (e) { } } return ""; }
 const CALX = [];                           // H1c: fns (day index) -> a line for the Calendar, "" for none (tlx-trails.js: the skidag)
 const WARMX = [];                          // H1c: fns (x, z) -> 0..1, how much of a fire's warmth reaches that spot (tlx-trails.js: the gapahuk fires)
 // the groomer: a flat pan levels ruts and berms, the comb leaves it set hard
@@ -6592,7 +6594,7 @@ function renderWx(el) {
   now += o.on ? (o.at !== null ? `Storm at ${RG.at}, easing about ${fmtTime(o.at)}${day(o.at)}.` : `Storm at ${RG.at}, and no end to it on the charts.`) : (o.at !== null ? `Next front${o.from ? " from the " + o.from : ""} reaches ${RG.at} about ${fmtTime(o.at)}${day(o.at)}.` : "Nothing on the charts for the next day and a half.");
   const st = CAL.sunTimes(), sun = st.polar ? "Polar night: no sunrise, blue twilight around noon." : st.midnight ? "Midnight sun." : `Sun up ${fmtTime(st.up)}, down ${fmtTime(st.down)}.`;
   const fchip = c => `<span class="bchip ${c.state === "cancelled" ? "due" : c.state === "delayed" ? "heavy" : "ok"}">${c.state === "delayed" ? "+" + c.delay + " H" : c.state.toUpperCase()}</span>`;
-  const today = steamerCalls(GS.hour, Math.floor(GS.hour / 24) * 24 + 24, true).filter(c => c.dep >= GS.hour).map(c => `${c.dir} ${c.state === "cancelled" ? fmtTime(c.sArr) + " cancelled" : c.state === "delayed" ? `${fmtTime(c.sArr)} running ${c.delay} h late (sails ${fmtTime(c.dep)})` : `sails ${fmtTime(c.dep)} on time`}`);
+  const today = steamerCalls(GS.hour, Math.floor(GS.hour / 24) * 24 + 24, true).filter(c => c.dep >= GS.hour).map(c => { const fx = c.state !== "cancelled" ? ferryX(c) : ""; return `${c.dir} ${c.state === "cancelled" ? fmtTime(c.sArr) + " cancelled" : c.state === "delayed" ? `${fmtTime(c.sArr)} running ${c.delay} h late (sails ${fmtTime(c.dep)}${fx ? ", " + fx : ""})` : `sails ${fmtTime(c.dep)} on time${fx ? ` (${fx})` : ""}`}`; });
   const ferryNow = today.length ? ` Ferry today: ${today.join("; ")}.` : "";
   el.innerHTML = `<div class="wxtop"><div class="wxrad"><canvas id="wxRadC"></canvas><button type="button" class="tbtn ghost sm" data-tf="wx:loop" id="wxLoop">${WXR.play ? "SHOW NOW" : "PLAY NEXT 6 H"}</button></div>
     <div class="wxnow"><b>${n.long}</b> · ${CAL.season().name}${CAL.isPolarNight() ? ` <span class="bchip polar">POLAR NIGHT ×1.5</span>` : ""}<p>${now} ${sun}${ferryNow}</p>
@@ -10565,7 +10567,9 @@ TABLET.register({
         const s = STEAMER.calls[ci], c = steamerCall(Math.floor(GS.hour / 24) + k, ci); if (c.dep + 0.5 < GS.hour) continue;
         const fd = fc.days.find(x => x.D === D), fs = k === 0 ? c : fd && fd.ferry ? fd.ferry.find(x => x.dir === s.dir) : null;
         const times = k === 0 && c.state === "delayed" ? `${fmtTime(c.arr)}–${fmtTime(c.dep)}` : `${fmtTime(s.arr)}–${fmtTime(s.dep)}`;
-        sail.push(`<div class="tfr"><span>${k === 0 ? "Today" : k === 1 ? "Tomorrow" : DOW3[q.dow]}</span><b>${times}</b><i>${s.dir}</i>${fs ? chip(fs.state === "delayed" ? "+" + fs.delay + " H" : fs.state.toUpperCase(), fs.state === "cancelled" ? "due" : fs.state === "delayed" ? "heavy" : "ok") : chip("NO FORECAST")}</div>`);
+        /* 14.5a2c2: what a port further on says of this call (FERRYX). Today's call is the posted one (shifted with its delay, struck when it is cancelled); a later day's is the timetable's, and the chip beside it is the forecast. */
+        const fx = ferryX(k === 0 ? c : { dir: s.dir, arr: c.sArr, dep: c.sDep, state: "on time", delay: 0 });
+        sail.push(`<div class="tfr"><span>${k === 0 ? "Today" : k === 1 ? "Tomorrow" : DOW3[q.dow]}</span><b>${times}</b><i>${s.dir}</i>${fs ? chip(fs.state === "delayed" ? "+" + fs.delay + " H" : fs.state.toUpperCase(), fs.state === "cancelled" ? "due" : fs.state === "delayed" ? "heavy" : "ok") : chip("NO FORECAST")}${fx ? `<small class="tfx">${k === 0 && c.state === "cancelled" ? `<s>${fx}</s>` : fx}</small>` : ""}</div>`);
       }
     }
     const yr = SEASON.year(c), rt = MELT.kq > 0 ? Object.values(MELT.route) : [], shut = rt.filter(v => v === "closed").length;
@@ -10574,7 +10578,7 @@ TABLET.register({
       ${strip}
       <div class="tcal2"><div><div class="tmh"><button type="button" class="tbtn ghost sm"${canPrev ? ' data-tf="cal:prev"' : " disabled"} id="calPrev">‹</button><b>${MONTHS[vm.m].toUpperCase()} ${vm.y}</b><button type="button" class="tbtn ghost sm"${canNext ? ' data-tf="cal:next"' : " disabled"} id="calNext">›</button></div><div class="tcg">${grid}</div>
         <div class="tleg">${chip("POLAR NIGHT", "polar")}${chip("MELT", "heavy")}${RG.build.quay ? `<span class="bchip">• FERRY</span>` : ""}</div></div>
-      <div>${upcoming.length ? sec(RG.on, "coming up") + upcoming.join("") : ""}${!RG.build.quay ? (upcoming.length ? "" : `<p class="tnote2">Nothing calls here. The coastal ferry and her timetable are a crossing away.</p>`) : `${sec("Ferry days", "the coastal ferry at Kjøllefjord")}${sail.join("")}<p class="tnote2">The ferry calls twice a day: northbound sails 09:30, southbound 21:00. Storms can hold her up or cancel a call. Today's calls are posted at the quay; the rest is the forecast. Your mail goes out on her: hand the sack in at the quay before she sails.</p>`}</div></div></div>`;
+      <div>${upcoming.length ? sec(RG.on, "coming up") + upcoming.join("") : ""}${!RG.build.quay ? (upcoming.length ? "" : `<p class="tnote2">Nothing calls here. The coastal ferry and her timetable are a crossing away.</p>`) : `${sec("Ferry days", "the coastal ferry at Kjøllefjord")}${sail.join("")}<p class="tnote2">The ferry calls twice a day: northbound sails 09:30, southbound 21:00. Storms can hold her up or cancel a call. Today's calls are posted at the quay; the rest is the forecast. Your mail goes out on her: hand the sack in at the quay before she sails.${ferryX(null) ? " " + ferryX(null) : ""}</p>`}</div></div></div>`;
     const step = d => { let m = vm.m + d, y = vm.y; if (m > 11) { m = 0; y++; } if (m < 0) { m = 11; y--; } this.view = { y, m }; TABLET.render(); };
     $("calPrev").addEventListener("click", () => canPrev && step(-1)); $("calNext").addEventListener("click", () => canNext && step(1));
   }
@@ -20183,7 +20187,7 @@ function initExpansion() {
     mesh: { box, cyl, ball, std },
     // the vehicle bridge (see VEH): what a wheeled vehicle needs from the sled's world
     veh: VEH, input, BOG, HELP, MNT, DMT, GB, LOG, camState, sled: { root: sledRoot, body: sledBody, headlight },
-    groomx: GROOMX, warmx: WARMX, calx: CALX, sarCall: (spec) => sarCallIn(spec), sarState: () => ({ cur: SAR.cur, ping: SAR.ping, busy: sarBusy() }), sarAccept: c => sarAccept(c), crewAt: RANKS[1].at, gameHour: GAMEHOUR,
+    groomx: GROOMX, warmx: WARMX, calx: CALX, ferryx: FERRYX, sarCall: (spec) => sarCallIn(spec), sarState: () => ({ cur: SAR.cur, ping: SAR.ping, busy: sarBusy() }), sarAccept: c => sarAccept(c), crewAt: RANKS[1].at, gameHour: GAMEHOUR,
     gram: { lights: { sun, hemi }, sky: () => sky.material.uniforms, stars: () => stars.material.uniforms, shot: gramShot, quad: { make: wildRig, free: wildFree, pose: quadPose, kinds: () => Object.keys(QSP) }, sunEl: sunEl, aur: () => AUR },
     footx: footX(), jobx: jobX(), ridex: rideX(), rideUse: rideUseA(), appx: appX, payMul, licensed, fmtTime, getG: () => G, sledKg: MASS, ST: () => ST, restat, now: () => gameClock, audio: () => audio, tutHidden, dayFactor, fp: () => !!VIEWS[camMode].fp, tablet: () => TABLET.open,
     enterBog, freeBog, thinIceStep, emit, muck: emitMuck, spark, thud, whump, wobble, dropSnow, cargoHit, poseWalker, snowStep, sm: _sm, recenter, towSnap,

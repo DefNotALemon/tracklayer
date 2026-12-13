@@ -659,7 +659,11 @@ A boat stays behind. The screen goes dark, the clock runs on to her arrival, and
 gangway at the other port, looking down it: walk down and you have landed. The sled or the truck is
 craned off by the sign (a truck onto level plowed ground a few metres from it); the fare is taken on arrival. If she sails while you are standing on the gangway you
 are waved back to its foot. Delays move the times, a cancelled call
-doesn't sail, and a foot passenger at Mehamn is never left behind for want of cash.
+doesn't sail, and a foot passenger at Mehamn is never left behind for want of cash. **The Calendar
+and the Weather app give the Mehamn times too**: under each call in the Calendar's *Ferry days* list
+a small line says when she is at Mehamn ("Mehamn about 11:15" for the northbound, "boards at Mehamn
+17:00–17:45" for the southbound), moved with today's delay and struck through when today's call is
+cancelled, and the Weather app's "Ferry today" line carries the same.
 Mehamn kai has a **timber pier** running 64 m out from the landing into the inlet, and the ferry
 herself is there to see: she comes up the inlet bow first, swings round where it is wide, backs down
 to the pier and lies alongside it with her lines ashore, southbound from 17:00 to 17:45 (the boarding
