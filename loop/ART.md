@@ -402,7 +402,7 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     foreground), not as a bank of thrown snow that is dirty only at the road side. Same road-surface look beta 0617
     #3 and 0619 #4 named at Kaigata and the helsesenter. Fixed = at 1.7 m the bank is white with a dirty foot.
 
-22. [x] **Night from the air: bright streaks on the horizon and a light pillar over the town.** (script v363, %H22%; beta 0633 #4, BUG)
+22. [x] **Night from the air: bright streaks on the horizon and a light pillar over the town.** (script v363, cd495d5; beta 0633 #4, BUG)
     `w5_air190_night` (190 m over Kjøllefjord's fjord): two thin bright horizontal streaks lay on the horizon line
     with a gap between them, and a pale vertical beam rose from the town to the top of the frame. Named by hiding
     scene nodes through the post chain's own picture (the plain render never had the streaks):
