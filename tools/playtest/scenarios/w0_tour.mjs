@@ -55,6 +55,9 @@ await ev(`(() => {
   const css = document.createElement("style"); css.id = "w0css"; css.textContent = "body > *:not(#gl):not(canvas) { visibility: hidden !important; }"; document.head.appendChild(css);
   return true; })()`);
 if (PART === "play") await ev("document.getElementById('w0css').remove(); true");
+// the guide pillars (a 1 km column of light over the place a rider is sent to: `beaconMat`) are the HUD's, not the world's:
+// out of the art stills, as the rest of the HUD is (beta 0633 #4 took the depot's for a defect); PART=play keeps them
+else await ev("(() => { for (const s of SITES) if (s.beacon && s.beacon.material) s.beacon.material.visible = false; return true; })()");
 console.log("w0", PART, "dusk hour", await ev("__w0.dusk"), "glId", await ev("renderer.domElement.id"));
 await sleep(1500);
 

@@ -146,6 +146,17 @@
           if (uHF > 0.0) { vec3 wp = (uCamW * vec4(pv, 1.0)).xyz, cp = uCamW[3].xyz; float k = (wp.y - cp.y) / max(z0, 1e-3) / uHFh;
             float tau = uHF * exp(-max(cp.y - uYb, 0.0) / uHFh) * (abs(k) < 1e-5 ? length(pv) : (1.0 - exp(-k * length(pv))) / k); f = 1.0 - (1.0 - f) * (1.0 - 0.92 * (1.0 - exp(-tau))); }
           o = mix(o, uFogDisp, f);
+        } else if (a > 0.004) {
+          /* something lit was drawn where the depth reads as sky (art lane item 22). Either it stands past the depth's
+             reach (about 5.5 km: far fell seen across the whole map, the sea's rim), where everything is haze; or the
+             pixel is the edge of an outline (the resolved depth is one sample's, the colour the mean of all), and then
+             the surface beside it says how hazed it is. Left alone, both showed the bare surface: a thin bright line
+             along a far skyline at night, a dark one by day. Never the sky itself (alpha 0) nor an edge close to. */
+          float fn = d < 0.9999995 ? 1.0 : 0.0; vec3 skyC = o; float skyW = 0.0;
+          if (fn < 0.5) for (int j = 0; j < 4; j++) { vec2 uv = vUv + (j < 2 ? vec2(float(j) * 2.0 - 1.0, 0.0) : vec2(0.0, float(j) * 2.0 - 5.0)) * uPx;
+            float dd = texture2D(tDepth, uv).x; if (dd < 0.99999) { float zz = -viewPos(uv, dd).z; fn = max(fn, 1.0 - exp(-uFogD * uFogD * zz * zz)); } else if (dd < 0.9999995) fn = 1.0;
+            else { vec4 sn = texture2D(tScene, uv); if (sn.a < 0.004 && skyW < 0.5) { skyC = clamp(sn.rgb, 0.0, 1.0); skyW = 1.0; } } }   // the plain sky beside an outline's edge pixel: what its uncovered part shows
+          o = mix(o, mix(skyC, uFogDisp, a), fn);
         }
         // vignette and grain in display space
         vec2 q = (vUv - 0.5) * vec2(uAsp, 1.0);

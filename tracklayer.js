@@ -2224,12 +2224,12 @@ function buildSea() {
   const mat = new THREE.MeshStandardMaterial({ color: 0x1b3446, roughness: 0.3, metalness: 0.25 });
   mat.extensions = { derivatives: true };   // dFdx/dFdy for the pixel's footprint on the water (WebGL1 fallback)
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, seaU);
+    Object.assign(sh.uniforms, seaU, { uSeaFog: sky.material.uniforms.uFog, uSeaChain: sky.material.uniforms.uChain });   // the dome's own fog colour and chain switch (as the far line's sheet reads them)
     sh.vertexShader = "uniform float uTime; varying vec3 vSW;\n" + sh.vertexShader.replace("#include <begin_vertex>", `
       vec3 transformed = vec3(position);
       vSW = (modelMatrix * vec4(position, 1.0)).xyz;
       transformed.y += sin(vSW.x * 0.11 + uTime * 0.9) * 0.12 + sin(vSW.z * 0.07 - uTime * 0.7) * 0.1;`);
-    sh.fragmentShader = `uniform float uTime; uniform float uRuf; varying vec3 vSW;
+    sh.fragmentShader = `uniform float uTime; uniform float uRuf; uniform vec3 uSeaFog; uniform float uSeaChain; varying vec3 vSW;
       float seaH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float seaN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(seaH(i), seaH(i + vec2(1.0, 0.0)), f.x), mix(seaH(i + vec2(0.0, 1.0)), seaH(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -2245,7 +2245,13 @@ function buildSea() {
       diffuseColor.rgb *= 1.05 - 0.13 * seaRu;`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       normal = normalize(mat3(viewMatrix) * vec3(-seaG.x, 1.0, -seaG.y));
-      { float a0 = roughnessFactor * roughnessFactor; roughnessFactor = min(0.85, sqrt(sqrt(a0 * a0 + 2.0 * seaVar))); }`);
+      { float a0 = roughnessFactor * roughnessFactor; roughnessFactor = min(0.85, sqrt(sqrt(a0 * a0 + 2.0 * seaVar))); }`)
+      /* the far rim (art lane item 22): past 5 km the water is all haze, and the post chain lays its fog on from the
+         depth buffer, which it reads as sky past about 5.5 km and at the rim's own edge pixels: the plane's last
+         kilometre came out unfogged, a bright streak along the night horizon and a dark line by day. So out there the
+         water is drawn as the haze itself, the way the dome and the far line's sheet are (alpha 0 = display values). */
+      .replace("#include <dithering_fragment>", `#include <dithering_fragment>
+      if (dot(vViewPosition, vViewPosition) > 2.5e7) gl_FragColor = vec4(uSeaFog, 1.0 - uSeaChain);`);
   };
   const geo = new THREE.PlaneGeometry(WORLD * 1.6, WORLD * 1.6, 96, 96);
   geo.rotateX(-Math.PI / 2);

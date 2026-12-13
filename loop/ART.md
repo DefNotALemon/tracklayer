@@ -215,11 +215,11 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
    about 0.6-0.8 ms more GPU (p10 1.8 -> 2.4-2.6 ms on the M1 Max), nothing measurable from the quay. Stills
    `~/.hermes/cache/scratch/tlloop/art/i5/` (`before/`, `a3/`, `before_sheet.jpg`, `a3_sheet.jpg`,
    `tour_before|after/`).
-   Left, seen in these stills and not the water's look: a thin dark line across the far end of the fjord where the
-   sea's plane ends short of the horizon (`w5_air35_day`, on main too); straight dark lines on the water by the quay
+   Left, seen in these stills and not the water's look: straight dark lines on the water by the quay
    at night (`w5_near_night`: thin shadows of something over it, on main too); the quay's top is one flat untextured
    slab (`w5_seat_day`); the water does not lighten or show the bottom in the shallows, and nothing breaks at the
-   shore (with 6b); the core of the sun's and the moon's road still clips to white through the bloom.
+   shore (with 6b); the core of the sun's and the moon's road still clips to white through the bloom. (The thin
+   dark line across the far end of the fjord, where the sea's plane ended short of the horizon, went with item 22.)
 6. [ ] **The shore is a flat slab with straight edges.** At the waterline the snow ends in a featureless flat sheet
    with ruler-straight and stair-stepped edges and a flat mauve-grey band beside it; no tideline rocks, ice foot or
    beach. Stills `64_shore_air_day` (W0: -3796,-628; since: -3364,668), `44_rd_gamvik_1_air_day`,
@@ -402,16 +402,40 @@ the still(s), where, and how "fixed" is measured. World-sense and look interleav
     foreground), not as a bank of thrown snow that is dirty only at the road side. Same road-surface look beta 0617
     #3 and 0619 #4 named at Kaigata and the helsesenter. Fixed = at 1.7 m the bank is white with a dirty foot.
 
-22. [ ] **Night from the air: bright streaks on the horizon and a light pillar over the town.** (beta 0633 #4, BUG)
-    `w5_air190_night` (190 m over Kjøllefjord's fjord): two thin bright horizontal streaks lie on the horizon line
-    with a gap between them, and a pale vertical beam rises from the town to the top of the frame. Not the sea's
-    waves: `art/i5/before/w5_air190_night.jpg` (main before item 5) shows both the same. Name them by hiding
-    scene nodes (likely the far edge of the sea's plane or the far terrain's skirt catching the moon, and a lamp or
-    the lighthouse's beam drawn without a far fade). Fixed = neither in that still; with item 9 (night).
+22. [x] **Night from the air: bright streaks on the horizon and a light pillar over the town.** (script v363, %H22%; beta 0633 #4, BUG)
+    `w5_air190_night` (190 m over Kjøllefjord's fjord): two thin bright horizontal streaks lay on the horizon line
+    with a gap between them, and a pale vertical beam rose from the town to the top of the frame. Named by hiding
+    scene nodes through the post chain's own picture (the plain render never had the streaks):
+    - **The streaks were the sea's far rim, and far fell with it.** The post chain lays fog on from the depth buffer
+      and reads anything past about 5.5 km as sky, so the sea plane's last kilometre (and, corner to corner across
+      the map, the far fell) was drawn with no haze on it: bright under the moon, a dark band by day (item 5's
+      "thin dark line across the far end of the fjord", and from 900 m up a dark triangle of sea hanging in the
+      haze). Now the water past 5 km is drawn as the haze itself (`buildSea`, as the dome and the far line's sheet
+      are), and the chain's composite (tlx-post.js v2) hazes whatever lit thing it finds where the depth reads as
+      sky: all of it past the depth's reach, and at an outline's edge pixels by the haze of the surface beside
+      them (the thin bright hairline along a far skyline at night). Test `scenarios/w22_horizon.mjs` (11 asserts +
+      27 stills; a line = 160 px of a row standing over or under both rows 6 px off it, in the band under the
+      horizon): strongest bright line by night 30-45 of 255 on main -> 5.6, by day 28 -> 3.9; strongest dark line
+      by day 42-49 -> 5.6, at dusk 29 -> 1.6; the night sky keeps its stars. Stills
+      `~/.hermes/cache/scratch/tlloop/art/i22/` (`before/`, `after/`, `cmp1_sheet.jpg`, `cmp3_sheet.jpg`,
+      `cmp4_sheet.jpg`).
+    - **The pillar is the depot's guide beacon, and stays.** A 1 km column of light over the place a rider is sent
+      to (`beaconMat`, tuned by reports 0010 and 0012; shown for the depot whenever you are away from it): the
+      game's own way-finding, as the HUD is, not a lamp drawn wrong. `w0_tour` now hides the guide pillars with the
+      rest of the HUD (`PART=play` keeps them), so an art still no longer shows one. If Lemon wants it gone or
+      smaller at night that is a design ask, not this lane's defect.
+    Left: a lit window or lamp far out in the haze still gives a small bloom ring on the sky round where it stands
+    (the bloom is taken before the haze; with item 9); the seat views in `w22` (`seat`, `air35`, `air190b`) are
+    stills only, the fjord's own shores are true lines in their band.
+
+Beta 0635 (item 6f, arm's length): verified, no BUG. #2 (from the seat the bank's stone reads as ink-wash blotches
+with white holes: grain but no blocks or beds), #3 (a smooth pale band along the bluff's lip, lit like plastic) and
+#4 (at arm's length a uniform grey fur with no seams; the shore slope smooth grey) are polish on the stone's
+structure close to: with 6b, beside 0634 #2/#4/#5. Item 22 (the one BUG open) is fixed. Next pass: 6b.
 
 Beta 0634 (item 6e, the rock face): verified. #3 BUG (soft dark tongues beside the new edge in the seat still) was
-6f, fixed. #2, #4, #5 are written under 6f's "Left" and go with 6b. No BUG open on this lane's landings after 6f
-except item 22 (night streaks and pillar, older than item 5): FIRST for the next pass, then 6b.
+6f, fixed. #2, #4, #5 are written under 6f's "Left" and go with 6b. Item 22 (night streaks and pillar, older than
+item 5) was taken after 6f and is fixed.
 
 Beta 0633 (item 5, the sea): verified, the checker is gone day, dusk and night. #4 BUG (streaks on the night
 horizon, a light pillar) was there before item 5 (same still on main before it): item 22, not taken before 6e, which
