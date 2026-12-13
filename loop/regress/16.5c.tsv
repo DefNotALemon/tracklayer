@@ -1,0 +1,121 @@
+scenario	state	exit	fails	pe	secs	commit	older	note
+smoke	PASS	0	0	1	59	06975a8		
+x1_alloptions_off_break	PASS	0	0	1	47	06975a8		
+x1_alloptions_off_probe	PASS	0	0	1	39	06975a8		playtest: script(s) failed to load: http://127.0.0.1:51291/tlx-traffic.js?v=13 (net::ERR_CONNECTION_RESET) -> loading the page again
+x1_options_damaged_touch_beta	PASS	0	0	1	144	06975a8		playtest: script(s) failed to load: http://127.0.0.1:51943/tlx-vehicles.js?v=53 (net::ERR_CONNECTION_RESET), http://127.0.0.1:51943/tlx-boats.js?v=15 (net::ERR_CONNECTION_RESET), http://127.0.0.1:51943/tlx-seafish.js?v=3 (net::ERR_CONNECTION_RESET) -> loading the page again | playtest: script(s) fai
+x1_options_persist_hostile_beta	PASS	0	0	2	130	06975a8		playtest: script(s) failed to load: http://127.0.0.1:52068/tracklayer.js?v=359 (net::ERR_CONNECTION_RESET) -> loading the page again
+x1_options_touch	PASS	0	0	1	20	06975a8		
+x1_options_touch_target_probe_beta	PASS	0	0	1	29	06975a8		
+x1_options_wounds_break	PASS	0	0	1	112	06975a8		
+x1_optionsrows_pad_beta	PASS	0	0	2	61	06975a8		
+x1_save	PASS	0	0	1	88	06975a8		
+x2_boardword_beta	FAIL	1	1	1	20	c86974c	fail (exit 1, fails 1)	rechecked: FAIL bogged: board word names the pickup (line 16705 hardcodes 'get on')
+x2_boat_tiller_badpos_beta	PASS	0	0	1	157	06975a8		playtest: script(s) failed to load: http://127.0.0.1:55213/tlx-gramkinds.js?v=7 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_bogstreet	PASS	0	0	1	65	06975a8		playtest: script(s) failed to load: http://127.0.0.1:55365/tlx-vehicles.js?v=53 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_btn	PASS	0	0	1	18	06975a8		
+x2_btn_break	PASS	0	0	1	41	06975a8		
+x2_btn_help_probe	PASS	0	0	1	29	06975a8		
+x2_buy_hostile_t1_beta	PASS	0	0	1	54	06975a8		
+x2_cab	PASS	0	0	1	83	06975a8		
+x2_cab_bogclear_probe_beta	PASS	0	0	1	48	06975a8		
+x2_cab_plowtruck_break	PASS	0	0	1	106	06975a8		
+x2_cab_tractor_rig_beta	FAIL	1	1	1	67	c86974c	fail (exit 1, fails 1)	rechecked: FAIL Jobs lists the trailer run
+x2_cabbreak	PASS	0	0	1	124	06975a8		
+x2_cabbreak2	PASS	0	0	1	68	06975a8		
+x2_cabforward_probe	PASS	0	0	1	180	06975a8		
+x2_cabjob_break	FAIL	1	3	1	86	c86974c	fail (exit 1, fails 3)	rechecked: FAIL reversing with the tablet open: truck moved 0.0 m along its heading (negative = backwards) | FAIL Q out with the tablet open closes it (open true, mode overlay, app jobs) | FAIL reload: 0 jobs still listed
+x2_cabjob_ctrl2	PASS	0	0	1	74	06975a8		
+x2_cabmap_break	PASS	0	0	1	108	06975a8		playtest: script(s) failed to load: http://127.0.0.1:59113/tlx-lights.js?v=14 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_cabmap_chart_v222	PASS	0	0	1	36	06975a8		
+x2_deck	FAIL	1	2	1	96	c86974c	fail (exit 1, fails 4)	rechecked: FAIL a toast says it's strapped: get off and unstrap it | FAIL at the tail with the sled on the ramp: "E: Nordkinn Fisk & Friluft, tackle and outdoor clothing" (use null)
+x2_deck_shopnear_beta	FAIL	1	1	1	110	c86974c	absent	rechecked: FAIL at the tail with the sled on the ramp: "E: Nordkinn Fisk & Friluft, tackle and outdoor clothing" (use null) | playtest: script(s) failed to load: http://127.0.0.1:61290/tlx-armed.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:61290/tlx-seasons.js?v=1 (net::ERR_CONNECTION_RESET)
+x2_deckbreak	FAIL	1	1	1	111	c86974c	fail (exit 1, fails 1)	rechecked: FAIL truck pulls the loaded trailer away (moved >8 m in 5 s)
+x2_deckeverysled	PASS	0	0	1	178	06975a8		
+x2_fleet_hostile_probe_beta	PASS	0	0	1	84	06975a8		
+x2_fleet_hostile_records_beta	PASS	0	0	2	281	06975a8		
+x2_fleet_pad_touch_beta	PASS	0	0	2	69	06975a8		playtest: script(s) failed to load: http://127.0.0.1:61364/tlx-seafish.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:61364/tlx-ferry.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:61364/tlx-survival.js?v=1 (net::ERR_CONNECTION_RESET), http://127.0.0.1:61364/tlx-hud.js?v=2 (net::ERR_CONN
+x2_fuel_empty_hostile_beta	FAIL	1	2	2	161	c86974c	fail (exit 1, fails 2)	rechecked: FAIL it drove before running dry (0.0 m) | FAILS 1
+x2_getin_schemes_break	PASS	0	0	1	92	06975a8		
+x2_getin_sledrange_probe	PASS	0	0	1	110	06975a8		
+x2_getin_three_break	FAIL	1	2	1	80	c86974c	fail (exit 1, fails 2)	rechecked: FAIL hint at 77 m reads tractor (Q: get in the lorry) | FAIL then the pickup (tractor)
+x2_haul	PASS	0	0	1	138	06975a8		playtest: script(s) failed to load: http://127.0.0.1:63241/tlx-staff.js?v=10 (net::ERR_CONNECTION_RESET), http://127.0.0.1:63241/tlx-property.js?v=6 (net::ERR_CONNECTION_RESET), http://127.0.0.1:63241/tlx-lights.js?v=14 (net::ERR_CONNECTION_RESET), http://127.0.0.1:63241/tlx-gear.js?v=2 (net::ERR_CO
+x2_haul_activeslope_break	FAIL	1	1	1	156	c86974c	fail (exit 1, fails 1)	rechecked: FAIL uphill 17% with trailer, W held 5 s game: moved 0.1 m (no trailer: 0.1 m)
+x2_haul_hostile_save_beta	PASS	0	0	2	284	06975a8		playtest: script(s) failed to load: http://127.0.0.1:63763/tlx-survival.js?v=1 (net::ERR_CONNECTION_RESET) -> loading the page again | playtest: script(s) failed to load: http://127.0.0.1:63763/tlx-seafish.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:63763/tlx-ferry.js?v=3 (net::ERR_CONNECTI
+x2_haulbreak	FAIL	1	1	1	153	c86974c	pass	rechecked: FAIL haul = true / 5 / []: null
+x2_haulreverse	PASS	0	0	1	90	06975a8		
+x2_haulslope_pad_break	FAIL	1	1	1	157	c86974c	pass	rechecked: FAIL pad LT brakes the rig to a stop (0.3 -> 0.4)
+x2_hitch	PASS	0	0	1	80	06975a8		
+x2_hitch_allrigs_beta	PASS	0	0	1	235	06975a8		
+x2_hitch_plowtruck_break	PASS	0	0	1	43	06975a8		
+x2_hitchbreak	FAIL	1	1	1	109	c86974c	fail (exit 1, fails 1)	rechecked: FAIL ... and the groomer is the live kind (null) with the truck not towing a ghost trailer (live false, mass 95) | playtest: script(s) failed to load: http://127.0.0.1:63411/tlx-survival.js?v=1 (net::ERR_CONNECTION_RESET), http://127.0.0.1:63411/tlx-seafish.js?v=3 (net::ERR_CONNECTION_RES
+x2_hitchpad	FAIL	1	0	0	48	c86974c	fail (exit 1, fails 0)	rechecked: PAGE ERRORS: | EXC TypeError: Cannot read properties of undefined (reading 'replace') | EXC TypeError: Cannot read properties of undefined (reading 'replace')
+x2_hitchround3_break	PASS	0	0	1	90	06975a8		
+x2_hitchround4_break	PASS	0	0	1	146	06975a8		
+x2_loadedslope_touch_break	FAIL	1	4	1	84	c86974c	fail (exit 1, fails 4)	rechecked: FAIL sled strapped on a hitched trailer on a 17% slope, nose downhill | FAIL after reload: rig still hitched, strap LOST, coupler 0.00 | FAIL sled still at its strap spot (lx -0.01, lz -37.10)
+x2_passdoor	PASS	0	0	1	182	06975a8		playtest: script(s) failed to load: http://127.0.0.1:51682/tlx-cars.js?v=7 (net::ERR_CONNECTION_RESET), http://127.0.0.1:51682/tlx-traffic.js?v=13 (net::ERR_CONNECTION_RESET), http://127.0.0.1:51682/tlx-rig.js?v=7 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_pickup	PASS	0	0	1	200	06975a8		
+x2_pickup_midmount_reload_break	PASS	0	0	2	110	06975a8		
+x2_pickupbreak	FAIL	1	1	2	120	c86974c	fail (exit 1, fails 1)	rechecked: FAIL empty tank: no drive (10.8 m/s) | playtest: script(s) failed to load: http://127.0.0.1:64130/tlx-reelscenes.js?v=5 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_pickupfuel_break	PASS	0	0	2	110	06975a8		
+x2_pickuplight_break	PASS	0	0	2	141	06975a8		
+x2_pickupspots_break	PASS	0	0	2	97	06975a8		
+x2_pickupswap	PASS	0	0	2	75	06975a8		
+x2_pump_twomachines_beta	PASS	0	0	1	43	06975a8		
+x2_pumpfill_foot_beta	PASS	0	0	1	81	06975a8		
+x2_pumpfoot	PASS	0	0	1	190	06975a8		
+x2_records_sea_edge_beta	PASS	0	0	1	174	06975a8		playtest: script(s) failed to load: http://127.0.0.1:54544/tlx-boats.js?v=15 (net::ERR_CONNECTION_RESET), http://127.0.0.1:54544/tlx-seafish.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:54544/tlx-ferry.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:54544/tlx-survival.js?v=1 (net::ERR_C
+x2_records_sound	PASS	0	0	1	171	06975a8		
+x2_records_water	LOAD	0	0	1	368	c86974c		rechecked clean; failed twice at 06975a8: playtest: script(s) failed to load: http://127.0.0.1:53515/tlx-post.js?v=1 (net::ERR_CONNECTION_RESET), http://127.0.0.1:53515/tlx-rig.js?v=7 (net::ERR_CONNECTION_RESET), http://127.0.0.1:53515/tlx-plow.js?v=48 (net::ERR_CONNECTION_RESET), http://127.0.0.1:5
+x2_repairbreak	FAIL	1	1	1	107	c86974c	fail (exit 1, fails 1)	rechecked: FAIL D: triple click on one row charges once: paid $810 (want 800)
+x2_repairdeck	PASS	0	0	1	41	06975a8		
+x2_repairhitched	PASS	0	0	1	38	06975a8		
+x2_revsilent	PASS	0	0	1	72	06975a8		
+x2_revsilent_probe	PASS	0	0	1	74	06975a8		
+x2_rigstrap	PASS	0	0	1	95	06975a8		
+x2_rigstrap_ui	PASS	0	0	1	49	06975a8		
+x2_schoolstrap	PASS	0	0	1	61	06975a8		
+x2_schoolstrap_break	FAIL	1	3	1	34	c86974c	fail (exit 1, fails 3)	rechecked: FAIL course started | FAIL school sled stands at the yard start, not glued to the trailer (8.1 m from start, 0.7 m from trailer) | FAIL school sled can move (moved 0.0 m)
+x2_schoolstrap_break2	FAIL	1	1	1	52	c86974c	fail (exit 1, fails 1)	rechecked: FAIL freight app card tells the player why start is blocked
+x2_sellerdoors	PASS	0	0	1	119	06975a8		
+x2_sellerdoors_break	FAIL	1	1	1	20	c86974c	fail (exit 2, fails 2)	rechecked: FAIL all test trucks removed again (null left)
+x2_shopuse	FAIL	1	4	1	43	c86974c	absent	rechecked: FAIL F: the USE pill wears STRAP (null) | FAIL F: the hint names the pill, no key ("Nordkinn Fisk & Friluft, tackle and outdoor clothing · tap SHOP") | FAIL F: a tap on USE straps the sled, the shop stays shut
+x2_shopuse_buyer_break_beta	PASS	0	0	1	59	06975a8		
+x2_standstart	PASS	0	0	1	71	06975a8		
+x2_standstart_probe	PASS	0	0	1	106	06975a8		playtest: script(s) failed to load: http://127.0.0.1:60798/tlx-survival.js?v=1 (net::ERR_CONNECTION_RESET), http://127.0.0.1:60798/tlx-rig.js?v=7 (net::ERR_CONNECTION_RESET), http://127.0.0.1:60798/tlx-convoy.js?v=5 (net::ERR_CONNECTION_RESET), http://127.0.0.1:60798/tlx-roads.js?v=22 (net::ERR_CONN
+x2_strapped_hit_beta	PASS	0	0	1	66	06975a8		
+x2_swap_fuel_probe	PASS	0	0	1	38	06975a8		
+x2_swap_twotrucks_beta	PASS	0	0	2	87	c86974c		playtest: script(s) failed to load: http://127.0.0.1:50274/tlx-trails.js?v=8 (net::ERR_SOCKET_NOT_CONNECTED) -> loading the page again
+x2_swapreload_break	PASS	0	0	2	129	c86974c		
+x2_tabletx	PASS	0	0	1	32	c86974c		
+x2_tow	PASS	0	0	1	118	c86974c		
+x2_tow_drive_strap_beta	PASS	0	0	1	93	c86974c		
+x2_tow_strap_curve_road_beta	PASS	0	0	1	118	c86974c		
+x2_tow_strap_night_road_beta	PASS	0	0	1	93	c86974c		
+x2_towbreak	PASS	0	0	1	60	c86974c		playtest: script(s) failed to load: http://127.0.0.1:52365/tlx-seafish.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:52365/tlx-ferry.js?v=3 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_trailer_rock_probe	PASS	0	0	1	83	c86974c		
+x2_trailer_swap_reload_beta	PASS	0	0	1	32	c86974c		
+x2_trailerhit	PASS	0	0	1	130	c86974c		
+x2_trailerhit_break	PASS	0	0	1	70	c86974c		
+x2_trailerhit_hostile	PASS	0	0	1	136	c86974c		playtest: script(s) failed to load: http://127.0.0.1:53589/tlx-plow.js?v=48 (net::ERR_SOCKET_NOT_CONNECTED), http://127.0.0.1:53589/tlx-police.js?v=4 (net::ERR_CONNECTION_RESET) -> loading the page again | playtest: script(s) failed to load: http://127.0.0.1:53589/tlx-cars.js?v=7 (net::ERR_CONNECTIO
+x2_truckpump_dismount_probe	PASS	0	0	1	69	c86974c		
+x2_truckpump_q_probe	PASS	0	0	1	83	c86974c		playtest: script(s) failed to load: http://127.0.0.1:53932/tlx-semis.js?v=1 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_truckpump_q_probe2	PASS	0	0	1	109	c86974c		
+x2_truckpump_q_probe3	PASS	0	0	1	157	c86974c		playtest: script(s) failed to load: http://127.0.0.1:54700/tlx-gramk-a.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:54700/tlx-gramk-b.js?v=3 (net::ERR_CONNECTION_RESET), http://127.0.0.1:54700/tlx-gramk-c.js?v=5 (net::ERR_CONNECTION_RESET), http://127.0.0.1:54700/tlx-gramk-d.js?v=3 (net::ERR
+x2_truckpump_swap_beta	PASS	0	0	1	119	c86974c		
+x2_use	PASS	0	0	1	43	c86974c		
+x2_usebreak	PASS	0	0	1	80	c86974c		
+x2_vehheld	PASS	0	0	1	35	c86974c		
+x2_vehheld_break	PASS	0	0	1	100	c86974c		playtest: script(s) failed to load: http://127.0.0.1:56164/tlx-camera.js?v=2 (net::ERR_CONNECTION_RESET) -> loading the page again
+x2_vehmkt	PASS	0	0	1	69	c86974c		
+x2_vehmkt_doorq_break	PASS	0	0	1	39	c86974c		
+x2_vehmkt_hint_break	PASS	0	0	1	56	c86974c		
+x2_vehmktbreak	LOAD	0	0	1	29	c86974c		beside the others: exit 1, fails 1: FAIL D: held pickup survives a reload
+x2_vehmktyards	FAIL	1	1	1	28	c86974c	fail (exit 1, fails 1)	rechecked: FAIL relay haul onspot: 10.0 m from seller, 6.5 m from rider, water false, sea false, obstacle false
+x2_vehreverse	PASS	0	0	1	87	c86974c		
+x2_vehreverse_break	PASS	0	0	1	226	c86974c		
+x2_winchboulder_break	PASS	0	0	1	48	c86974c		
+x2_winchedge_break	PASS	0	0	1	38	c86974c		
+x2_winchreel_break	FAIL	1	1	1	96	c86974c	fail (exit 1, fails 1)	rechecked: FAIL hand winch burns no fuel
+x2_winchtouch_break	PASS	0	0	1	61	c86974c		
+x2_winchuse_break	PASS	0	0	1	59	c86974c		
+x2_winchweak_break	FAIL	1	1	1	54	c86974c	fail (exit 1, fails 1)	rechecked: FAIL A after uproot no stale UNHOOK (UNHOOK)
