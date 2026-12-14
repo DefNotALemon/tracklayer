@@ -10250,3 +10250,4 @@ dead zone 0.18. Released, it eases back to dead ahead. Off while the tablet or g
 
 ## 2026-10-27 — Settings menu works on a pad
 Settings (title + in-game) is pad-driven: d-pad/left stick moves focus to the nearest control, A presses, left/right steps a slider, B or Menu closes; the pad no longer hops/rides behind it. Title menu: Menu/Start now selects. Focus ring + footer hint added. Navigation logic verified on an isolated copy of the real panel; full game cannot render in the sandbox browser. Script v156.
+- 2026-12-13: demo build gate landed (TL_DEMO): ?demo/window.TL_DEMO runs courier missions only - contract board empty, garage/Bytteboden/tutorial/mod-menu off; x17_demo scenario added. For the itch $5 / Winter Sale $2 cut + free demo file (money loop handles the upload).

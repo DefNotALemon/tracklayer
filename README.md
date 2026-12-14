@@ -2,6 +2,8 @@
 
 A snowmobile courier-survival game that runs in the browser. No build step: `index.html` holds the page and styles, `tracklayer.js` holds the game code, `icefish.js` the ice fishing.
 
+A demo build (the free itch file, or `?demo` on the URL) runs courier missions only: the contract board is empty, there is no garage or Bytteboden, and the tutorial and mod menu are off.
+
 It is set on the Nordkinn peninsula in Finnmark, Norway's far north. You run freight off
 the coastal ferry at Kjøllefjord quay and out across eight kilometres of bare plateau,
 frozen lakes and birch valleys to the villages along the coast — Dyfjord, Mehamn, Gamvik,

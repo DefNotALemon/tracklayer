@@ -106,7 +106,7 @@ export async function boot({ width = 1280, height = 720, dsf = 1, launch: doLaun
   // headless Chrome sees the Mac's real gamepads (a controller left on the desk steered the walker in circles): hide
   // them. A scenario can drive a scripted pad instead: window.__fakePad = { id, mapping: "standard", connected: true,
   // buttons: [{ pressed, value } x17], axes: [0, 0, 0, 0], timestamp } (see padSet()).
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: "navigator.getGamepads = () => window.__fakePad ? [window.__fakePad] : [];" });
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "navigator.getGamepads = () => window.__fakePad ? [window.__fakePad] : [];" + (process.env.TL_DEMO ? " window.TL_DEMO = true;" : "") });
   netFail.length = 0;
   await send("Page.navigate", { url: URL });
   await launch(doLaunch, { fresh: true });

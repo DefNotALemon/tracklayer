@@ -1,6 +1,9 @@
 // Tracklayer — game code. Loaded by index.html after three.js.
 (() => {
 "use strict";
+// Demo build gate: the free itch demo file sets window.TL_DEMO; ?demo on the URL also works.
+// Demo = courier missions only: contract board empty, no garage/Bytteboden, tutorial + mod menu off.
+const TL_DEMO = (typeof window !== "undefined" && window.TL_DEMO === true) || /[?&]demo\b/.test(location.search);
 /* a script that did not arrive (beta 0442 #2; the listener and the count are index.html's first script): with one
    missing and a try left, the page is being loaded again and this file does nothing at all: no world, no save read,
    and a crossing's note (CROSS.KEY) is left for the page that comes up whole. LOADMISS is what is still missing
@@ -8315,6 +8318,7 @@ function makeJobs(from) {
 }
 function makeContracts(from) {
   if (!RG.build.boards) { GS.contracts = []; return; }
+  if (TL_DEMO) { GS.contracts = []; return; }
   const lvl = GS.delivered, cabins = SITES.filter(s => s.type === "cabin" && siteOpen(s)).sort(() => Math.random() - 0.5), relay0 = SITES.find(s => s.type === "relay"), relay = siteOpen(relay0) ? relay0 : null;
   const C = [];
   // grooming: drag a groomer down the line to a cabin and leave it set hard (not once the snow's going to slush)
@@ -8417,6 +8421,7 @@ const tourMul = a => a < 0.15 ? 0.35 : 0.45 + 0.9 * clamp(a / 0.8, 0, 1);       
 const TOUR_PAX = ["a couple from Osaka", "three students from Tromsø", "a family from Hamburg", "two photographers from Madrid", "a honeymoon couple from Leeds", "four retirees from Ohio", "a film crew of two from Oslo"];
 // keep the board's tour offers in step with the sky: posted while an aurora is up, gone when it fades
 function tourSync() {
+  if (TL_DEMO) return false;
   if (!GS.contracts || !RG.build.views) return false;   // no lookouts in this land, no tours (16.1b2b2: they were offered to the Nordkinn's cairns from the proving ground's landing)
   const has = GS.contracts.some(c => c.tour);
   if (!GS.tour && AUR.v > 0.38 && !has) {
@@ -8474,6 +8479,7 @@ function rigNeed(id) {
 }
 // rank-up text: what the rank opens, plus what you still need for it on the machine you ride now
 function rankOpens(r) {
+  if (TL_DEMO) return "";
   const rig = r.at === RANKS[1].at ? "groomer" : r.at === RANKS[2].at ? "trailer" : null;
   if (!rig) return r.opens || "";
   // the RANKS text carries a generic "you'll want …" nag; drop it always, then say what's still missing (if anything)
@@ -11435,7 +11441,7 @@ function gameKey(e) {
   if (e.code === "KeyX") { if (!TABLET.open) footAssess(); return; }   /* behind the tablet "size it up" rests too, on keyboard, pad and touch: its answer is a line the tablet covers, and at a strap it changed the line to double or back unseen. Q stays live on purpose: getting on with the tablet in hand is plain to see and the tablet rides along */
   if (e.code === "KeyE" && FOOT.on && !GS.garageOpen) { if (!footUse() && FISH && FISH.ctx()) return; if (TABLET.open) return; footAction(); return; }   /* a thing in hand's reach (footUse: a strap, a coupler, a hook, a car to dig) comes before the tackle shop's or the fish buyer's 6 m ring: the hint named the strap and E opened the shop (beta 0420 #2) */   /* behind the tablet the use control rests (it used to unhook the winch or start digging unseen) */
   if (e.code === "KeyE") { if (!e.repeat && !rideUseTry() && !fishUse() && !(VEH.cur && VEH.cur.use && VEH.cur.use())) horn(); return; }   // E: go fishing / tackle shop / fish buyer when you're stopped at one, the boat's handline over deep water (tlx-seafish.js), the horn otherwise
-  if (e.code === "KeyT") { if (GS.garageOpen) closeGarage(); else if (GS.near === garageSite) openGarage(); else toast(garageSite.x === undefined ? "No garage out here. The nearest is a crossing away, on the Nordkinn." : "The garage is the shed across the road from the quay.", "warn"); }
+  if (e.code === "KeyT" && !TL_DEMO) { if (GS.garageOpen) closeGarage(); else if (GS.near === garageSite) openGarage(); else toast(garageSite.x === undefined ? "No garage out here. The nearest is a crossing away, on the Nordkinn." : "The garage is the shed across the road from the quay.", "warn"); }
   if (e.code === "KeyB") { TABLET.toggle(undefined, "weather"); return; }   // B for barometer: the tablet's Weather app
   if (e.code === "KeyJ") { jobCycle(); return; }                          // J: point the compass at the next job you've taken on (then back to auto)
   if (e.code === "Escape") { if (godOpen) toggleGod(false); else if (GS.garageOpen) closeGarage(); else toggleSettings(); }
@@ -12354,6 +12360,7 @@ function tutSkip() {
   toast(FOOT.on ? "Tutorial skipped. Your sled's right beside you." : "Tutorial skipped.");
 }
 function tutRestart() {
+  if (TL_DEMO) { toast("No tutorial in the demo - just ride."); return; }
   if (!RG.build.town) { toast("Nothing to start over here. The first ride begins at the garage in Kjøllefjord, a crossing away."); return; }
   GS.claims = GS.claims.filter(j => !j.tut); GS.load = GS.load.filter(j => !j.tut);
   TUT.stage = 0; TUT.a = TUT.b = null; TUT.doneT = 0; TUT.key = "";
@@ -12639,7 +12646,7 @@ function renderWorkshop(body) {
   } }]);
   foot("Restoring buys back the performance. It doesn't repaint anything: the wear marks on used machines are there for good. Ice-fishing tackle can't be restored.");
 }
-function openGarage() { TABLET.close(true); if (TUT.stage < 2) { garageTab = "sleds"; if (TUT.stage === 0) { TUT.stage = 1; save(); } } GS.garageOpen = true; $("garage").hidden = false; renderGarage(); }
+function openGarage() { if (TL_DEMO) return; TABLET.close(true); if (TUT.stage < 2) { garageTab = "sleds"; if (TUT.stage === 0) { TUT.stage = 1; save(); } } GS.garageOpen = true; $("garage").hidden = false; renderGarage(); }
 function closeGarage() { GS.garageOpen = false; $("garage").hidden = true; PV.sled = PV.cat = PV.slot = null; applyLoadout(); }
 function buildGarageTabs() {
   [["sleds", "Sleds"], ["engines", "Engines"], ["parts", "Parts"], ["gear", "Rider kit"], ["workshop", "Workshop"]].concat(VEH.tabs.map(t => [t.id, t.name])).forEach(([t, n]) => {
@@ -13072,6 +13079,7 @@ function mktReveal(h) {
 }
 // stopped at a seller's: take away whatever you've paid for there
 function mktCollect(site) {
+  if (TL_DEMO) return;
   if (!GS.mkt || !site) return;
   for (const h of GS.mkt.held.slice()) {
     if (h.state !== "wait" || h.site !== site.id) continue;
@@ -16409,7 +16417,7 @@ function titleItems() {
     ret ? { id: "go", label: "CONTINUE", sub: `${GS.delivered} deliver${GS.delivered === 1 ? "y" : "ies"} · ${fmtCash(GS.cash)} · ${rankOf(GS.delivered).name} · ${sledDef().name}` }
       : { id: "go", label: "RIDE", sub: "Freight's coming off the boat at Kjøllefjord quay" },
     { id: "saves", label: "SAVES", sub: `${SLOT.name(SLOT.idx().cur)} in play · new game, load, copy, save to a file` },
-    { id: "garage", label: "GARAGE", sub: "Nordkinn Skuter & Service" },
+    ...(TL_DEMO ? [] : [{ id: "garage", label: "GARAGE", sub: "Nordkinn Skuter & Service" }]),
     { id: "settings", label: "SETTINGS", sub: "Sled paint, rider kit, sound, camera" },
     { id: "howto", label: "HOW TO PLAY", sub: TC.on ? "Touch, keyboard and gamepad" : "Keyboard, gamepad and touch" },
     { id: "credits", label: "CREDITS", sub: "Who made this" }
@@ -16550,7 +16558,7 @@ function newGame() {
   sarAbort("quiet"); Object.assign(SAR, { duty: false, rep: 10, miss: 0, n: 0, lost: 0, ign: 0 });
   GS.hour = 9.6; CAL.off = 0; CAL.lastDay = null; WX.seed = (Math.random() * 2 ** 31) | 0; WX.fc = null; WX.force = null;                 // a new game starts at 09:36 on 1 November
   try { localStorage.removeItem("tracklayer.save.v1"); } catch (e) { }
-  TUT.stage = 0; TUT.a = TUT.b = null; TUT.doneT = 0; TUT.key = "";       // a new game gets the first-ride tutorial
+  TUT.stage = TL_DEMO ? 99 : 0; TUT.a = TUT.b = null; TUT.doneT = 0; TUT.key = "";       // a new game gets the first-ride tutorial (the demo starts past it)
   tutHold();
   restat(); GS.fuel = GS.cap; applySettings(); save();
 }
@@ -20848,6 +20856,7 @@ function modBack() {
   toggleGod(false);
 }
 function toggleGod(force) {
+  if (TL_DEMO && force === undefined) return;
   const want = force !== undefined ? !!force : !godOpen;
   if (want && !godOpen) {
     if (GS.dead) return;
