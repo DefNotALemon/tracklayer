@@ -23,6 +23,17 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-19 — Longer auroras, a gentler cold (chat ask, G4-style) — bd24e7d5
+
+Lemon in chat: the auroras need to be longer, he had never reached a sightseeing spot on time, and the cold keeps
+getting to him. `AUR.level` (tracklayer.js): burst cycle slowed from 2.0/4.7 rad/h to 0.4/1.0 with a smoothstep crest
+and a 4 h blend into the next night before noon (the old jump at 12:00 cut displays short). Measured over 40 nights
+(aurora_long.mjs): median above the tour line 8.3 game h (was 1.4), p25 6.6 h = 5.5 real min against a ~4.3 min ride
+to the farthest lookout (2.6 km straight). Cold: new `coldEase(warmth)` = 0.5, x0.67 more under 30 warmth, in
+`updGame` and `coldRun` (the card estimate). Stock kit, calm night: 6.7 min to the warning, 11 min to a blackout (was
+4.8). ST.coldMul untouched (cabs and boats swap it). Gate: smoke, x1_save, aurora_long, x16_sky, g2_coldcard, g2_coldrate before the rebase; smoke, aurora_long, w1_townwarm after it (x1_save 19 sections ok, cut by the 600 s limit). Out of town only: the town-warmth rule (757a7be2) still holds warmth in town.
+Not built: tourists' pay still reads the sky on arrival.
+
 ## 2026-12-19 — Sled dealerships, garage rebuilt (Lemon ask, chat, G4-style) — 58b1e992
 Lemon: "rebuild the tracklayer garage system, there should be new sled dealerships and every other snowmobile you buy will come preowned from marketplace. the garage is only for customization and swapping between the list of your sleds. no more long list of all the sleds in the game."
 - `tlx-dealers.js` (TLXDL, x.sys.dealers): two walk-in showrooms (api.intAdd), Nordkinn Motor on Kjøllefjord's high street (Apex 800, Matriarch 850T) and Arktis Elsled in Mehamn (Aurora E). Sleds on plinths (new core `sledShowpiece`: sledCopy + track, stock bars, column, shield, env turned down), price stands, counter; E at a sled or the counter opens the dealer's panel (icefish shop as a store). Delivery gate kept as dealer finance. Wall sign (town) + pylon sign, Map pins.
