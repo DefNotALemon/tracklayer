@@ -15565,19 +15565,23 @@ function rareCatch(s) {
 const TEAM = { q: [], lines: null, bellT: 0, idle: 0 };
 const _tmv = new THREE.Vector3(), _tmv2 = new THREE.Vector3();
 function teamTick(dt, hide) {
-  const sd = sledDef(), on = !!sd.team && santaN() >= 9 && !hide && !SCHOOL.on;
+  // With a truck or boat in hand P is that vehicle, and the sleigh is a parked record (VEH.sled): the team stays
+  // hitched to the sleigh where it stands (still, grazing), never in front of what you're driving. A sleigh up on a
+  // trailer deck or gone from this land leaves them out of sight.
+  const sd = sledDef(), B = VEH.cur ? VEH.sled : P;
+  const on = !!sd.team && santaN() >= 9 && !hide && !SCHOOL.on && !!B && (!VEH.cur || (isFinite(B.y) && B.y - surf(B.x, B.z) < 0.4 && !sledGone()));
   if (!on) { for (const q of TEAM.q) q.g.visible = false; if (TEAM.lines) TEAM.lines.visible = false; return; }
   if (!TEAM.q.length) {
     for (let i = 0; i < 9; i++) TEAM.q.push(quadMake("reindeer", i === 8 ? "rudolph" : "harness"));
     TEAM.lines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x2a1a10 }));
     TEAM.lines.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(15 * 6), 3)); TEAM.lines.frustumCulled = false; scene.add(TEAM.lines);
   }
-  const spd = Math.hypot(P.vx, P.vz), fwdV = P.vx * Math.sin(P.yaw) + P.vz * Math.cos(P.yaw), k = clamp(P.yr / Math.max(spd, 3), -0.08, 0.08), fly = sstep(20, 30, spd);
+  const parked = B !== P, spd = parked ? 0 : Math.hypot(P.vx, P.vz), fwdV = parked ? 0 : P.vx * Math.sin(P.yaw) + P.vz * Math.cos(P.yaw), k = parked ? 0 : clamp((P.yr || 0) / Math.max(spd, 3), -0.08, 0.08), fly = sstep(20, 30, spd);
   TEAM.idle = spd < 0.3 ? TEAM.idle + dt : 0;
   const cx = camera.position.x, cz = camera.position.z, pos = TEAM.lines.geometry.attributes.position.array, chest = [];
   for (let i = 0; i < 9; i++) {
-    const row = i === 8 ? 4 : i >> 1, side = i === 8 ? 0 : (i & 1 ? -1 : 1), d = 3.4 + row * 2.3, a = P.yaw + k * d, h = P.yaw + k * d * 0.5, q = TEAM.q[i];
-    q.x = P.x + Math.sin(h) * d + Math.cos(a) * side * 0.62; q.z = P.z + Math.cos(h) * d - Math.sin(a) * side * 0.62; q.yaw = a; q.v = fwdV;
+    const row = i === 8 ? 4 : i >> 1, side = i === 8 ? 0 : (i & 1 ? -1 : 1), d = 3.4 + row * 2.3, a = B.yaw + k * d, h = B.yaw + k * d * 0.5, q = TEAM.q[i];
+    q.x = B.x + Math.sin(h) * d + Math.cos(a) * side * 0.62; q.z = B.z + Math.cos(h) * d - Math.sin(a) * side * 0.62; q.yaw = a; q.v = fwdV;
     q.graze += ((TEAM.idle > 4 && (i % 3) !== 1 ? 1 : 0) - q.graze) * Math.min(1, dt);
     q.g.visible = true; wildPlace(q, dt, cx, cz, false, fly * (0.4 + row * 0.35));
     q.g.updateMatrixWorld(); chest.push(q.g.localToWorld(new THREE.Vector3(0, 0.98, 0.3)));

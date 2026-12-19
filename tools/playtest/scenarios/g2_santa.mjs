@@ -31,7 +31,7 @@ for (let i = 0; i < 30; i++) await ev(`__step(0, 0.05, 1)`); await sleep(200); a
 await ev(`__mk("reindeer", "harness"); true`); for (let i = 0; i < 30; i++) await ev(`__step(0, 0.05, 0)`); await sleep(200); await shot("harness_reindeer");
 await ev(`__mk("moose"); __rig.ant.visible = true; true`); await sideCam(`[__rig.x, __rig.g.position.y + 1.2, __rig.z]`, 5.5, 0.6, 2.2);
 for (let i = 0; i < 20; i++) await ev(`__step(0, 0.05, 0)`); await sleep(200); await shot("moose_bull");
-await ev(`__rig.g.visible = false; window.__rig = null; true`); await camOff();
+await camOff(); await ev(`__rig.g.visible = false; window.__rig = null; true`);   // camera hook off first: it reads __rig every frame
 
 // ---- Bytteboden: a rare listing ----
 const L = await ev(`(() => { let l = null; for (let i = 0; i < 200 && !l; i++) { const t = mktMake(CAL.abs()); if (t && t.cat === "rare") l = t; } if (!l) { l = mktMake(CAL.abs()); Object.assign(l, { cat: "rare", item: "santa" }); } GS.mkt.list.push(l); return JSON.stringify({ id: l.id, cat: l.cat, ask: l.ask, lemon: l.lemon, site: l.site, info: mktInfo(l) }); })()`);
