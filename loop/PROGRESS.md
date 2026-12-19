@@ -23,6 +23,15 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-19 — Sled dealerships, garage rebuilt (Lemon ask, chat, G4-style) — 58b1e992
+Lemon: "rebuild the tracklayer garage system, there should be new sled dealerships and every other snowmobile you buy will come preowned from marketplace. the garage is only for customization and swapping between the list of your sleds. no more long list of all the sleds in the game."
+- `tlx-dealers.js` (TLXDL, x.sys.dealers): two walk-in showrooms (api.intAdd), Nordkinn Motor on Kjøllefjord's high street (Apex 800, Matriarch 850T) and Arktis Elsled in Mehamn (Aurora E). Sleds on plinths (new core `sledShowpiece`: sledCopy + track, stock bars, column, shield, env turned down), price stands, counter; E at a sled or the counter opens the dealer's panel (icefish shop as a store). Delivery gate kept as dealer finance. Wall sign (town) + pylon sign, Map pins.
+- Garage: Sleds tab is now "My sleds", owned sleds only, tap to ride; Bytteboden-paid sleds still at the seller listed. `buySled` only swaps; `ownSled(id, opt)` is the one way in (dealer, Bytteboden, scenarios).
+- Bytteboden: sled weight 1.5 -> 2.6, `mktSledFloor` keeps 2+ visible used sleds and one a step up from your tier.
+- Text: genWhy/sledSource, sledReadyMsg only for dealer sleds, garageLine, README.
+- Test `x20_dealers.mjs` (A-G); x1_save ids gain "dealers"; g2_groomer_gate, g2_rig_wording, x2_rigstrap_ui use ownSled.
+- Gate: smoke, x1_save, x20_dealers green after the rebase; x10_store, x2_rigstrap_ui, mod_menu, x2_vehmkt, x3_usedcap, g2_santa green before it. x16_proving not run to the end: the RAM guard (reaper, <12 GB free with four Tracklayer sessions running) killed it three times.
+
 ## 2026-12-19 11:20 — Auto graphics stays sharp (chat ask) — 324070db
 
 Lemon: "the auto graphics let the game get real fuzzy ... it needs to be sharper" for everyone. The governor used to drop
