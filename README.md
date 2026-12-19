@@ -151,14 +151,22 @@ claim it, and it loads when you stop at its **P**. Your first six deliveries are
 up at the quay. After that the work comes to you: every drop-off posts parcels from wherever you
 are, mostly short hops to places within a few kilometres plus a long haul or two across the map.
 Pings on the dash (with a banner when the tablet's down) tell you when something comes up.
-The garage (**T**) sells nine sleds, 1970 to 2029. Each newer one needs a number of deliveries and its
-price; a locked sled's card says both (and how many you've made), plus how many shop parts it opens up.
-The delivery that opens a sled says so in a toast: its price (and your cash if you're short), how much more power
-it has than the sled you ride, how many parts it opens and any work only it can do.
+**Getting sleds.** There are nine sleds, 1970 to 2029, and the garage (**T**) sells none of them: it is where you
+customise the sled you ride (Engines, Parts, Paint, Rider kit, Workshop) and swap between the sleds you own (its
+**My sleds** tab lists only those; tap one to ride it, your parts move over). New sleds come from two dealerships,
+each a walk-in showroom with its sleds on plinths, a price stand by each and the sales counter at the back (walk up
+to a sled or the counter and press the use control): **Nordkinn Motor** on Kjøllefjord's high street sells the
+Apex 800 and the Matriarch 850T, and **Arktis Elsled** in Mehamn sells the battery Aurora E. Both are pinned on the
+Map app. A new sled still needs its number of deliveries (the dealer's finance checks your record) and comes at full
+condition; it is handed over where your sled stands, and the one you rode goes back to the garage's list. Every
+older model (Woodsman to Trekker) only comes used, from private sellers on **Bytteboden**, which always keeps a used
+sled or two on the board, one of them a step up from what you ride. The delivery that lets a dealer sell you a
+sled says so in a toast: its price (and your cash if you're short), how much more power it has than the sled you
+ride, how many parts it opens and any work only it can do.
 Messages (toasts) stay up 4.2 s, up to four at once (three on touch screens); a burst never pushes one off before
 3.4 s, so the "Delivered … +$" line stays readable when a milestone delivery fires five at once (later ones wait their
 turn), and the same line twice in a row shows once.
-Parts the shop won't fit yet are marked with the sled they need (**Woodsman+**, **Ranger+**, …).
+Parts the shop won't fit yet are marked with the sled they need (**Woodsman+**, **Ranger+**, …), and say where that sled comes from.
 The Sprint 580 SX is the trail racer: its tall gearing pulls a quarter harder once the snow underneath is packed
 (groomed trails, your own tracks, plowed ground) or lake ice, which makes it the quickest sled there until the Apex.
 In fresh powder it ploughs and the Summit floats past it. The garage card says so.
@@ -525,7 +533,7 @@ peninsula. They're tame: ride or walk right up to one and it's found, and it tro
 the garage. You hear their sleigh bells from a couple of hundred metres, louder as you close in, and
 once the sleigh's yours the Jobs app (and compass) points at where the nearest one was last seen.
 The ninth, **Rudolph**, only shows up once you've found the other eight: look for a red glow on the
-highest ground. With all nine, pick it in the garage (Sleds): the team runs in harness in front of
+highest ground. With all nine, pick it in the garage (My sleds): the team runs in harness in front of
 you, Rudolph in the lead. It's the strongest pull on the peninsula, floats over powder, burns no
 fuel and makes no engine noise, just bells. Get it going fast enough and the team leaves the snow.
 

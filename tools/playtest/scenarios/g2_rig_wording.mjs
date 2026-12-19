@@ -17,7 +17,7 @@ await ev(`GS.delivered = 3; GS.cash = 500; true`);
 console.log(await read("3 deliveries, Frontier, nothing bought"));
 await ev(`GS.delivered = 5; GS.cash = 500; GS.lic.freight = true; true`);
 console.log(await read("5 deliveries, Frontier"));
-await ev(`GS.delivered = 5; GS.cash = 9000; buySled("woodsman"); true`); await sleep(200);
+await ev(`GS.delivered = 5; GS.cash = 9000; ownSled("woodsman"); true`); await sleep(200);
 console.log(await read("5 deliveries, Woodsman, no receiver"));
 await ev(`fitPart("recv", "ball"); true`); await sleep(200);
 console.log(await read("Woodsman + receiver"));

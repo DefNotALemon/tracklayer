@@ -50,7 +50,7 @@ await ev(`closeGarage(); true`);
 await ev(`GS.own.parts.hitch = "none"; true`); await waitGame(0.6); await besideDeck(); await waitGame(0.8);
 await tap("KeyE"); await waitGame(0.6); s = await ST(); ok(!!s.strap, `re-strapped (${!!s.strap})`);
 const other = await J(`SLEDS.map(x => x.id).find(id => !GS.own.sleds.includes(id) && !SLEDS.find(q=>q.id===id).rare)`);
-await ev(`GS.cash = 900000; garageTab = "sleds"; openGarage(); buySled(${JSON.stringify(other)}); closeGarage(); true`); await waitGame(1.2);
+await ev(`GS.cash = 900000; garageTab = "sleds"; openGarage(); ownSled(${JSON.stringify(other)}); closeGarage(); true`); await waitGame(1.2);
 s = await ST(); const sn = await J(`({ sled: GS.own.sled, strap: !!TLXV.haul().strap, cur: TLX.state("vehicles").cur })`);
 console.log("toasts", JSON.stringify((await toasts()).slice(-3)));
 ok(!s.nan, `bought ${other} while strapped: finite; sled ${sn.sled}, strap ${sn.strap}, cur ${sn.cur}`);

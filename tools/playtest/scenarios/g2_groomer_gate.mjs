@@ -22,7 +22,7 @@ console.log("WOODSMAN CARD:\n" + await ev(`(() => { const r = [...document.query
 
 // Step 4: delivered=4, cash=600 — buy the Woodsman, then the groomer+receiver, then recheck the crew board.
 await ev(`GS.delivered = 4; GS.cash = 5000; true`);
-await ev(`buySled("woodsman"); true`);
+await ev(`ownSled("woodsman"); true`);
 console.log("OWN SLED AFTER BUY ATTEMPT: " + await ev(`GS.own.sled`));
 await sleep(300); await shot("04_garage_sleds_at_4");
 await done();

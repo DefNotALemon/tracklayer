@@ -3127,7 +3127,7 @@ sledBody.add(barPivot); barPivot.position.set(0, 1.5, 0.34);
 }
 {
   const KB = TLXL.sled.bars(SKCTX);
-  TLXL.build(KB.main, barPivot);
+  TLXL.build(KB.main, barPivot); V.barMain = barPivot.children.slice();   // the stock bars alone (a showroom copy takes these: sledShowpiece)
   V.grip = []; V.guards = [];
   for (const s of [-1, 1]) V.grip.push(new THREE.Vector3(s * 0.355, 0.045, -0.035));
   for (const gi of KB.guards) { const g = new THREE.Group(); barPivot.add(g); TLXL.build(gi, g); V.guards.push(g); }
@@ -8562,10 +8562,10 @@ function bumpDelivered() {
   const after = rankOf(GS.delivered);
   if (after !== before) { GS.contracts = null; setTimeout(() => toast(`New rank: ${after.name}. ${rankOpens(after)}`, "good"), 2600); }
   // the garage's sled ladder is gated by deliveries: say so the moment one opens, or the player has to go look
-  const s = SLEDS.find(q => q.need > 0 && q.need === GS.delivered && !GS.own.sleds.includes(q.id));
+  const s = SLEDS.find(q => q.need > 0 && q.need === GS.delivered && !GS.own.sleds.includes(q.id) && dealerOf(q.id));   // only a dealer checks your record: used ones sell to anyone
   if (s) setTimeout(() => toast(sledReadyMsg(s), "good"), after !== before ? 5400 : 2600);
 }
-// "The garage will sell you the Woodsman 440 now" + what it's for, against the sled you ride today
+// "Nordkinn Motor will sell you a new Apex 800 now" + what it's for, against the sled you ride today
 function sledReadyMsg(s) {
   const cur = SLEDS.find(q => q.id === GS.own.sled) || SLEDS[0], i = SLEDS.indexOf(s);
   const pwr = Math.round((engineOf(s).pwr / engineOf(cur).pwr - 1) * 100);
@@ -8575,7 +8575,8 @@ function sledReadyMsg(s) {
     i === fellTier() ? "fell freight" : i === fellTier(TONNE_SLED) ? "tonne loads up the fell" : s.plug ? "NILU's clean-air runs" : ""].filter(Boolean);
   const cash = GS.cash >= s.cost ? "" : ` (you have $${Math.floor(GS.cash).toLocaleString("en-US")})`;
   const w = why.length ? " " + why.join(", ").replace(/^./, c => c.toUpperCase()) + "." : "";
-  return `${GS.delivered} deliveries: the garage will sell you the ${s.name} now, $${s.cost.toLocaleString("en-US")}${cash}.${w} T at the garage across from the quay.`;
+  const d = dealerOf(s.id);
+  return `${GS.delivered} deliveries: ${d ? d.name : "the dealer"} will sell you a new ${s.name} now, $${s.cost.toLocaleString("en-US")}${cash}.${w} The showroom's in ${d ? d.town : "town"}, pinned on the Map.`;
 }
 
 function applyUpg() { restat(); }
@@ -12123,7 +12124,7 @@ function genLock(tier) { const s = SLEDS[tier]; return s ? s.name.split(" ")[0] 
 function genWhy(tier) {
   const s = SLEDS[tier]; if (!s) return "";
   const got = GS.own.sleds.some(id => SLEDS.findIndex(x => x.id === id) >= tier);
-  return got ? `Fits the ${s.name} and newer: switch sleds on the Sleds tab` : `Fits the ${s.name} and newer (${s.need} deliveries, $${s.cost})`;
+  return got ? `Fits the ${s.name} and newer: switch sleds on the My sleds tab` : `Fits the ${s.name} and newer (${sledSource(s)})`;
 }
 { const _bt = performance.now(); buildMachines(); V.buildMs = Math.round(performance.now() - _bt); }
 const partDef = (cat, id) => PARTS[cat].options.find(o => o.id === id) || PARTS[cat].options[0];
@@ -12452,19 +12453,41 @@ function tutTick(dt) {
   tutCard(dt);
 }
 
-/* ---------------- the garage ---------------- */
+/* ---------------- the garage ----------------
+   The garage no longer sells sleds (Lemon, 19 Dec 2026): it customises the one you ride (engines, parts, paint, kit,
+   the workshop) and swaps between the sleds you own (the "My sleds" tab). A sled comes into your hands two ways:
+   new from a dealership (tlx-dealers.js: Nordkinn Motor in Kjøllefjord, Arktis Elsled out in a village; only current
+   models, each still wanting its delivery count), or used from Bytteboden (every older model only comes that way).
+   Both go through ownSled(). */
 let garageTab = "sleds";
 function canBuySled(s) { return GS.delivered >= s.need; }
+// who sells this sled new (tlx-dealers.js), or null: older models only come used, on Bytteboden
+const dealerOf = id => (window.TLXDL && TLXDL.dealerOf(id)) || null;
+// where to get a sled you don't own, in a few words
+function sledSource(s) {
+  if (s.rare) return "one turns up on Bytteboden now and then";
+  const d = dealerOf(s.id);
+  return d ? `new at ${d.name} in ${d.town} (${s.need} deliveries, ${fmtCash(s.cost)}), or used on Bytteboden` : "used on Bytteboden (the tablet): nobody sells them new any more";
+}
+// a sled comes into your hands (a dealer's new one, a used one off Bytteboden, the mod menu). opt: cond + wear for a
+// used one (none = factory fresh), ride: false to leave it in the garage's list without swapping to it
+function ownSled(id, opt = {}) {
+  const s = SLEDS.find(x => x.id === id); if (!s) return false;
+  const o = GS.own; o.cond = o.cond || {}; o.wear = o.wear || {};
+  if (!o.sleds.includes(id)) o.sleds.push(id);
+  const k = "sled:" + id;
+  if (opt.cond !== undefined) { o.cond[k] = opt.cond; if (opt.wear) o.wear[k] = opt.wear; else delete o.wear[k]; }
+  else if (opt.fresh) { delete o.cond[k]; delete o.wear[k]; }
+  if (opt.ride !== false) { o.sled = id; checkBoost(); restat(); applySettings(); }
+  applyLoadout(); if (GS.garageOpen) renderGarage(); save();
+  return true;
+}
+// the garage's My sleds tab: ride one you own (it rolls out of the bay; your parts move over)
 function buySled(id) {
   const s = SLEDS.find(x => x.id === id); if (!s) return;
-  if (s.rare && !GS.own.sleds.includes(id)) { toast(`The ${s.name} isn't for sale here. One turns up on Bytteboden now and then.`, "warn"); return; }
+  if (!GS.own.sleds.includes(id)) { toast(`The garage doesn't sell sleds. The ${s.name}: ${sledSource(s)}.`, "warn"); return; }
   if (s.team && santaN() < 9) { toast(`The ${s.name} won't go anywhere without its team: ${santaN()}/9 reindeer found. They're loose round the peninsula in red harness and gold bells. Listen for sleigh bells.`, "warn"); return; }
-  if (GS.own.sleds.includes(id)) { GS.own.sled = id; checkBoost(); restat(); if (TUT.stage === 1) { tutCollect(); return; } toast(`Rolled the ${s.name} out of the bay.`); renderGarage(); save(); return; }
-  if (!canBuySled(s)) { toast(`${s.name} is for proven couriers — ${s.need} deliveries.`, "warn"); return; }
-  if (GS.cash < s.cost) { toast(`${s.name} is $${s.cost}. You have $${GS.cash}.`, "warn"); return; }
-  GS.cash -= s.cost; GS.own.sleds.push(id); GS.own.sled = id; checkBoost(); restat();
-  applySettings();
-  toast(`Bought the ${s.name}. Your parts move over with it.`, "good"); renderGarage(); save();
+  GS.own.sled = id; checkBoost(); restat(); applySettings(); if (TUT.stage === 1) { tutCollect(); return; } toast(`Rolled the ${s.name} out of the bay. Your parts move over with it.`); renderGarage(); save();
 }
 function fitPart(cat, id) {
   const o = partDef(cat, id), tierOK = sledTier() >= o.tier;
@@ -12536,26 +12559,24 @@ function renderGarage() {
       const s0 = sledDef(), b = row(`Your first sled: ${s0.name}`, `On the house. Full tank, parked out front once you sign for it.\n${s0.blurb}`, "Collect", "", () => tutCollect(), "FREE");
       b.classList.add("tutRow"); setTimeout(() => { if (b.isConnected && !TC.on) b.focus({ preventScroll: true }); }, 0);
     }
-    SLEDS.forEach(s => {
-      if (s.rare && !GS.own.sleds.includes(s.id)) return;                  // Santa's Sled: only listed once it's yours
+    // only the sleds you own: tap one to ride it. Nothing for sale here.
+    SLEDS.filter(s => GS.own.sleds.includes(s.id)).forEach(s => {
       if (TUT.stage === 1 && s.id === GS.own.sled) return;                 // tutorial: the starter is the Collect row above
-      const short = s.team && santaN() < 9;
-      const owned = GS.own.sleds.includes(s.id), on = GS.own.sled === s.id, locked = !owned && !canBuySled(s);
-      const spec = `${s.year} · ${Math.round(engineOf(s).pwr * 100)}% power${engineOf(s).stock ? "" : " (swapped)"} · ${s.fuel} L · ${s.drag < 1 ? "floats" : "ploughs"} in powder`;
-      const opens = PART_ORDER.reduce((n, c) => n + PARTS[c].options.filter(o => o.tier === SLEDS.indexOf(s) && o.cost).length, 0);
-      // work only this class of machine is insured for (fell freight from the Apex up); said on the card that first opens it
-      const work = SLEDS.indexOf(s) === fellTier() ? "takes fell freight (half-tonne flatbed loads up the fell, the best-paid work on the board)"
-        : SLEDS.indexOf(s) === fellTier(TONNE_SLED) ? "pulls tonne loads up the fell (a whole flatbed in one piece, nothing else is rated for it; about twice a fell load's pay)"
-        : s.plug ? "takes NILU's clean-air runs (instruments to the far end of the peninsula; zero exhaust, so nothing else gets near the stations)" : "";
-      const opn = [opens ? `opens ${opens} more parts in the shop` : "", work].filter(Boolean).join(" · ");
-      const ask = locked ? `\n<span style="color:#e6c36a">$${s.cost} once you've made ${s.need} deliveries</span> (you have ${GS.delivered})${opn ? ` · ${opn}` : ""}`
-        : !owned && opn ? `\n${opn[0].toUpperCase() + opn.slice(1)}` : "";
+      const short = s.team && santaN() < 9, on = GS.own.sled === s.id, c = condOf("sled:" + s.id);
+      const spec = `${s.year} · ${Math.round(engineOf(s).pwr * 100)}% power${engineOf(s).stock ? "" : " (swapped)"} · ${s.fuel} L · ${s.drag < 1 ? "floats" : "ploughs"} in powder${c < 0.995 ? ` · ${Math.round(c * 100)}% condition` : ""}`;
       const perk = (s.perk ? `\n<span style="color:#9fd8a8">${s.perk}</span>` : "") + (short ? `\n<span style="color:#e6c36a">In the bay, but it won't go without its team: ${santaN()}/9 reindeer found. They're loose round the peninsula in red harness and gold bells, and the last one has a red nose. Listen for sleigh bells.</span>` : "");
-      tryOn(row(s.name, `${spec}${ask}${perk}\n${s.blurb}\n${s.era}`, on ? "Riding" : short ? `${santaN()}/9 reindeer` : owned ? "Owned" : locked ? `${s.need} deliveries` : "$" + s.cost,
-        on ? "on" : locked || short ? "locked" : "", () => buySled(s.id), s.year), { sled: s.id });
+      tryOn(row(s.name, `${spec}${perk}\n${s.blurb}`, on ? "Riding" : short ? `${santaN()}/9 reindeer` : "Ride this",
+        on ? "on" : short ? "locked" : "", () => buySled(s.id), s.year), { sled: s.id });
     });
-    const note = document.createElement("div"); note.className = "bfoot";
-    note.innerHTML = "Every part you own moves to whatever you ride. Deliveries unlock the newer generations.";
+    // paid for on Bytteboden and still in the seller's shed
+    const held = GS.mkt ? GS.mkt.held.filter(h => h.cat === "sled" || h.cat === "rare") : [];
+    if (held.length) {
+      const h0 = document.createElement("div"); h0.className = "bsec"; h0.textContent = "Bought on Bytteboden"; body.appendChild(h0);
+      for (const h of held) { const site = SITES.find(q => q.id === h.site); row(h.name, `${h.insp ? Math.round(h.cond * 100) + "%" : Math.round(h.adv * 100) + "%?"} condition · paid ${fmtCash(h.paid)} · ${h.state === "aboard" ? "on your trailer, bring it here" : `in ${h.seller}'s shed in ${shortName(site)}. ${h.cat === "rare" ? "Bring a trailer." : "Ride over and ride it home."}`}`, h.state === "aboard" ? "Aboard" : "Collect", "locked", null, "PAID"); }
+    }
+    const note = document.createElement("div"); note.className = "bfoot"; note.id = "garageSledNote";
+    const ds = window.TLXDL ? TLXDL.list() : [];
+    note.innerHTML = `Tap a sled to ride it: every part you own moves over with it. The garage doesn't sell sleds.${ds.length ? ` New ones: ${ds.map(d => `<b>${tabEsc(d.name)}</b> in ${tabEsc(d.town)} (${d.sleds.map(id => tabEsc(SLEDS.find(q => q.id === id).name)).join(", ")})`).join(" and ")}.` : ""} Every older model only comes used, from private sellers on <b>Bytteboden</b> (the tablet).`;
     body.appendChild(note);
   } else if (garageTab === "engines") {
     renderEngines(body, row, tryOn);
@@ -12658,7 +12679,7 @@ function renderWorkshop(body) {
 function openGarage() { if (TL_DEMO) return; TABLET.close(true); if (TUT.stage < 2) { garageTab = "sleds"; if (TUT.stage === 0) { TUT.stage = 1; save(); } } GS.garageOpen = true; $("garage").hidden = false; renderGarage(); }
 function closeGarage() { GS.garageOpen = false; $("garage").hidden = true; PV.sled = PV.cat = PV.slot = null; applyLoadout(); }
 function buildGarageTabs() {
-  [["sleds", "Sleds"], ["engines", "Engines"], ["parts", "Parts"], ["gear", "Rider kit"], ["workshop", "Workshop"]].concat(VEH.tabs.map(t => [t.id, t.name])).forEach(([t, n]) => {
+  [["sleds", "My sleds"], ["engines", "Engines"], ["parts", "Parts"], ["gear", "Rider kit"], ["workshop", "Workshop"]].concat(VEH.tabs.map(t => [t.id, t.name])).forEach(([t, n]) => {
     const b = document.createElement("button"); b.className = "sbtn st"; b.dataset.t = t; b.textContent = n;
     b.addEventListener("click", () => { garageTab = t; renderGarage(); });
     $("garageTabs").appendChild(b);
@@ -12851,7 +12872,7 @@ function wearSync() {
 const MKT_CATS = [
   { id: "all", name: "All" },
   { id: "engine", name: "Engines", w: 3 },
-  { id: "sled", name: "Sleds", w: 1.5 },
+  { id: "sled", name: "Sleds", w: 2.6 },              // every older sled only comes this way (the garage sells none; dealers sell current models)
   { id: "recv", name: "Hitches", w: 0.8 },
   { id: "trailer", name: "Trailers", w: 1 },
   { id: "groomer", name: "Groomers", w: 0.8 },
@@ -12934,8 +12955,8 @@ function mktPool(cat) {
   return [];
 }
 const mktRound = v => v < 100 ? Math.max(5, Math.round(v)) : round5(v);
-function mktMake(now, age = 0) {
-  const cats = MKT_CATS.filter(c => c.w).map(c => ({ c, pool: mktPool(c.id) })).filter(x => x.pool.length).map(x => ({ w: x.c.w, c: x.c, pool: x.pool }));
+function mktMake(now, age = 0, only = null) {
+  const cats = MKT_CATS.filter(c => c.w && (!only || c.id === only)).map(c => ({ c, pool: mktPool(c.id) })).filter(x => x.pool.length).map(x => ({ w: x.c.w, c: x.c, pool: x.pool }));
   if (!cats.length) return null;
   const pc = wpick(cats), cat = pc.c.id;
   // don't list the same thing twice at once (engines can turn up twice, but rarely)
@@ -12958,6 +12979,7 @@ function mktMake(now, age = 0) {
 function mktReseed(now) {
   GS.mkt.list = GS.mkt.list.filter(l => l.deal && now < l.t0 + l.life);
   while (GS.mkt.list.length < 10) { const l = mktMake(now, Math.random() * 60); if (!l) break; if (now < l.t0 + l.life) GS.mkt.list.push(l); }
+  mktSledFloor(now);
   GS.mkt.next = now + 1 + Math.random() * 4;
 }
 const MKT = { view: null, cat: "all", typing: {}, nagT: 0, tickT: 0, guide: null, pingT: -99 };
@@ -12966,6 +12988,18 @@ function mktInit(d) {
   GS.mkt.list = (GS.mkt.list || []).filter(l => l && MKT_CATS.some(c => c.id === l.cat));
   for (const h of GS.mkt.held) h.state = "wait";                 // nothing's on the trailer after a reload: it waits at the seller's again
   MKT.view = null; MKT.guide = null;
+}
+// used sleds are the only way to most of the ladder now (the garage sells none): keep at least two you could buy on the
+// board, and one near the next step up from what you ride, so a player is never stuck waiting on the dice
+function mktSledFloor(now) {
+  const vis = () => GS.mkt.list.filter(l => l.cat === "sled" && mktVisible(l));
+  for (let n = 0; n < 4 && vis().length < 2; n++) { const l = mktMake(now, Math.random() * 20, "sled"); if (!l) break; GS.mkt.list.push(l); }
+  const tier = sledTier(), next = vis().some(l => SLEDS.findIndex(q => q.id === l.item) > tier);
+  const up = mktPool("sled").map(p => SLEDS.find(q => q.id === p.item)).filter(q => q && SLEDS.indexOf(q) > tier).sort((a, b) => SLEDS.indexOf(a) - SLEDS.indexOf(b));
+  if (!next && up.length && !GS.mkt.list.some(l => l.cat === "sled" && l.item === up[0].id)) {
+    const l = mktMake(now, Math.random() * 20, "sled");
+    if (l) { const nf = mktInfo(Object.assign({}, l, { item: up[0].id })).newP, k = l.ask / mktInfo(l).newP; l.item = up[0].id; l.ask = l.ask0 = mktRound(nf * k); l.floor = Math.round(l.ask * SELLER_P[l.pers].floor); GS.mkt.list.push(l); }
+  }
 }
 // every frame from updGame, but it only looks every half second
 function mktTick(dt) {
@@ -12985,6 +13019,7 @@ function mktTick(dt) {
     const n = M.list.length;
     if (n < 13) { const l = mktMake(now); if (l) { M.list.push(l); mktPing(l); TABLET.refresh("market"); } }
     M.next = now + (1.5 + Math.random() * 6) * (n < 7 ? 0.5 : n > 11 ? 1.8 : 1);
+    if (!M.list.some(l => l.cat === "sled" && mktVisible(l))) { const l = mktMake(now, 0, "sled"); if (l) { M.list.push(l); mktPing(l); TABLET.refresh("market"); } }
   }
 }
 // a ping now and then for something worth a look: an engine that beats yours, or anything cheap
@@ -13111,8 +13146,7 @@ function mktCollect(site) {
       toast(`You hook up ${h.seller}'s ${h.name.toLowerCase()}. It's yours: ${pctC(h.cond)} condition.`, "good");
     } else if (h.cat === "sled") {
       const s = SLEDS.find(x => x.id === h.item), old = sledDef();
-      o.sleds.push(s.id); o.sled = s.id; o.cond["sled:" + s.id] = h.cond; o.wear["sled:" + s.id] = a;
-      GS.mkt.held = GS.mkt.held.filter(q => q !== h); checkBoost(); restat(); applySettings();
+      GS.mkt.held = GS.mkt.held.filter(q => q !== h); ownSled(s.id, { cond: h.cond, wear: a });
       toast(`You ride off on the ${s.name}. ${h.seller} runs your ${old.name} back to the garage for you.`, "good");
     } else if (h.cat === "ski") {
       const k = xcDef(h.item), old = o.xc && xcDef(o.xc.id);
@@ -13147,7 +13181,7 @@ function mktDeliver(j) {
     if (!o.sleds.includes("santa")) o.sleds.push("santa");
     o.cond["sled:santa"] = h.cond; o.wear["sled:santa"] = { s: h.seed || 1, a: wearAmt(h.cond) };
     const n = santaN();
-    toast(n >= 9 ? "Santa's Sled rolls into the bay, and nine reindeer step into their traces like they never left. Garage, Sleds to ride it." : `Santa's Sled is in the bay. It won't go anywhere without its team: ${n}/9 reindeer found. They're loose round the peninsula in red harness and gold bells, and the last one has a red nose. Listen for sleigh bells; the Jobs app knows where one was last seen.`, "good");
+    toast(n >= 9 ? "Santa's Sled rolls into the bay, and nine reindeer step into their traces like they never left. Garage, My sleds to ride it." : `Santa's Sled is in the bay. It won't go anywhere without its team: ${n}/9 reindeer found. They're loose round the peninsula in red harness and gold bells, and the last one has a red nose. Listen for sleigh bells; the Jobs app knows where one was last seen.`, "good");
   } else if (h.cat === "recv") {
     const k = "recv:" + h.item, cur = o.parts.recv || "none"; o.partsOwned[k] = true; o.cond[k] = h.cond;
     if (cur === "none" || (cur === "ball" && h.item === "heavy")) { o.parts.recv = h.item; toast(`The shop bolts on the ${h.name.toLowerCase()}. No charge for that one.`, "good"); }
@@ -15563,7 +15597,7 @@ function rareCatch(s) {
   s.leaving = 7; s.ly = Math.atan2(garageSite.x - s.q.x, garageSite.z - s.q.z);
   bells(1, 7); tabPing("good");
   if (s.id === "rudolph") {
-    toast(`Rudolph! His nose glows like a coal. That's the whole team, all nine. ${own ? "They're waiting at the garage: Santa's Sled is ready to ride (garage, Sleds)." : bought ? "Get the sleigh home to the garage and they'll be in harness." : "Now somebody just has to find the sleigh they belong to. Keep an eye on Bytteboden."}`, "good");
+    toast(`Rudolph! His nose glows like a coal. That's the whole team, all nine. ${own ? "They're waiting at the garage: Santa's Sled is ready to ride (garage, My sleds)." : bought ? "Get the sleigh home to the garage and they'll be in harness." : "Now somebody just has to find the sleigh they belong to. Keep an eye on Bytteboden."}`, "good");
   } else {
     toast(`${s.name}! A reindeer in a red harness hung with gold bells, tame as a dog. ${n} of 9. It trots off toward the garage to wait.${n === 1 && !bought ? " Somebody's lost a whole sleigh team." : ""}`, "good");
     if (n === 8) { const ru = rareSpots()[8]; setTimeout(() => TABLET.notify({ app: "jobs", title: "A red light on the fell", body: `Sleigh bells on the wind, and a red glow up near ${nearestSiteName(ru.x, ru.z)}. Rudolph.`, ttl: 10 }), 3000); }
@@ -16867,7 +16901,7 @@ function bogLine(truck, winch) {
     : `Bogged to the skis. ${capFirst(doHint("dismount", "get off"))} and ${pressHint("use", "DIG")} beside the sled to dig, or ${pressHint("reset")} to reset.`;
 }
 function visorLine() { return `Your visor's icing over. ${capFirst(pressHint("wipe"))} to clear it, or get warm.`; }
-function garageLine() { return `Nordkinn Skuter & Service. ${capFirst(pressHint("garage"))} for sleds, parts and kit.`; }
+function garageLine() { return `Nordkinn Skuter & Service. ${capFirst(pressHint("garage"))} to swap sleds, fit parts and kit.`; }
 function freeBog(how) {
   if (!BOG.on) return;
   BOG.on = false; BOG.acc = 0; BOG.immune = 8; BOG.dig = 0;
@@ -20108,6 +20142,45 @@ function sledCopy(id, L) {
   const g = cp(src); g.visible = true; g.position.set(0, 0, 0);
   return { g, hip: { y: ud.hip.y, z: ud.hip.z }, zBack: ud.zBack, boardX: ud.boardX, barY: ud.barY, barZ: ud.barZ, seatAt: z => (ud.seatTopAt ? ud.seatTopAt(clamp(z, ud.zBack, 0.05)) : ud.seatTop) };
 }
+/* A whole sled to stand somewhere (a dealer's showroom, tlx-dealers.js): the machine's own body (sledCopy, in its factory
+   livery) plus the parts every machine shares on the ridden sled, set up as the factory ships it: the track with stock
+   lugs, the stock bars on their column, the shield its habit gives it. Static (nothing animates), and its reflections are
+   turned down to `env` (0..1) of the outdoor snow the sled's env map holds: a showroom's walls are not a sunlit fell. */
+function sledShowpiece(id, env = 0.35) {
+  const sd = SLEDS.find(s => s.id === id) || SLEDS[0], ud = V.machineOf(sd.id).userData, ex = sd.shape.extras || [];
+  const C = sledCopy(sd.id, sd.livery || {}), g = C.g, own = new Map();
+  const skip = new Set([V.studs && V.studs[0], V.paddles, V.hardpack].filter(Boolean));
+  const cp = (o, parent) => {
+    if (skip.has(o) || (o.userData && o.userData.wearDecal)) return null;
+    const m0 = o.isMesh ? (o.userData.wear0 || o.material) : null;
+    const n = o.isMesh ? new THREE.Mesh(o.userData.geo0 || o.geometry, m0) : new THREE.Group();
+    n.position.copy(o.position); n.quaternion.copy(o.quaternion); n.scale.copy(o.scale); n.frustumCulled = false; n.visible = o === V.lugs ? true : o.visible; n.castShadow = o.castShadow;
+    for (const c of o.children) cp(c, n);
+    if (parent) parent.add(n); return n;
+  };
+  // the track: stock width, the machine's length
+  const tr = cp(V.track, g); tr.position.set(0, 0, 0); tr.scale.set(sd.shape.trackW || 1, 1, sd.trackLen); tr.visible = true;
+  // the bars, stock height, and a column from the hood up to the clamp
+  const bp = new THREE.Group(); bp.position.set(0, ud.barY, ud.barZ); g.add(bp);
+  for (const c of V.barMain || []) cp(c, bp);
+  if (ex.includes("mirrors")) cp(V.mirrors, bp).visible = true;
+  { const ct = [ud.barY - 0.06, ud.barZ], cb = [ud.columnBase, (ud.columnZ || ud.barZ) + 0.12], dy = ct[0] - cb[0], dz = ct[1] - cb[1];
+    const col = cp(V.column, g); col.position.set(0, cb[0], cb[1]); col.rotation.set(Math.atan2(dz, dy), 0, 0); col.scale.set(1, Math.max(0.2, Math.hypot(dy, dz)), 1); col.visible = true;
+    const ft = cp(V.columnFoot, g); ft.position.set(0, cb[0] + 0.02, cb[1]); ft.visible = true; }
+  // the shield its habit gives it
+  if (ud.shield) { const s = cp(V.shield, g), k = ex.includes("tallshield") ? 1.5 : ex.includes("lowshield") ? 0.6 : 1.05; s.visible = true; s.position.set(0, ud.shield.y, ud.shield.z); s.scale.set(ud.shield.w / 0.8, k, 1); }
+  // the factory paint, and the reflections turned down
+  const live = new Map([[bodyMat, "body"], [panelMat, "panel"], [sledTrimMat, "trim"], [V.seatMat, "seat"]]);
+  g.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    const m = o.material; if (own.has(m)) { o.material = own.get(m); return; }
+    let k = m; const L = sd.livery || {}, slot = live.get(m);
+    if (slot && L[slot] !== undefined) { k = m.clone(); k.color.set(L[slot]); }
+    if (k.envMap) { if (k === m) k = m.clone(); k.envMapIntensity = (m.envMapIntensity === undefined ? 1 : m.envMapIntensity) * env; }
+    own.set(m, k); if (k !== m) own.set(k, k); o.material = k;
+  });
+  return g;
+}
 /* Somebody who isn't you, on foot (6.3b2b: the oil driver carrying the drums in at a light). The figure is MOVED by its
    owner (o.x, o.z, o.yaw, set each frame); this gives it your own gait for the ground it really covered: the pace is
    read from the distance moved, the phase runs on that distance (a planted boot stays planted), deep loose snow gets the
@@ -20217,7 +20290,9 @@ function initExpansion() {
     tow: TOW, HITCH, towLive, recvOk: rig => recvOk(rig), recvNeed: rig => recvNeed(rig), hitchBack: () => hitchBack(GS.own.parts.rack), hitchStats: () => partDef("hitch", GS.own.parts.hitch).stats || {}, sarPatientKg, keyHint,
     newWalker: m => makeWalker(Object.assign({ jacket: jacketMat, pants: pantsMat, trim: riderTrimMat, helmet: M.helmet, visor: M.visor, glove: M.glove, boot: M.boot }, m || {})),
     // someone else's sled (6.3b2a: the oil driver's): a copy of a machine's model in its own panel colour, and the numbers to seat a rider on it
-    sledCopy,
+    sledCopy, sledShowpiece,
+    // sled dealerships (tlx-dealers.js): the model list, giving you one (new), riding one you own, and what it's like
+    sleds: { SLEDS, own: ownSled, ride: buySled, engineOf: s => engineOf(s), cur: () => sledDef(), owns: id => GS.own.sleds.includes(id), delivered: () => GS.delivered, statsOf: s => ({ pwr: engineOf(s).pwr, fuel: s.fuel, floats: s.drag < 1 }) },
     // somebody else on foot (6.3b2b): your own gait for a figure its owner moves
     walkAs,
     garageRefresh: () => { if (GS.garageOpen) renderGarage(); },
