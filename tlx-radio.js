@@ -194,7 +194,7 @@ function tick(dt) {
   qT -= dt; if (qT <= 0) { qT = 0.5; try { X.q = reception(); } catch (e) { X.q = 1; } }
   const q = X.q; gateT -= dt; if (gateT <= 0) { gateT = 0.08 + Math.random() * 0.25; gate = q < 0.4 && Math.random() < (0.4 - q) * 1.6 ? 0.08 : 1; }          // dropouts when it is bad
   if (now >= duckT) duck = 1;
-  G.vol.gain.setTargetAtTime(S.vol * near * 0.9, t, 0.1); G.stat.gain.setTargetAtTime((1 - q) * 0.5, t, 0.2); G.lp.frequency.setTargetAtTime(lerp(1400, 9000, q), t, 0.2);
+  G.vol.gain.setTargetAtTime(S.vol * near * 0.9, t, 0.1); G.stat.gain.setTargetAtTime(Math.pow(1 - q, 1.5) * 0.09, t, 0.2);   // static sits well under the music (Lemon: "way quieter"; was (1 - q) * 0.5) G.lp.frequency.setTargetAtTime(lerp(1400, 9000, q), t, 0.2);
   if (!G.bus) { G.bus = newBus(); } G.bus.gain.setTargetAtTime(gate * duck * (0.35 + 0.65 * q), t, 0.05);
   // the music: schedule bars a little ahead
   const T = stationTime(); let a = at(st, T + 0.05); if (!a) return; X.tuned = { st: st.id, title: a.s.title, n: a.s.n, pos: a.pos, talk: a.talk, q };
