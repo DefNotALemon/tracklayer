@@ -22,6 +22,9 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-19 — Town keeps you warm (chat fix) — 757a7be2
+Lemon: "i should not lose warmth in town, yet i am". The warm check only counted the 22 m ring round a site's stove, so walking or riding anywhere else in Kjøllefjord drained warmth like the fell. New `townWarmAt(x,z)` (town limit TOWN_R, garage 40 m, village streets 85 m), exposed as `api.townWarm`: updGame's cold drain and tlx-survival's empty-belly drain skip it. Warmth holds in town; only stoves refill. Rental-flat dead radiator still chills (its own fault mechanic). Test `w1_townwarm` (on foot, riding, starving, fell control); smoke + x1_save pass. Script v367.
+
 ## 2026-12-19 10:50 — Santa's team stays with the parked sleigh (G4-style, fix) — 0822cc71
 Lemon, playing on itch: with Santa's Sled as his sled and his pickup boarded, the reindeer harness ran in front of the truck. `teamTick` placed the team from `P`, which is the truck while `VEH.cur` is set. It now takes the sleigh's pose from `VEH.sled` when another vehicle is in hand (team still, grazing) and hides the team when the sleigh is on a deck or gone from the land. Reachable in normal play (own the sleigh + all nine, buy any truck, board it). New `scenarios/x_santa_truck.mjs`: riding (nine in front), flying at 28 m/s (no NaN), boarded truck, truck 80 m off (team stays at the sleigh), back on the sleigh. Failed on main at "truck 80 m off", passes now; smoke, x1_save, g2_santa green (g2_santa: every assert passed; its page error was the scenario clearing `__rig` before turning its camera hook off, order fixed). Not reproduced: his earlier "half the world invisible" in Firefox (no console output yet).
 
