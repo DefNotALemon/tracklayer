@@ -5832,6 +5832,15 @@ function updVisuals(dt) {
   }
   return spd;
 }
+/* Town keeps you warm (Lemon, Dec 2026): inside the town limit (TOWN_R of the quay, the garage counts) or a village's
+   streets (85 m, the settlement ring the Map's town view uses) the cold never takes warmth: it holds, out of the wind
+   among the houses. Only the stoves (quay, cabins, shops) fill it back up. updGame and tlx-survival both read this. */
+function townWarmAt(x, z) {
+  if (depot.x === undefined) return false;
+  if (Math.hypot(x - depot.x, z - depot.z) < TOWN_R || (garageSite.x !== undefined && Math.hypot(x - garageSite.x, z - garageSite.z) < 40)) return true;
+  for (const s of SITES) if (s.kind === "village" && s.x !== undefined && Math.hypot(x - s.x, z - s.z) < 85) return true;
+  return false;
+}
 /* HUD location badge: inside Kjøllefjord (TOWN_R of the quay, the garage counts as town) it names the town; within a
    village's, cabin's, home's or school's cleared yard (+10 m) it names that place; elsewhere the biome line decides. */
 function placeBadge(x, z) {
@@ -16238,10 +16247,11 @@ function updGame(dt, spd) {
   let fireW = 0; if (!near && WARMX.length) { const fx = FOOT.on ? FOOT.x : P.x, fz = FOOT.on ? FOOT.z : P.z; for (let q = 0; q < WARMX.length; q++) fireW = Math.max(fireW, WARMX[q](fx, fz)); }   // H1c: a lit gapahuk fire
   const hospWarm = hospHere(P.x, P.z, 22) && !FOOT.on || hospHere(FOOT.x, FOOT.z, 22) && FOOT.on;
   const shoreS = VEH.cur && VEH.cur.shore ? VEH.cur.shore() : null;   // the boat tied up at a jetty (14.2b): its place's warmth, the quay's fuel
+  const inTown = !HELP.on && townWarmAt(FOOT.on ? FOOT.x : P.x, FOOT.on ? FOOT.z : P.z);   // Lemon: you never lose warmth in town (it holds, it doesn't refill)
   if ((near || RE.here || hospWarm || shoreS) && !HELP.on) { GS.warmth = Math.min(100, GS.warmth + 12 * dt); GS.coldWarned = false; }
   else if (fireW > 0.05) { GS.warmth = Math.min(Math.max(ST.campCap, 90), GS.warmth + Math.max(8, ST.camp * 2) * fireW * dt); if (GS.warmth > 40) GS.coldWarned = false; }   // by the fire: the stove's thaw, a little better, up to nearly full
   else if (camping) { GS.warmth = Math.min(ST.campCap, GS.warmth + ST.camp * (1 - 0.5 * GS.storm) * dt); if (GS.warmth > 40) GS.coldWarned = false; }
-  else if (!near && !RE.here && !hospWarm && !shoreS) GS.warmth -= cold * dt * (FISH && FISH.on ? 0.45 : 1);   // sat still on a bucket out of the wind, with the thermos
+  else if (!near && !RE.here && !hospWarm && !shoreS && !inTown) GS.warmth -= cold * dt * (FISH && FISH.on ? 0.45 : 1);   // sat still on a bucket out of the wind, with the thermos
   if (GS.warmth < 30 && !GS.coldWarned) { GS.coldWarned = true; toast("You're freezing. Get indoors: a village, a cabin, the quay.", "bad"); }
   if (GS.warmth <= 0) { blackout(HELP.on && HELP.kind === "sea" ? "sea" : "cold"); return; }
   { const wl = VEH.cur && VEH.cur.floats ? null : wlvAt(P.x, P.z);   // P is a boat (tlx-boats.js): her hull dips into the swell, nobody drowns (beta 0178 #1)
@@ -20217,7 +20227,7 @@ function initExpansion() {
     ui: { tabHead, tabCard, chip, sec, esc: tabEsc, ping: tabPing, fmtMi },
     re: { owned: () => GS.re ? reOwned().map(c => ({ id: c.id, name: shortName(c), x: c.x, z: c.z })) : [] },
     // stores (10.2): a walk-in room, the counter panel (icefish.js's shop in another store's colours), the riding kit
-    intAdd: intAddRoom, townR: TOWN_R, fishSites: FISHSITES, shop: (store, tab) => { if (FISH && FISH.openShop) FISH.openShop(tab, store); },
+    intAdd: intAddRoom, townR: TOWN_R, townWarm: (x, z) => townWarmAt(x, z), fishSites: FISHSITES, shop: (store, tab) => { if (FISH && FISH.openShop) FISH.openShop(tab, store); },
     shopOpen: () => !!(FISH && FISH.panelOpen && FISH.panelOpen()),
     // the rifle (11.1b): the wildlife it hunts, who must never be down-range, the report
     wild: { groups: () => WILD.groups, shot: wildShot, spook: wildSpook }, people: peopleOut, crack,

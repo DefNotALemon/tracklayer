@@ -755,7 +755,9 @@ on to the edge and a Red Cross crew comes out, turns you round and sets you down
 ordinary rescue fee ($60, less with the rescue kit), once, and your load and your jobs are as they were. On foot it is you who
 are walked back; the sled stays where you parked it. The sea edges say nothing: that is boat country.
 
-Fuel and warmth both run down. Villages, cabins and the quay refill them. Run out of warmth
+Fuel and warmth both run down. Villages, cabins and the quay refill them. In town (inside Kjøllefjord's
+town limit, the garage included, or in a village's streets) the cold never takes warmth: it holds among
+the houses, even hungry or thirsty, and only a stove fills it back up. Run out of warmth
 and the Red Cross sled drags you home, minus the cargo and a fee. A freight card whose leg would
 cost 70% or more of your warmth in the current light and weather, with the kit you're wearing, wears
 a COLD RUN chip saying roughly how much, and names a village or cabin on the way to thaw out at. The estimate assumes the pace your sled really

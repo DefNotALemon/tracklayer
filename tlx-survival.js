@@ -37,7 +37,7 @@ TLX.register({
     s.hunger = Math.max(0, s.hunger - HUNGER_DRAIN * dt); s.thirst = Math.max(0, s.thirst - THIRST_DRAIN * dt);
     if (s.hunger < WARN && !s.warnH) { s.warnH = true; api.toast("You're getting hungry. The quay has a hot meal.", "warn"); }
     if (s.thirst < WARN && !s.warnT) { s.warnT = true; api.toast("You're thirsty. Water at the quay.", "warn"); }
-    if (s.hunger <= 0 || s.thirst <= 0) { if (G.warmth > 1) G.warmth = Math.max(1, G.warmth - EMPTY_COLD * dt); }   // weak, not fatal: the cold path still decides blackouts
+    if (s.hunger <= 0 || s.thirst <= 0) { const me = api.FOOT.on ? api.FOOT : api.P; if (G.warmth > 1 && !(api.townWarm && api.townWarm(me.x, me.z))) G.warmth = Math.max(1, G.warmth - EMPTY_COLD * dt); }   // weak, not fatal: the cold path still decides blackouts; town never takes warmth
   }
 });
 TLX.survival = { HUNGER_DRAIN, THIRST_DRAIN, HUNGER_FILL, THIRST_FILL };
