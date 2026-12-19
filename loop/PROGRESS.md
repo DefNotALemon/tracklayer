@@ -23,6 +23,17 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-19 11:20 — Auto graphics stays sharp (chat ask) — 324070db
+
+Lemon: "the auto graphics let the game get real fuzzy ... it needs to be sharper" for everyone. The governor used to drop
+the pixel ratio to 0.5 and FXAA ran on top of 4x MSAA. Now: `GFX.prMin = min(dpr, 1)` (never under the CSS pixel grid),
+`prMax` up to 2 (low 1.5), the QG ladder sheds AO, bloom, march steps, shadow rate/map and tree distance before
+resolution, the post chain ends in a contrast-adaptive sharpen (k 0.25 native, up to 0.6 under native) instead of
+FXAA (`TLXPOST.fx.sharp`, `fx.fxaa` default 0), and the remembered rung moved to `tracklayer.qg.v2` so nobody starts
+on an old blurry rung. Cost: a weak machine now holds a lower frame rate instead of going soft. Test `gfx_sharp`
+(dpr 2: floor, top 2x, governor under 80 ms frames stops at 1x, sharpen stronger under native); p1_picture section 8
+and smoke pass. Script v368, tlx-post v3.
+
 ## 2026-12-19 — Town keeps you warm (chat fix) — 757a7be2
 Lemon: "i should not lose warmth in town, yet i am". The warm check only counted the 22 m ring round a site's stove, so walking or riding anywhere else in Kjøllefjord drained warmth like the fell. New `townWarmAt(x,z)` (town limit TOWN_R, garage 40 m, village streets 85 m), exposed as `api.townWarm`: updGame's cold drain and tlx-survival's empty-belly drain skip it. Warmth holds in town; only stoves refill. Rental-flat dead radiator still chills (its own fault mechanic). Test `w1_townwarm` (on foot, riding, starving, fell control); smoke + x1_save pass. Script v367.
 
