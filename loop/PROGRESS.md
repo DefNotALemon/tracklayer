@@ -22,6 +22,9 @@
   Pushed 2026-11-24.
 # Builder progress log
 
+## 2026-12-19 10:50 — Santa's team stays with the parked sleigh (G4-style, fix) — 0822cc71
+Lemon, playing on itch: with Santa's Sled as his sled and his pickup boarded, the reindeer harness ran in front of the truck. `teamTick` placed the team from `P`, which is the truck while `VEH.cur` is set. It now takes the sleigh's pose from `VEH.sled` when another vehicle is in hand (team still, grazing) and hides the team when the sleigh is on a deck or gone from the land. Reachable in normal play (own the sleigh + all nine, buy any truck, board it). New `scenarios/x_santa_truck.mjs`: riding (nine in front), flying at 28 m/s (no NaN), boarded truck, truck 80 m off (team stays at the sleigh), back on the sleigh. Failed on main at "truck 80 m off", passes now; smoke, x1_save, g2_santa green (g2_santa: every assert passed; its page error was the scenario clearing `__rig` before turning its camera hook off, order fixed). Not reproduced: his earlier "half the world invisible" in Firefox (no console output yet).
+
 ## 2026-12-13 03:40 — 14.5b1 the boats file takes more than one hull; tlx-boats v16 (G4) — b2395e38
 
 Lane C. Reports above 0632: 0633-0635 are the art lane's; 0636 (14.5a2c1, the truck as deck cargo) has no
