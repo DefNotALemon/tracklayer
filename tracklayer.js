@@ -841,7 +841,7 @@ const GFX = (() => {
   const url = /[?&]gfx=(low|high|ultra)\b/.exec(location.search), q = url ? url[1] : pick === "auto" ? (mobile ? "low" : "high") : pick;
   const low = q === "low", dpr = window.devicePixelRatio || 1, auto = !url && pick === "auto";
   return { pick, auto, low, mobile, phone, ios, standalone, dpr,
-    prMax: Math.min(dpr, low ? 1.25 : 1.5), prMin: 0.5, pr: Math.min(dpr, low ? 1 : 1.5),
+    prMax: Math.min(dpr, low ? 1.5 : 2), prMin: Math.min(dpr, 1), pr: Math.min(dpr, low ? 1.25 : 2),   // never under the CSS pixel grid: Lemon wants a sharp picture on every machine
     treeR0: low ? 750 : 1900, treeR: low ? 750 : 1900, shMap0: low ? 1024 : q === "ultra" ? 4096 : 2048,
     farR: low ? 1500 : 2600, fogK: low ? 1.3 : 1, shadowEvery: low ? 2 : 1, recStep: low ? 32 : 16,
     chain: !phone && !/[?&]chain=0\b/.test(location.search), ultra: !low && !phone && q === "ultra" };
@@ -20286,17 +20286,16 @@ const H = 1 / 120;
 // included) starts there instead of re-learning it. MSAA and the shadow filter come from the preset at load.
 const QG = {
   rungs: [                                                  // pr: absolute pixel ratio (clamped GFX.prMin..GFX.prMax); sh: shadow redraw every
-    { pr: 1.5, sh: 1, map: 1, tree: 1, mk: 6, fx: 2 },      // N frames; map: x shadow map size; tree: x tree distance; mk: lee-shadow march steps
-    { pr: 1.5, sh: 1, map: 1, tree: 1, mk: 6, fx: 1 },      // fx (the post chain, tlx-post.js): 2 contact shade + bloom + grade, 1 no contact shade, 0 neither (grade + FXAA only).
-    { pr: 1.5, sh: 1, map: 1, tree: 1, mk: 6, fx: 0 },      // The governor sheds contact shade, then bloom, BEFORE it touches the pixel ratio.
-    { pr: 1.3, sh: 1, map: 1, tree: 1, mk: 6, fx: 0 },
-    { pr: 1.15, sh: 1, map: 1, tree: 1, mk: 6, fx: 0 },
-    { pr: 1, sh: 2, map: 1, tree: 0.85, mk: 6 },            // 5: the "low" preset (phones start here, on 3 march steps; the chain is off there)
-    { pr: 0.9, sh: 2, map: 1, tree: 0.8, mk: 4 },
-    { pr: 0.8, sh: 3, map: 1, tree: 0.75, mk: 3 },
-    { pr: 0.7, sh: 4, map: 0.5, tree: 0.62, mk: 3 },
-    { pr: 0.6, sh: 6, map: 0.5, tree: 0.5, mk: 3 },
-    { pr: 0.5, sh: 8, map: 0.5, tree: 0.42, mk: 2 },
+    { pr: 2, sh: 1, map: 1, tree: 1, mk: 6, fx: 2 },        // N frames; map: x shadow map size; tree: x tree distance; mk: lee-shadow march steps
+    { pr: 2, sh: 1, map: 1, tree: 1, mk: 6, fx: 1 },        // fx (the post chain, tlx-post.js): 2 contact shade + bloom + grade, 1 no contact shade, 0 neither (grade + sharpen only).
+    { pr: 2, sh: 1, map: 1, tree: 1, mk: 6, fx: 0 },        // The governor sheds contact shade, then bloom, BEFORE it touches the pixel ratio.
+    { pr: 1.75, sh: 1, map: 1, tree: 1, mk: 5, fx: 0 },     // Sharpness rule (Lemon, Dec 2026: "auto made the game real fuzzy"): shadows, march steps
+    { pr: 1.5, sh: 2, map: 1, tree: 0.9, mk: 4, fx: 0 },    // and tree distance go before resolution, and the pixel ratio never drops under 1 (the
+    { pr: 1.25, sh: 2, map: 1, tree: 0.85, mk: 3 },         // 5: the "low" preset   CSS pixel grid, GFX.prMin); the chain's sharpen pass makes up the rest.
+    { pr: 1.25, sh: 3, map: 0.5, tree: 0.75, mk: 3 },
+    { pr: 1.1, sh: 4, map: 0.5, tree: 0.62, mk: 3 },
+    { pr: 1, sh: 6, map: 0.5, tree: 0.5, mk: 2 },
+    { pr: 1, sh: 8, map: 0.5, tree: 0.42, mk: 2 },
   ],
   rung: 0, on: false, win: [], winT: 0, settle: 0, prev: null, cap: 0, capT: 0, good: 0, probe: false, upWait: 12, upT: 0,
   med: 16.7, fps: 60, sh: 0, key: "",
@@ -20304,10 +20303,10 @@ const QG = {
     this.on = GFX.auto;
     this.key = Math.round(innerWidth) + "x" + Math.round(innerHeight) + "@" + GFX.dpr;
     let r = GFX.low ? 5 : 0;
-    if (this.on) try { const m = JSON.parse(localStorage.getItem("tracklayer.qg.v1") || "null"); if (m && m.key === this.key && m.rung >= 0 && m.rung < this.rungs.length) r = m.rung; } catch (e) { }
+    if (this.on) try { const m = JSON.parse(localStorage.getItem("tracklayer.qg.v2") || "null"); if (m && m.key === this.key && m.rung >= 0 && m.rung < this.rungs.length) r = m.rung; } catch (e) { }
     this.rung = r; this.apply(r);
   },
-  remember() { if (this.on) try { localStorage.setItem("tracklayer.qg.v1", JSON.stringify({ key: this.key, rung: this.rung })); } catch (e) { } },
+  remember() { if (this.on) try { localStorage.setItem("tracklayer.qg.v2", JSON.stringify({ key: this.key, rung: this.rung })); } catch (e) { } },
   apply(i) {
     this.rung = i = clamp(i, 0, this.rungs.length - 1); const r = this.rungs[i];
     const pr = clamp(Math.min(r.pr, GFX.dpr), GFX.prMin, GFX.prMax);

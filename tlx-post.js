@@ -22,7 +22,7 @@
 (() => {
   "use strict";
   const T = window.TLXPOST = { v: 1, ready: false, broken: false, err: "", level: 0, size: [0, 0], stats: { ms: 0, passes: 0, calls: 0 } };
-  T.fx = { ao: 1, bloom: 1, grade: 1, fxaa: 1, vig: 1, grain: 1 };       // what is switched on (0..1); QG and the presets set these
+  T.fx = { ao: 1, bloom: 1, grade: 1, fxaa: 0, sharp: 1, vig: 1, grain: 1 };   // fxaa off: the scene target is 4x MSAA already, and FXAA smeared texture detail       // what is switched on (0..1); QG and the presets set these
   T.lt = { thr: 3.4, knee: 1.2, bloomK: 0.55, aoK: 1, day: 1 };           // driven from updSky
   let C = null, THREE = null, R = null, rtS = null, rtAO = null, rtAO2 = null, rtL = null, bl = [], quad = null, qCam = null, qScene = null, mats = null, aoN = 12, fxaaRT = null, first = true;
   const v2 = () => new THREE.Vector2();
@@ -180,6 +180,19 @@
         vec3 rb = ra * 0.5 + 0.25 * (texture2D(tSrc, vUv + dir * -0.5).rgb + texture2D(tSrc, vUv + dir * 0.5).rgb);
         float lb = lm(rb); gl_FragColor = vec4((lb < lmin || lb > lmax) ? ra : rb, 1.0);
       }`, { tSrc: U(null), uPx: U(v2()) });
+    // Contrast-adaptive sharpen (after AMD's CAS): a 5-tap cross whose negative lobes shrink where the neighbourhood
+    // is already near black or white, so edges crisp up without halos and flat snow does not turn to noise. Runs last,
+    // straight to the canvas; strength rises when the governor renders under the screen's own pixel count (the browser
+    // then stretches the canvas and softens it).
+    m.sharp = mk(`varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uPx; uniform float uK;
+      void main(){
+        vec3 b = texture2D(tSrc, vUv + vec2(0.0, -uPx.y)).rgb, d = texture2D(tSrc, vUv + vec2(-uPx.x, 0.0)).rgb, e = texture2D(tSrc, vUv).rgb;
+        vec3 f = texture2D(tSrc, vUv + vec2(uPx.x, 0.0)).rgb, h = texture2D(tSrc, vUv + vec2(0.0, uPx.y)).rgb;
+        vec3 mn = min(e, min(min(b, d), min(f, h))), mx = max(e, max(max(b, d), max(f, h)));
+        vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(1e-4)), 0.0, 1.0));
+        vec3 w = amp * (-1.0 / mix(8.0, 4.5, uK));
+        gl_FragColor = vec4(clamp((e + (b + d + f + h) * w) / (1.0 + 4.0 * w), 0.0, 1.0), 1.0);
+      }`, { tSrc: U(null), uPx: U(v2()), uK: U(0.3) });
     return m;
   }
 
@@ -259,14 +272,17 @@
         for (let i = 1; i < 5; i++) { const d = mats.down.uniforms; d.tSrc.value = bl[i - 1].texture; d.uPx.value.set(0.5 / bl[i - 1].width, 0.5 / bl[i - 1].height); pass(mats.down, bl[i]); }
         for (let i = 3; i >= 0; i--) { const u = mats.up.uniforms; u.tSrc.value = bl[i + 1].texture; u.uPx.value.set(1 / bl[i + 1].width, 1 / bl[i + 1].height); u.uW.value = 1; pass(mats.up, bl[i], false); }
       }
-      // ---- composite (+ FXAA)
-      const c = mats.comp.uniforms, useFx = fx.fxaa > 0;
+      // ---- composite (+ sharpen, or FXAA when sharpen is off)
+      const cs = v2(); R.getSize(cs); const under = Math.min(1, w / Math.max(1, cs.x * (window.devicePixelRatio || 1)));
+      const shK = fx.sharp > 0 ? Math.min(0.6, (0.25 + (1 - under) * 0.8) * fx.sharp) : 0; T.stats.sharp = shK;
+      const c = mats.comp.uniforms, useFx = shK > 0 || fx.fxaa > 0;
       c.tScene.value = src; c.tDepth.value = depth; c.tAO.value = rtAO.texture; c.tBloom.value = bl[0].texture; c.uInvProj.value.copy(inv);
       c.uPx.value.set(1 / w, 1 / h); c.uAOpx.value.set(1 / rtAO.width, 1 / rtAO.height); c.uAO.value = useAO ? fx.ao : 0; c.uBloom.value = useBl ? fx.bloom * lt.bloomK : 0; c.uEx.value = ex;
       c.uDbg.value = T.dbg || 0; c.uGrade.value = fx.grade; c.uVig.value = fx.vig; c.uGrain.value = fx.grain; c.uAsp.value = w / h; c.uTime.value = performance.now() / 1000 % 100;
       c.uHF.value = (lt.hf || 0) * 0.0016; c.uYb.value = lt.yb || 0; c.uCamW.value.copy(camera.matrixWorld); c.uFogD.value = fog ? fog.density : 0; if (fog) c.uFogDisp.value.copy(fog.color);
       pass(mats.comp, useFx ? fxaaRT : null);
-      if (useFx) { const f = mats.fxaa.uniforms; f.tSrc.value = fxaaRT.texture; f.uPx.value.set(1 / w, 1 / h); pass(mats.fxaa, null); }
+      if (shK > 0) { const f = mats.sharp.uniforms; f.tSrc.value = fxaaRT.texture; f.uPx.value.set(1 / w, 1 / h); f.uK.value = shK; pass(mats.sharp, null); }
+      else if (useFx) { const f = mats.fxaa.uniforms; f.tSrc.value = fxaaRT.texture; f.uPx.value.set(1 / w, 1 / h); pass(mats.fxaa, null); }
       info.autoReset = true; info.render.calls = sc.calls; info.render.triangles = sc.triangles; info.render.points = sc.points; info.render.lines = sc.lines;
       T.stats.ms = performance.now() - t0; T.stats.calls = sc.calls; if (T.firstMs === undefined) { T.firstMs = T.stats.ms; }
       return true;

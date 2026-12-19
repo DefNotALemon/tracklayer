@@ -85,9 +85,10 @@ of the time you start at the depot as usual. New games never do this.
 
 **Graphics and phones.** The game knows when it's on a phone or tablet (including iPads, which report themselves as
 Macs, and Firefox / Chrome / Edge on iPhone). Phones start on the low preset, desktops on high, and on **Graphics:
-auto** (the default) it then watches its own frame rate and steps the detail down within about a second (render scale in fine steps, how long the snow's
-lee-shadow march is, how often the sun's shadows are redrawn, shadow map size, how far trees are drawn) until the frame rate holds steady, and back up when
-there's room. It remembers the step that held for your screen size, so the next launch (title screen included) starts there. If dropping a step doesn't help (an iPhone in Low Power Mode is capped at 30 fps, for one) it puts the
+auto** (the default) it then watches its own frame rate and steps the detail down within about a second (post effects first, then how long the snow's
+lee-shadow march is, how often the sun's shadows are redrawn, shadow map size, how far trees are drawn, and render scale only in small steps) until the frame rate holds steady, and back up when
+there's room. Auto keeps the picture sharp: on a Retina screen it draws at the screen's full pixel count when it can, it never renders under the screen's
+own CSS pixel grid (1x), and a contrast-adaptive sharpen pass finishes every frame (a little stronger when the render scale is below the screen's). It remembers the step that held for your screen size, so the next launch (title screen included) starts there. If dropping a step doesn't help (an iPhone in Low Power Mode is capped at 30 fps, for one) it puts the
 detail back and holds instead of blurring the picture for nothing. **Settings > Graphics** can pin **high**, **ultra** or **low**
 instead (auto reaches ultra by itself only while the frame rate has plenty of room), and **Frame rate: shown** puts a small readout at the top (fps, the step it's on out of the steps, and the render scale). Trees past
 the draw distance aren't drawn at all (that alone cut a frame from ~21 million triangles to ~2.6 million on phones),
