@@ -5887,6 +5887,10 @@ function updHud(spd) {
 
 /* ---------------- courier survival layer ---------------- */
 const GAMEHOUR = 50;                       // real seconds per in-game hour (a full day is 20 minutes)
+/* The cold, made forgiving (Lemon, Dec 2026: "the cold keeps getting to me"): every source of cold takes half what it
+   did, and once you're under the freezing warning (30) it slows to a third more, so the warning leaves time to reach
+   a stove. Stock kit, calm night, low ground (aurora_long.mjs): 6.7 min to the warning, 11 min to a blackout (was 4.8). */
+function coldEase(w) { return 0.5 * (w < 30 ? 0.67 : 1); }
 const GS = {
   cash: 0, fuel: 18, cap: 18, warmth: 100, hour: 9.6, load: [], jobs: [], claims: [], mail: [], mailT: {}, mailSeq: 0, delivered: 0, rescues: 0, rescueJob: null, apps: {}, lic: {}, signed: {}, sdone: {},
   storm: 0, stormT: 170, stormPhase: "calm", warned: false, garageOpen: false, dead: false, near: null, own: null, kitWarned: false,
@@ -6470,7 +6474,11 @@ const WX = {
   }
 };
 /* aurora: each night (12:00 to 12:00) gets an activity level from the seed, with substorm bursts on top.
-   Polar night is more often active and stronger. What you see is that, times darkness, times clear sky. */
+   Polar night is more often active and stronger. What you see is that, times darkness, times clear sky.
+   Slow swells (Lemon, Dec 2026: "the auroras need to be longer", he never reached a lookout in time): one display
+   swells and fades over about 16 game hours and stays tour-bright (> 0.38) for about 8 h (median, ~7 real minutes;
+   was 1.4 h, about a minute, with a 3 h burst cycle), so a tour taken at the quay reaches even Ifjordfjellet while
+   it still dances. Bright hours per night are about the same; there are fewer, longer displays. aurora_long.mjs. */
 const AUR = {
   v: 0, raw: 0, on: false,
   memo: new Map(),
@@ -6486,9 +6494,12 @@ const AUR = {
     return { pn, act, L: act ? (pn ? 0.5 + 0.55 * q : 0.3 + 0.55 * q) : 0.06 + 0.12 * q, p1: r() * 6.283, p2: r() * 6.283 };
   },
   level(H = GS.hour) {
-    const T = CAL.abs(H), n = this.night(Math.floor((T - 12) / 24));
-    const b = 0.5 + 0.5 * Math.sin(T * 2.0 + n.p1), b2 = 0.5 + 0.5 * Math.sin(T * 4.7 + n.p2);
-    return clamp(n.L * (0.22 + 0.78 * b * b * (0.65 + 0.35 * b2)) * 1.15, 0, 1);
+    const T = CAL.abs(H), N = Math.floor((T - 12) / 24), k = sstep(20, 24, T - 12 - N * 24);   // the last 4 h before noon fade into the next night's sky (no jump at 12:00)
+    return k > 0 ? lerp(this.lvl(this.night(N), T), this.lvl(this.night(N + 1), T), k) : this.lvl(this.night(N), T);
+  },
+  lvl(n, T) {
+    const b = 0.5 + 0.5 * Math.sin(T * 0.4 + n.p1), b2 = 0.5 + 0.5 * Math.sin(T * 1.0 + n.p2), bp = b * b * (3 - 2 * b);   // bp: a broad crest, not a spike
+    return clamp(n.L * (0.22 + 0.78 * bp * (0.85 + 0.15 * b2)) * 1.15, 0, 1);
   },
   update(sunE, storm) {
     this.raw = this.level();
@@ -11218,7 +11229,7 @@ function coldRun(f, d, km, towKg) {
   // Woodsman 16.9-22.4 m/s, Aurora 20.3) went FASTER than the empty estimate, so a light trailer load costs nothing
   // here (the empty pace is already the deep-powder worst case); only the weight past 300 kg stretches the ride:
   // 425 kg -> x1.5, 1125 kg -> x4.3, still on the slow side of the powder runs.
-  const rideS = km * 1000 / Math.min(12 + 6 * ST.power, 10.5 * ST.power / ST.drag) * (1 + Math.max(0, (towKg || 0) - 300) / 250), cold = (0.3 + 0.35 * (1 - dayFactor()) + 0.9 * clamp(GS.storm, 0, 1.2) + 0.35 * el / 11) * ST.coldMul;
+  const rideS = km * 1000 / Math.min(12 + 6 * ST.power, 10.5 * ST.power / ST.drag) * (1 + Math.max(0, (towKg || 0) - 300) / 250), cold = (0.3 + 0.35 * (1 - dayFactor()) + 0.9 * clamp(GS.storm, 0, 1.2) + 0.35 * el / 11) * ST.coldMul * coldEase(100);
   const direct = Math.hypot(d.x - f.x, d.z - f.z); let stop = null, best = 1e9;
   for (const s of SITES) {
     if (s.x === undefined || s === f || s === d) continue;
@@ -16272,7 +16283,7 @@ function updGame(dt, spd) {
   const reC = reNearCab(P.x, P.z, 22), reHome = reC && GS.re && GS.re.own[reC.id] ? reC : null;
   if (reHome !== RE.here) { RE.here = reHome; if (reHome) toast(`${shortName(reHome)}: your depot. ${reHome.built ? "Warm stove inside. " : ""}The fuel cache pump fills you free; it goes on Monday's bill.`); }
   const night = 1 - dayFactor(), elev = clamp((groundAt(P.x, P.z) - 110) / 220, 0, 1);
-  const cold = (0.3 + 0.35 * night + 0.9 * GS.storm + 0.35 * elev) * ST.coldMul * (window.TLXG ? TLXG.coldK() : 1);   // damp layers chill (tlx-gear.js, 10.1)
+  const cold = (0.3 + 0.35 * night + 0.9 * GS.storm + 0.35 * elev) * ST.coldMul * (window.TLXG ? TLXG.coldK() : 1) * coldEase(GS.warmth);   // damp layers chill (tlx-gear.js, 10.1)
   if (elev > 0.5 && ST.warm < 7 && !GS.kitWarned) { GS.kitWarned = true; toast("You're under-dressed for the open fell. The garage sells warmer kit.", "warn"); }
   // a thermos or a stove: stop anywhere and you thaw out slowly, up to what the kit can manage
   const camping = !near && ST.camp > 0 && Math.hypot(P.vx, P.vz) < 0.8 && GS.warmth < ST.campCap;
