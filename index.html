@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>html,body{margin:0;background:#0d1822;color-scheme:dark;-webkit-text-size-adjust:100%;text-size-adjust:100%}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
-<title>Tracklayer</title>
+<title>TRACK</title>
 <!-- Home Screen web app: on iPhone (any browser) this is the only way to run full screen; see FS in tracklayer.js -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1822">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Tracklayer">
+<meta name="apple-mobile-web-app-title" content="TRACK">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,6 +74,8 @@
   .teye i{width:28px;height:1px;background:rgba(234,242,248,.3)}
   .tlogo{margin:calc(22px*var(--ts)) 0 0;font-family:var(--display);font-weight:900;font-size:calc(116px*var(--ts));line-height:.8;letter-spacing:.01em;display:flex;flex-direction:column}
   .tlogo span+span{color:var(--signal)}
+  /* the TRACK wordmark (track-logo.webp: cleaned from Lemon's logo, transparent, its own soft dark plate) */
+  .tlogo img{display:block;width:calc(500px*var(--ts));max-width:100%;height:auto;margin-left:calc(-10px*var(--ts));filter:drop-shadow(0 calc(6px*var(--ts)) calc(18px*var(--ts)) rgba(0,0,0,.45));user-select:none;-webkit-user-drag:none;pointer-events:none}
   .ttag{margin-top:calc(18px*var(--ts));font-size:calc(14px*var(--ts));letter-spacing:.18em;color:#c9d6e0;font-weight:500;text-wrap:balance}
   .tmenu{position:relative;margin-top:calc(34px*var(--ts));display:flex;flex-direction:column}
   .ti{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:calc(46px*var(--ts));padding:0;margin:0;border:0;background:none;cursor:pointer;text-align:left;color:#9fb2c2;font-family:var(--display);-webkit-tap-highlight-color:transparent;animation:tIn .5s cubic-bezier(.2,.8,.2,1) both}
@@ -110,6 +112,7 @@
   .tpanel .pe{font-family:var(--display);font-weight:900;font-size:13px;letter-spacing:.16em;color:var(--signal)}
   .tpanel .pt{font-family:var(--display);font-weight:900;font-size:36px;line-height:1}
   .tpanel .plogo{font-size:40px;line-height:.9}.tpanel .plogo span{color:var(--signal)}
+  .tpanel .plogo img{display:block;width:240px;max-width:60vw;height:auto}
   .tpanel p{margin:0;font-size:17px;line-height:1.45;color:#c9d6e0}
   .tpanel p.pnote{font-size:14px;color:var(--slate)}
   .tpanel .pby{font-size:20px}.tpanel .pco{font-size:16px;color:#c9d6e0}
@@ -145,6 +148,7 @@
   @media (orientation:landscape) and (max-height:500px){
     .teye,.ttag,.tkeys{display:none}
     .tlogo{flex-direction:row;gap:.14em;margin-top:0;font-size:calc(84px*var(--ts))}
+    .tlogo img{width:calc(340px*var(--ts))}
     .tmenu{margin-top:calc(14px*var(--ts))}
     .ti{min-height:calc(64px*var(--ts))}
     .ti .tl{font-size:calc(40px*var(--ts));line-height:calc(64px*var(--ts))}
@@ -1126,9 +1130,9 @@
 <canvas id="gl"></canvas>
 
 <div class="hud" id="fps" hidden></div>
-<div class="panel" id="fsTip" hidden><b>Play full screen</b><span>iPhone browsers can't hide their bars, but Tracklayer runs edge to edge from your Home Screen. <span id="fsHow"></span> Then open it from the new icon.</span><div><button class="sbtn" id="fsOk">Got it</button><button class="sbtn" id="fsLater">Later</button></div></div>
+<div class="panel" id="fsTip" hidden><b>Play full screen</b><span>iPhone browsers can't hide their bars, but TRACK runs edge to edge from your Home Screen. <span id="fsHow"></span> Then open it from the new icon.</span><div><button class="sbtn" id="fsOk">Got it</button><button class="sbtn" id="fsLater">Later</button></div></div>
 <div class="hud panel" id="zone" hidden>
-  <div class="brand">TRACKLAYER</div>
+  <div class="brand">TRACK</div>
   <div class="cal" id="cal"><span class="cdate"><b id="calDate">SUN 1 NOV</b> <i id="calYear">2026</i></span><span class="ctime" id="calTime">09:36</span></div>
   <div class="cchips"><span class="cchip pn" id="calPN" hidden>POLAR NIGHT ×1.5</span><span class="cchip au" id="calAU" hidden>AURORA</span><span class="cchip ml" id="calML" hidden>THAW</span></div>
   <div class="name" id="zoneName">BACKCOUNTRY</div>
@@ -1185,7 +1189,7 @@
 <div id="summer" hidden><div class="sumc"><div class="brand">THE NORDKINN · SUMMER</div><div class="sumt" id="sumDate">1 June</div><p id="sumNote"></p><div class="sumb" id="sumBills" hidden></div><div class="sumy" id="sumYear" hidden></div></div></div>
 
 <div class="panel" id="settings" hidden>
-  <div class="bhead"><div><div class="brand">TRACKLAYER</div><div class="btitle">Settings</div></div><button id="closeSet" class="xbtn" aria-label="Close settings">✕</button></div>
+  <div class="bhead"><div><div class="brand">TRACK</div><div class="btitle">Settings</div></div><button id="closeSet" class="xbtn" aria-label="Close settings">✕</button></div>
   <div class="bsec">Sled paint</div>
   <div class="setrow"><span id="colorSwatch" class="chip"></span><span id="liveryName" class="hint"></span><button id="liveryBtn" class="sbtn">Stock livery</button></div>
   <div class="setrow"><label>Body</label><div id="swatches"></div></div>
@@ -1213,7 +1217,7 @@
 </div>
 
 <div class="panel mod" id="god" hidden>
-  <div class="bhead"><button id="godBack" class="xbtn" aria-label="Back" hidden>‹</button><div class="mt"><div class="brand" id="godCrumb">TRACKLAYER</div><div class="btitle" id="godTitle">Mod menu</div></div><div class="bcash" id="godCash">$0</div><button id="godClose" class="xbtn" aria-label="Close the mod menu">✕</button></div>
+  <div class="bhead"><button id="godBack" class="xbtn" aria-label="Back" hidden>‹</button><div class="mt"><div class="brand" id="godCrumb">TRACK</div><div class="btitle" id="godTitle">Mod menu</div></div><div class="bcash" id="godCash">$0</div><button id="godClose" class="xbtn" aria-label="Close the mod menu">✕</button></div>
   <input id="godSearch" placeholder="Search everything…" autocomplete="off" spellcheck="false" aria-label="Search the mod menu">
   <div id="godAmtWrap" hidden><input id="godAmt" inputmode="numeric" placeholder="Type any amount, Enter adds it" autocomplete="off" aria-label="Cash amount"></div>
   <div id="godList"></div>
@@ -1311,7 +1315,7 @@
   <div class="tshade" aria-hidden="true"></div>
   <div class="tcol" id="tCol">
     <div class="teye"><span>NORDKINN · FINNMARK</span><i></i><span>70°56’N 27°21’E</span></div>
-    <h1 class="tlogo" id="tLogo"><span>TRACK</span><span>LAYER</span></h1>
+    <h1 class="tlogo" id="tLogo"><img src="track-logo.webp?v=1" alt="TRACK" draggable="false"></h1>
     <div class="ttag" id="tTag">SNOWMOBILE COURIER · BACKCOUNTRY SURVIVAL</div>
     <nav class="tmenu" id="tMenu" aria-label="Main menu">
       <div class="tread" id="tTread" aria-hidden="true"></div>
@@ -1349,7 +1353,7 @@
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="icefish.js?v=44"></script>
+<script src="icefish.js?v=45"></script>
 <script src="tlx.js?v=5"></script>
 <script src="tlx-look.js?v=12"></script>
 <script src="tlx-post.js?v=3"></script>
@@ -1398,5 +1402,5 @@
 <script src="tlx-paths.js?v=3"></script>
 <script src="tlx-haptics.js?v=2"></script>
 <script src="tlx-gifts.js?v=1"></script>
-<script src="tracklayer.js?v=370"></script>
+<script src="tracklayer.js?v=371"></script>
 </body></html>

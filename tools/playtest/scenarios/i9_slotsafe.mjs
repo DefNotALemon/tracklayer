@@ -60,7 +60,7 @@ await section("C a file with the wrong kinds of things in it", async () => {
   ok(d && !("x" in d) && !("mkt" in d) && !("re" in d) && !("fish" in d) && !("mail" in d) && !("log" in d), "tables that are not tables are left out");
   const c = (await J(`TLSLOT.cards()[2]`)); ok(!c.empty && c.card.cash === 750 && c.name === "Odd", "its card reads $750: " + JSON.stringify(c.card));
   const r2 = await ev(`TLSLOT.importText(4, ${JSON.stringify(JSON.stringify({ tracklayer: 1, save: { cash: "lots", own: 5, x: "no" } }))})`);
-  ok(/not a Tracklayer save/.test(r2) && (await blobCash("tracklayer.slot.4")) === null, "a file whose machines are not a table is refused and the slot left empty: " + r2);
+  ok(/not a TRACK save/.test(r2) && (await blobCash("tracklayer.slot.4")) === null, "a file whose machines are not a table is refused and the slot left empty: " + r2);
   const r3 = await ev(`TLSLOT.importText(4, ${JSON.stringify(JSON.stringify({ tracklayer: 1, save: { cash: "lots", own: {} } }))})`);
   const c4 = await blobCash("tracklayer.slot.4"); ok(r3 === "" && c4 && c4.cash === 0, "cash that is a word comes in as $0: " + JSON.stringify(c4));
   await ev(`TLSLOT.go(3); true`); await reload(); await fresh(); await sleep(1500);

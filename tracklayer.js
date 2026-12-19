@@ -8717,8 +8717,8 @@ const SLOT = { N: 5, lock: false, t0: 0, played: 0,
   rename(n, name) { name = String(name || "").replace(/[<>&"]/g, "").trim().slice(0, 24); if (!name) return false; const ix = SLOT.idx(); (ix.m[n] = ix.m[n] || {}).name = name; return SLOT.put(ix); },
   // a file: { tracklayer: 1, name, played, save }
   exportText(n) { n = +n; const ix = SLOT.idx(); if (n === ix.cur) SLOT.stash(false); const b = SLOT.blob(n); if (!b) return null; let d = null; try { d = JSON.parse(b); } catch (e) { return null; } return JSON.stringify({ tracklayer: 1, name: SLOT.name(n), played: Math.round((ix.m[n] && ix.m[n].played) || 0), save: d }); },
-  exportFile(n) { const t = SLOT.exportText(n); if (!t) return false; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "application/json" })); a.download = "tracklayer-" + SLOT.name(n).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".json"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); return true; } catch (e) { return false; } },
-  importText(n, text) { n = +n; if (SLOT.lock) return "Changing games: one moment."; if (!(n >= 1 && n <= SLOT.N)) return "No such slot."; let d = null; try { d = JSON.parse(text); } catch (e) { return "That file is not a Tracklayer save."; } const sv = d && d.tracklayer && d.save ? d.save : d; if (!sv || typeof sv !== "object" || Array.isArray(sv) || !(("cash" in sv) && ("own" in sv)) || !sv.own || typeof sv.own !== "object" || Array.isArray(sv.own)) return "That file is not a Tracklayer save.";
+  exportFile(n) { const t = SLOT.exportText(n); if (!t) return false; try { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "application/json" })); a.download = "track-" + SLOT.name(n).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".json"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); return true; } catch (e) { return false; } },
+  importText(n, text) { n = +n; if (SLOT.lock) return "Changing games: one moment."; if (!(n >= 1 && n <= SLOT.N)) return "No such slot."; let d = null; try { d = JSON.parse(text); } catch (e) { return "That file is not a TRACK save."; } const sv = d && d.tracklayer && d.save ? d.save : d; if (!sv || typeof sv !== "object" || Array.isArray(sv) || !(("cash" in sv) && ("own" in sv)) || !sv.own || typeof sv.own !== "object" || Array.isArray(sv.own)) return "That file is not a TRACK save.";
     saveClean(sv);   /* what is stored is a game that loads: numbers are numbers, the machines are a table */
     const ix = SLOT.idx(), cur = n === ix.cur; if (cur) SLOT.lock = true; try { localStorage.setItem(cur ? "tracklayer.save.v2" : "tracklayer.slot." + n, JSON.stringify(sv)); if (cur) localStorage.setItem("tracklayer.slot." + n, JSON.stringify(sv)); } catch (e) { SLOT.lock = false; return "No room to store it."; }
     ix.m[n] = { name: String((d && d.name) || "Imported").replace(/[<>&"]/g, "").slice(0, 24), played: +(d && d.played) || 0, at: Date.now() }; SLOT.put(ix); if (cur) SLOT.reload(); return ""; },
@@ -16560,7 +16560,7 @@ function titlePanel(kind) {
       ${TC.on ? touchNote : ""}<div class="pgrid">${col("KEYBOARD", TT_KB)}${col("GAMEPAD", TT_PAD)}</div>${TC.on ? "" : touchNote}`;
   } else if (kind === "credits") {
     label = "Credits";
-    h = `<div class="ph"><div class="pt plogo">TRACK<span>LAYER</span></div>${x}</div>
+    h = `<div class="ph"><div class="pt plogo"><img src="track-logo.webp?v=1" alt="TRACK"></div>${x}</div>
       <div class="pby">A game by Lemon</div><div class="pco">Lemon Inc.</div><div class="prule"></div>
       <p>Built with three.js. Set on the Nordkinn peninsula, Finnmark, from Kjøllefjord quay out to the lighthouse at Slettnes.</p>
       <div class="pl">THANKS FOR RIDING</div>`;
@@ -20916,7 +20916,7 @@ function renderGod() {
   MOD.sel = clamp(MOD.sel, 0, rows.length - 1);
   if (rows[MOD.sel].head) { let i = rows.findIndex((r, k) => k > MOD.sel && !r.head); if (i < 0) i = rows.findIndex(r => !r.head); if (i >= 0) MOD.sel = i; }
   $("godTitle").textContent = pg.title;
-  $("godCrumb").textContent = MOD.q ? "ALL PAGES" : MOD.stack.length > 1 ? MOD.stack.slice(0, -1).map(s => s.title).join(" › ").toUpperCase() : "TRACKLAYER";
+  $("godCrumb").textContent = MOD.q ? "ALL PAGES" : MOD.stack.length > 1 ? MOD.stack.slice(0, -1).map(s => s.title).join(" › ").toUpperCase() : "TRACK";
   $("godBack").hidden = !MOD.q && MOD.stack.length < 2;
   $("godAmtWrap").hidden = !pg.input;
   box.textContent = "";

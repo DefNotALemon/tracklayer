@@ -1,4 +1,4 @@
-# Tracklayer on Steam
+# TRACK (was Tracklayer) on Steam
 
 Lemon, 27 Nov 2026: "i want to register a steam page for tracklayer so we can release it next month on the 27th of
 december". After the timing advice (below) he chose the later launch: "i LOVE your advice on when to launch ... I'll
@@ -6,6 +6,22 @@ take your word", and asked: "start on all of those ... get me plenty of optionss
 the store page text, the store assets).
 
 Worktree `~/Documents/GitHub/tracklayer-steam` (branch `steam`, `git push origin steam:main`).
+
+## Renamed TRACK, itch pulled (Lemon, 19 Dec 2026)
+"i want you to pull tracklayer from itch, we can keep it on my website for beta testing purposes, but were gonna rename it
+TRACK. i got this logo from chatgpt, can you clean it up ... then apply it to the game and the text in the game. i want the
+steam page redone for this too"
+- The game is **TRACK** everywhere a player reads it (title screen logo `track-logo.webp`, tab title, settings/mod menu
+  header, credits, home-screen name, desktop window/app name `TRACK.app` / `TRACK.exe`, save folder `TRACK/`). Internal
+  names stay (`tracklayer.js`, `tracklayer.*` save keys, `app://tracklayer/`, the repo and URL) so saves and links work.
+  Logo master and how it was cleaned: `brand/README.md`. Test: `tools/playtest/scenarios/track_brand.mjs`.
+- itch.io is pulled. The website (defnotalemon.github.io/tracklayer/) is the beta. `.github/workflows/itch.yml` no longer
+  uploads the game: dispatched by hand it overwrites the itch html5 channel with `tools/itch-closed/` (a "Tracklayer is
+  now TRACK" notice). Hiding the itch page itself (Draft) is Lemon's click on itch.io (no login here).
+- Store page redone for the name: `steam/store/track/` (`page.md` text to paste, `capsules/` every Steamworks graphic at
+  its exact size, `screenshots/` 10 frames in page order, `page.html` + `preview/page.jpg` mock), made by
+  `steam/store/make_track_page.py`. Text is option F as Lemon edited it. Still to make for S3: a trailer, and fresh
+  1920x1080 stills of the current look (the frames in `src/` are from 27 Nov).
 
 ## Dates (Steamworks docs read 27 Nov 2026)
 - First titles: 21 days between paying the $100 app fee and release; the identity, tax and bank paperwork "may take

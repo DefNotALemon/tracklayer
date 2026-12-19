@@ -57,7 +57,7 @@ function main() {
   fs.mkdirSync(out, { recursive: true });
   const tops = fs.readdirSync(repo).filter(f => f.endsWith(".js"));
   for (const f of tops) fs.copyFileSync(path.join(repo, f), path.join(out, f));
-  for (const f of ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"]) {
+  for (const f of ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "track-logo.webp"]) {
     if (fs.existsSync(path.join(repo, f))) fs.copyFileSync(path.join(repo, f), path.join(out, f)); else fail("missing in repo root: " + f);
   }
   fs.cpSync(path.join(here, "vendor"), path.join(out, "vendor"), {

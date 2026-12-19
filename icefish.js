@@ -1422,7 +1422,7 @@ const HTML = `
     </div></div>
 </div>
 <div class="ifov" id="ifIntro" hidden><div class="ifcard">
-  <span class="ifey">Tracklayer · Ice fishing</span><h2 id="ifIntroT">Fishing the fell lakes</h2>
+  <span class="ifey">TRACK · Ice fishing</span><h2 id="ifIntroT">Fishing the fell lakes</h2>
   <p id="ifIntroP">The sled's parked by the ice. Find a spot, drill, and fish. Each hole gets a patch of snow scraped clear, so you can watch the fish through the black ice.</p>
   <ol class="ifsteps">
     <li><span><b>Walk</b> the lake and watch the chart depth. Perch, pike and trout hold in the shallows; char and whitefish sit deep, and burbot stay on the bottom. Every lake has its own mix.</span></li>

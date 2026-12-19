@@ -1,4 +1,4 @@
-# Tracklayer desktop shell (Electron)
+# TRACK desktop shell (Electron)
 
 The browser game in an Electron window, for Steam. No Steamworks yet (slice S4). The repo's `index.html` is not changed for this:
 the website keeps its CDN links, `build.mjs` makes the offline copy.
@@ -9,8 +9,8 @@ npm install            # electron + electron-builder (about 1 GB with the caches
 npm run stage          # builds steam/app/ from the repo root (offline copy of the game)
 npm start              # stage + open the game in full screen
 npm test               # hidden-window smoke test (needs the two dist builds below, or TL_SKIP_DIST=1)
-npm run dist:mac       # dist/mac-arm64/Tracklayer.app   (arm64)
-npm run dist:win       # dist/win-unpacked/Tracklayer.exe (x64 folder, for the Steam depot)
+npm run dist:mac       # dist/mac-arm64/TRACK.app   (arm64)
+npm run dist:win       # dist/win-unpacked/TRACK.exe (x64 folder, for the Steam depot)
 ```
 
 ## What it does
@@ -30,9 +30,9 @@ npm run dist:win       # dist/win-unpacked/Tracklayer.exe (x64 folder, for the S
 
 | OS | Path |
 |---|---|
-| macOS | `~/Library/Application Support/Tracklayer/saves/` |
-| Windows | `%APPDATA%\Tracklayer\saves\` |
-| Linux | `~/.config/Tracklayer/saves/` |
+| macOS | `~/Library/Application Support/TRACK/saves/` |
+| Windows | `%APPDATA%\TRACK\saves\` |
+| Linux | `~/.config/TRACK/saves/` |
 
 Format: `{ "v": 1, "t": <ms>, "keys": { "<localStorage key>": "<string>", ... } }` with every `tracklayer.*` localStorage key. It is
 written (temp file + rename, one `.bak` kept) about every 5 s when something changed, on `pagehide` and on quit (quit waits for the last
@@ -50,7 +50,7 @@ and plain Chrome without `TLDesktop` (no QUIT).
 
 ## Windows build from a Mac
 `npm run dist:win` needs no Wine: `win.signAndEditExecutable` is `false`, so electron-builder does not edit the exe's icon/version
-resources or sign it. The folder is complete, but `Tracklayer.exe` carries Electron's default icon and file properties until it is built on
+resources or sign it. The folder is complete, but `TRACK.exe` carries Electron's default icon and file properties until it is built on
 Windows (or with Wine) with that flag removed. It has never been run on Windows from here.
 
 ## SteamPipe (getting a build into Steam)

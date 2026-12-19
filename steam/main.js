@@ -1,5 +1,5 @@
 "use strict";
-// Tracklayer desktop shell: one window, the staged game served from app://tracklayer/, saves mirrored to disk.
+// TRACK (was Tracklayer) desktop shell: one window, the staged game served from app://tracklayer/, saves mirrored to disk.
 // No network code. Everything that is not app://tracklayer/ is cancelled and counted.
 const { app, BrowserWindow, Menu, protocol, session, ipcMain } = require("electron");
 const fs = require("node:fs");
@@ -13,7 +13,7 @@ const log = (...a) => console.log("[tracklayer]", ...a);
 // the fast GPU on dual-GPU laptops; must be set before ready
 app.commandLine.appendSwitch("force_high_performance_gpu");
 // one userData folder whether run as `electron .` or as the packaged app (tests pass --user-data-dir instead)
-if (!app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", path.join(app.getPath("appData"), "Tracklayer"));
+if (!app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", path.join(app.getPath("appData"), "TRACK"));
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -115,7 +115,7 @@ function toggleFullscreen(v) { if (win && !win.isDestroyed()) win.setFullScreen(
 
 function createWindow() {
   win = new BrowserWindow({
-    title: "Tracklayer",
+    title: "TRACK",
     icon: path.join(APP_DIR, "icon-512.png"),
     width: 1280, height: 720, useContentSize: true, minWidth: 960, minHeight: 540,
     backgroundColor: "#0d1822",

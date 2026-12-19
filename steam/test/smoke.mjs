@@ -1,4 +1,4 @@
-// Smoke test for the Tracklayer desktop shell. Run: npm test (from steam/).
+// Smoke test for the TRACK desktop shell. Run: npm test (from steam/).
 // Launches Electron itself with TL_TEST=1 (hidden window: never shown, focused or full screen), a fresh
 // --user-data-dir under $TMPDIR and --remote-debugging-port, and drives the page over CDP with Node's own WebSocket.
 // Prints PASS/FAIL per assert; exit 1 on any FAIL. Needs `npm run dist:mac` and `npm run dist:win` done first
@@ -223,12 +223,12 @@ if (await toMenu(g)) {
 } else { check("run5 reached the menu", false, g.logText().slice(-300)); await endRun(g); }
 
 /* ================================================================ run 6: the packaged mac build */
-const macApp = path.join(steam, "dist", "mac-arm64", "Tracklayer.app");
+const macApp = path.join(steam, "dist", "mac-arm64", "TRACK.app");
 if (process.env.TL_SKIP_DIST === "1") skip("6 packaged mac build", "TL_SKIP_DIST=1");
 else if (!fs.existsSync(macApp)) check("6 packaged mac build exists (npm run dist:mac)", false, macApp);
 else {
   const uM = path.join(RUN, "profile-mac"); fs.mkdirSync(uM);
-  g = await launch({ exe: path.join(macApp, "Contents", "MacOS", "Tracklayer"), userData: uM });
+  g = await launch({ exe: path.join(macApp, "Contents", "MacOS", "TRACK"), userData: uM });
   const ok = await bootAsserts("run6 (packaged .app)", g);
   if (ok) {
     check("run6 4g packaged: window.TLDesktop exists and the menu has Quit", await raw(g, "typeof window.TLDesktop === 'object'") && JSON.parse(await ev(g, "JSON.stringify(TT.items.map(i => i.id))")).includes("quit"));
@@ -246,7 +246,7 @@ const winDir = path.join(steam, "dist", "win-unpacked");
 if (process.env.TL_SKIP_DIST === "1") skip("7 windows folder", "TL_SKIP_DIST=1");
 else if (!fs.existsSync(winDir)) check("7 windows folder exists (npm run dist:win)", false, winDir);
 else {
-  check("7a Tracklayer.exe is in the Windows folder", fs.existsSync(path.join(winDir, "Tracklayer.exe")));
+  check("7a TRACK.exe is in the Windows folder", fs.existsSync(path.join(winDir, "TRACK.exe")));
   const asarPath = path.join(winDir, "resources", "app.asar");
   let listed = [];
   try { listed = require("@electron/asar").listPackage(asarPath).map(s => s.replace(/\\/g, "/")); } catch (e) { try { listed = require(path.join(steam, "node_modules", "@electron", "asar")).listPackage(asarPath).map(s => s.replace(/\\/g, "/")); } catch (e2) { } }
@@ -254,7 +254,7 @@ else {
   const missing = staged.filter(f => !listed.includes(f));
   check("7b every staged app file is inside the Windows app.asar", listed.length > 0 && missing.length === 0, `${staged.length} staged files, ${missing.length} missing ${missing.slice(0, 3).join(" ")}`);
   check("7c main.js and preload.js are inside it", listed.includes("/main.js") && listed.includes("/preload.js"));
-  console.log("      NOTE: Tracklayer.exe was NOT run (this is a Mac): Windows is UNVERIFIED beyond files being present.");
+  console.log("      NOTE: TRACK.exe was NOT run (this is a Mac): Windows is UNVERIFIED beyond files being present.");
 }
 
 /* ================================================================ 4: Quit is absent without TLDesktop (plain headless Chrome on the staged copy) */

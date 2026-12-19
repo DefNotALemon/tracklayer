@@ -2,7 +2,7 @@
   "name": "tracklayer-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Tracklayer desktop shell (Electron) for the Steam release",
+  "description": "TRACK desktop shell (Electron) for the Steam release",
   "author": "Lemon",
   "main": "main.js",
   "scripts": {
@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "io.github.defnotalemon.tracklayer",
-    "productName": "Tracklayer",
+    "productName": "TRACK",
     "asar": true,
     "directories": {
       "output": "dist"

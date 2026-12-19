@@ -1,8 +1,10 @@
-# Tracklayer
+# TRACK
+
+*Formerly Tracklayer: renamed TRACK on 19 Dec 2026 (logo in `brand/`, title screen wordmark `track-logo.webp`). Code, file names, save keys (`tracklayer.*`) and the website URL keep the old name so existing saves and links still work. The itch.io page is pulled: the website is the beta build.*
 
 A snowmobile courier-survival game that runs in the browser. No build step: `index.html` holds the page and styles, `tracklayer.js` holds the game code, `icefish.js` the ice fishing.
 
-A demo build (the free itch file, or `?demo` on the URL) runs courier missions only: the contract board is empty, there is no garage or Bytteboden, and the tutorial and mod menu are off.
+A demo build (`?demo` on the URL) runs courier missions only: the contract board is empty, there is no garage or Bytteboden, and the tutorial and mod menu are off.
 
 It is set on the Nordkinn peninsula in Finnmark, Norway's far north. You run freight off
 the coastal ferry at Kjøllefjord quay and out across eight kilometres of bare plateau,
@@ -98,7 +100,7 @@ and the sun's shadows follow you and the sled (they used to be drawn once at the
 
 **Full screen.** On Android, iPad and desktop browsers, **MORE > FULL SCREEN** (or Settings > Graphics) hides the
 browser, and on a phone launching from the title goes full screen by itself. iPhone browsers can't hide their bars
-(Safari, and Firefox / Chrome / Edge, which are Safari underneath), so on an iPhone add Tracklayer to your Home Screen
+(Safari, and Firefox / Chrome / Edge, which are Safari underneath), so on an iPhone add TRACK to your Home Screen
 (in Firefox: menu **≡** > **Share** > **Add to Home Screen**) and open it from the icon: it runs edge to edge with no
 browser bars. A card on the title screen says how until you tap **Got it**. In landscape the controls stay clear of
 the notch.
@@ -1705,8 +1707,8 @@ Captions are written for the moment, in the poster's voice (dry, chatty, grumpy,
 
 ## Running it
 
-Open `index.html`, or play the hosted copy at
-<https://defnotalemon.github.io/tracklayer/>. It also appears in the arcade at
+Open `index.html`, or play the beta at
+<https://defnotalemon.github.io/tracklayer/> (the only public build: itch.io is pulled). It also appears in the arcade at
 <https://defnotalemon.github.io/>.
 
 Built with three.js (r128, from a CDN). Everything else — terrain generation, snow
@@ -1723,4 +1725,4 @@ On a pad the on-foot action (hook, unhook, dig, help a casualty up, rig a tow) i
 ## Desktop build
 
 The `steam/` folder wraps this game in an Electron window for the Steam release: same files, three.js and fonts bundled so it runs offline, saves mirrored to a file on disk, full screen on start (F11 or Alt+Enter toggles), and a QUIT entry on the title menu that only the desktop build shows.
-Stage, run, test and build it from `steam/` (see `steam/README.md`); the website and the itch build are unchanged.
+Stage, run, test and build it from `steam/` (see `steam/README.md`); the website is unchanged.

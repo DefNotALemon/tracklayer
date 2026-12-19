@@ -29,7 +29,7 @@ await section("C copy, rename, export, import", async () => {
   let c = await cards(); ok(!c[1].empty && c[1].cash === 1234 && c[1].name === "Second blife/b" && !c[1].cur, "the copy is its own game with its own name, markup stripped: " + c[1].name);
   const txt = await ev(`TLSLOT.exportText(1)`); const d = JSON.parse(txt); ok(d.tracklayer === 1 && d.save && d.save.cash === 1234 && d.save.x && d.name === "Save 1", "a save file holds the whole game (the expansion's state too) and its name");
   ok((await ev(`TLSLOT.importText(4, ${JSON.stringify(txt)})`)) === "" && (await cards())[3].cash === 1234, "the file loads into slot 4");
-  ok(/not a Tracklayer save/.test(await ev(`TLSLOT.importText(5, "{\\"hello\\":1}")`)) && /not a Tracklayer save/.test(await ev(`TLSLOT.importText(5, "nonsense")`)) && (await cards())[4].empty, "a file that is not a save is refused and the slot left alone");
+  ok(/not a TRACK save/.test(await ev(`TLSLOT.importText(5, "{\\"hello\\":1}")`)) && /not a TRACK save/.test(await ev(`TLSLOT.importText(5, "nonsense")`)) && (await cards())[4].empty, "a file that is not a save is refused and the slot left alone");
   ok(!(await J(`TLSLOT.copy(2, 1)`)), "nothing copies over the game in play");
 });
 await section("D a new game in an empty slot, and back", async () => {

@@ -1,4 +1,4 @@
-// Writes the SteamPipe build scripts for Tracklayer.
+// Writes the SteamPipe build scripts for TRACK.
 //   node steam/steampipe/make.mjs <AppID> [winDepotID] [macDepotID]
 // Depot ids default to AppID+1 (Windows) and AppID+2 (macOS): check them on the app's SteamPipe > Depots page.
 // Out: steam/dist/steampipe/app_local.vdf   (content goes to the local content server, nothing uploaded)
@@ -20,8 +20,8 @@ const mac = Number(process.argv[4]) || app + 2;
 const htdocs = process.env.TL_LCS_HTDOCS || path.join(process.env.HOME, "Downloads/sdk/tools/ContentServer/htdocs");
 
 const builds = [
-  { id: win, dir: path.join(dist, "win-unpacked"), need: "Tracklayer.exe", make: "npm run dist:win" },
-  { id: mac, dir: path.join(dist, "mac-arm64"), need: "Tracklayer.app", make: "npm run dist:mac" },
+  { id: win, dir: path.join(dist, "win-unpacked"), need: "TRACK.exe", make: "npm run dist:win" },
+  { id: mac, dir: path.join(dist, "mac-arm64"), need: "TRACK.app", make: "npm run dist:mac" },
 ].filter(b => {
   const ok = fs.existsSync(path.join(b.dir, b.need));
   if (!ok) console.warn(`skipping depot ${b.id}: ${b.need} not built (${b.make})`);
@@ -39,6 +39,6 @@ const script = (desc, extra) => `"AppBuild"\n{\n\t"AppID" ${q(app)}\n\t"Desc" ${
 const out = path.join(dist, "steampipe");
 fs.mkdirSync(path.join(out, "output"), { recursive: true });
 const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-fs.writeFileSync(path.join(out, "app_local.vdf"), script(`Tracklayer local ${stamp}`, `\t"Local" ${q(htdocs)}\n`));
-fs.writeFileSync(path.join(out, "app_upload.vdf"), script(`Tracklayer ${stamp}`, ""));
+fs.writeFileSync(path.join(out, "app_local.vdf"), script(`TRACK local ${stamp}`, `\t"Local" ${q(htdocs)}\n`));
+fs.writeFileSync(path.join(out, "app_upload.vdf"), script(`TRACK ${stamp}`, ""));
 console.log(`wrote ${out}/app_local.vdf and app_upload.vdf for app ${app}, depots ${builds.map(b => b.id).join(", ")}`);
