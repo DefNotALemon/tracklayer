@@ -171,7 +171,9 @@ a feed anyone scrolls.
 - **Local**: the whole land you are in (Lemon, 25 Nov: "make local cover the current place you're in, the whole map
   like all of greenland, or all of maine"). On the Nordkinn that is every village, trail, road, harbour and fell of the
   peninsula; in Greenland all of Greenland; in the county all of the county. It is keyed to `TLX.region()`, never to the
-  nearest village. One post per screen in a phone-shaped column, snap-scrolled, newest first: photos, short clips and
+  nearest village. Two columns of cards on one free-scrolling page (Lemon, 19 Dec 2026: "make the gram app have two rows
+  that are part of the one page. if you scroll they both go down, but you can have two posts next to each other (even if
+  off a bit)"; this replaces the old one-post-per-screen column; the right column sits about a fifth of a card lower), newest first: photos, short clips and
   text posts mixed, each naming its village or place. The old Local chat lives here as text posts and as the comments
   under posts. Posts from near where you stand may sort a little earlier among posts of the same hour, nothing more.
 - **Reels**: the whole world: clips from every land the game has (today only the Nordkinn exists, so the director

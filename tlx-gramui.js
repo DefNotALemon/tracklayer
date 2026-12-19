@@ -1,4 +1,4 @@
-// Tracklayer: the Gram app's face. Two tabs: Local (the land's posts, one per screen, snap scrolling, newest first) and Reels (full height in the same phone column).
+// Tracklayer: the Gram app's face. Two tabs: Local (the land's posts in two staggered columns on one free-scrolling page, newest first: post i sits in column i % 2, the right column a little lower, so the feed reads left, right, left down the page) and Reels (full height in the same phone column).
 // Pictures are drawn ahead of the reader (the next two posts) by the shot engine in tlx-gram.js; until one is ready a blurred painted gradient of the same recipe holds its place, so nothing jumps.
 (() => {
 "use strict";
@@ -9,8 +9,9 @@ const TABH = 38;
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="1" fill="currentColor"/></svg>';
 const CSS = `#tabS .gcol{margin:0 auto;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#0b141d}
 #tabS .gtabs{display:flex;gap:6px;padding:4px 6px;height:${TABH}px;box-sizing:border-box;flex:none;background:#0e1a25;align-items:center}#tabS .gtabs .tml{flex:1;text-align:center;padding:5px 4px}#tabS .gtabs .tml.on{background:var(--band);border-color:var(--bandline)}#tabS .gtabs .ghint{font-size:10px;color:var(--frost2);text-align:right;flex:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#tabS .gsn{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}#tabS .gsn::-webkit-scrollbar{display:none}
-#tabS .gpo{height:100%;scroll-snap-align:start;scroll-snap-stop:always;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;position:relative}
+#tabS .gsn{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;position:relative;display:grid;grid-auto-rows:max-content;align-content:start;box-sizing:border-box}#tabS .gsn::-webkit-scrollbar{display:none}
+#tabS .gpo{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#0e1822;border-radius:8px}#tabS .gsn .gempty{grid-column:1/-1}
+#tabS .gpo .gtx{padding:12px}#tabS .gpo .gtx i{font-size:24px;margin-bottom:8px}#tabS .gpo .gtx p{font-size:14px}#tabS .gpo .gcm{font-size:10.5px}
 #tabS .gph{display:flex;align-items:center;gap:8px;padding:5px 8px;flex:none}#tabS .gav{flex:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 #tabS .gwho{min-width:0;flex:1}#tabS .gwho b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabS .gwho span{display:block;font-size:11px;color:var(--frost2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tabS .gchip{font-style:normal;font-size:9px;letter-spacing:.06em;margin-left:6px;padding:1px 5px;border-radius:99px;background:rgba(160,210,255,.16);color:#bfe2ff;vertical-align:1px}
 #tabS .gpw{flex:none;position:relative;overflow:hidden;background:#0c1620}#tabS .gpw canvas{display:block;width:100%;height:100%}#tabS .gpw canvas.ph{filter:blur(7px);transform:scale(1.08)}
@@ -51,11 +52,14 @@ const isText = p => p.k.slice(0, 4) === "txt:";
 
 /* ---- layout ---- */
 const inner = el => { const cs = getComputedStyle(el), f = k => parseFloat(cs[k]) || 0; return [(el.clientWidth || 360) - f("paddingLeft") - f("paddingRight"), (el.clientHeight || 400) - f("paddingTop") - f("paddingBottom")]; };
+// Local is two columns of cards on one page (Lemon, 19 Dec 2026): both scroll together, two posts side by side, the right column dropped by `st` so the pair is a little off.
+const GAP = 6;
 function geom(el) {
-  const [iw, ih] = inner(el), small = ih < 330, H = Math.max(small ? 150 : 240, Math.floor(ih)), W = Math.max(small ? 120 : 200, Math.floor(iw)), avail = H - TABH, ph0 = avail - 38 - 84;
-  if (small) { const ph = Math.max(100, Math.floor(avail - 34)), pw = Math.min(W, Math.floor(ph * 0.9)); return { H, W, avail, pw, ph, cmp: true }; }       // a short tablet (640x360, a phone on its side): the picture takes the height under the header and the likes, caption and comments sit over its foot
-  const pw = Math.floor(clamp(Math.min(W, ph0 * 0.8), 170, 430)), ph = Math.floor(pw * 1.25);
-  return { H, W, avail, pw, ph };
+  const [iw, ih] = inner(el), small = ih < 330, H = Math.max(small ? 150 : 240, Math.floor(ih)), W = Math.max(small ? 120 : 200, Math.floor(iw)), avail = H - TABH;
+  const byW = Math.floor((Math.min(W, 680) - GAP * 3) / 2);
+  if (small) { const ph = Math.max(100, Math.min(Math.floor(avail - 34 - GAP * 2), Math.floor(byW * 1.1))), pw = Math.min(byW, Math.floor(ph * 0.9)); return { H, W, avail, pw, ph, cmp: true, cw: pw * 2 + GAP * 3, st: Math.round((ph + 34) * 0.22) }; }       // a short tablet (640x360, a phone on its side): the picture takes the height under the header and the likes, caption and comments sit over its foot
+  const pw = Math.floor(clamp(Math.min(byW, (avail * 0.9 - 112) / 1.25), 120, 320)), ph = Math.floor(pw * 1.25);
+  return { H, W, avail, pw, ph, cw: pw * 2 + GAP * 3, st: Math.round((ph + 112) * 0.22) };
 }
 const hint = () => `${esc(api.btn("scroll"))}: scroll · ${esc(api.btn("pick"))}: comments`;
 const tabsHTML = tab => `<div class="gtabs"><button type="button" class="tml${tab === "local" ? " on" : ""}" data-tf="gt:local" data-gt="local">Local${G.unseen() ? ` <b>${G.unseen()}</b>` : ""}</button><button type="button" class="tml${tab === "reels" ? " on" : ""}" data-tf="gt:reels" data-gt="reels">Reels${window.TLXRL && TLXRL.unseen() ? ` <b>${TLXRL.unseen()}</b>` : ""}</button><span class="ghint">${hint()}</span></div>`;
@@ -81,7 +85,7 @@ function postHTML(p, g, i) {
   else pic = `<div class="gpw" style="width:${g.pw}px;height:${g.ph}px"><canvas class="ph" data-gp="${p.id}" width="36" height="45"></canvas></div>`;
   const cm = p.cm.slice(0, 2).map(([pid, t]) => { const c = who(pid); return `<div class="gcm"><b>${esc(c ? c.first : "?")}</b> ${esc(t)}</div>`; }).join("");
   const cap = isText(p) ? "" : `<div class="gcap"><b>${esc(per ? per.first : "Nordkinn")}</b> ${esc(p.cap)}</div>`;
-  return `<section class="gpo${g.cmp ? " cmp" : ""}" data-id="${p.id}" data-i="${i}">${head}<div style="margin:0 auto">${pic}</div><div class="gft"><div class="glk">♥ ${p.lk || 0}</div>${cap}${cm}${p.cm.length ? `<button type="button" class="gall" data-tf="gc:${p.id}" data-gc="${p.id}">View all ${p.cm.length} comments</button>` : ""}</div></section>`;
+  return `<section class="gpo${g.cmp ? " cmp" : ""}" data-id="${p.id}" data-i="${i}">${head}<div style="margin:0 auto">${pic}</div><div class="gft"><div class="glk">♥ ${p.lk || 0}</div>${cap}${cm}${p.cm.length ? `<button type="button" class="gall" data-tf="gc:${p.id}" data-gc="${p.id}">${p.cm.length === 1 ? "View the comment" : `View all ${p.cm.length} comments`}</button>` : ""}</div></section>`;
 }
 
 /* ---- the Local tab ---- */
@@ -95,18 +99,23 @@ function setCur(i) {
 function renderLocal(el) {
   const g = geom(el), L = list(); UI.cur = L; UI.g = g; G.view.cur = clamp(G.view.cur || 0, 0, Math.max(0, L.length - 1));
   const body = L.length ? L.map((p, i) => postHTML(p, g, i)).join("") : `<div class="gempty">Nothing posted yet. Give the morning a minute.</div>`;
-  el.innerHTML = `<div class="gcol" style="height:${g.H}px;width:${Math.min(g.W, g.pw)}px">${tabsHTML("local")}<div class="gsn" id="gSn">${body}</div></div>`;
+  el.innerHTML = `<div class="gcol" style="height:${g.H}px;width:${Math.min(g.W, g.cw)}px">${tabsHTML("local")}<div class="gsn" id="gSn" style="grid-template-columns:${g.pw}px ${g.pw}px;gap:${GAP}px;padding:${GAP}px ${GAP}px ${GAP + g.st}px">${body}</div></div>`;
   const sn = el.querySelector("#gSn"); if (!sn) return; UI.sn = sn;
+  sn.querySelectorAll(".gpo").forEach((s, i) => { if (i % 2) s.style.top = g.st + "px"; });
   for (const cv of sn.querySelectorAll("canvas[data-gp]")) { const p = L.find(q => q.id === +cv.dataset.gp); if (p) { const e = G.picOf(p.id); if (e) fillCv(cv, e); else paintHolder(cv, p); } }
-  sn.scrollTop = G.view.cur * sn.clientHeight; UI.h = sn.clientHeight;
+  sn.scrollTop = topOf(G.view.cur); UI.h = sn.clientHeight;
   let raf = 0; sn.addEventListener("scroll", () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const h = sn.clientHeight || 1; UI.h = h; UI.lastScroll = performance.now();
-    if (UI.tgt !== undefined && performance.now() - UI.tgtT < 1800) { if (Math.abs(sn.scrollTop - UI.tgt * h) < 3) { const t = UI.tgt; UI.tgt = undefined; setCur(t); } return; }   // a key's smooth scroll is in flight: the post it is heading for is already current, the ones it passes are not
-    UI.tgt = undefined; setCur(Math.round(sn.scrollTop / h)); }); });
+    if (UI.tgt !== undefined && performance.now() - UI.tgtT < 1800) { if (Math.abs(sn.scrollTop - Math.min(topOf(UI.tgt), sn.scrollHeight - h)) < 3) { const t = UI.tgt; UI.tgt = undefined; setCur(t); } return; }   // a key's smooth scroll is in flight: the post it is heading for is already current, the ones it passes are not
+    UI.tgt = undefined; setCur(curAt(sn.scrollTop)); }); });
   for (const b of el.querySelectorAll("[data-gc]")) b.addEventListener("click", () => openSheet(+b.dataset.gc));
   for (const b of el.querySelectorAll("[data-gt]")) b.addEventListener("click", () => UI.setTab(b.dataset.gt));
   const p = L[G.view.cur]; if (p && p.cm.length) api.TABLET.focus = "gc:" + p.id;
   if (G.view.sheet) openSheet(G.view.sheet, true);
 }
+// a post's scroll stop: its card's top (the staggered column's tops interleave, so they rise with the index); the current post is the last one whose top has reached the top of the page
+function topOf(i) { const sn = UI.sn, s = sn && sn.children[i]; return s ? Math.max(0, s.offsetTop - GAP) : 0; }
+function curAt(y) { const sn = UI.sn; if (!sn || !(UI.cur || []).length) return 0; const c = curTop(y); return y + sn.clientHeight >= sn.scrollHeight - 2 ? Math.max(c, G.view.cur) : c; }   // at the foot of the page the last few tops can't reach the top: keep a key's pick there
+function curTop(y) { const sn = UI.sn, n = Math.min((UI.cur || []).length, sn.children.length); let c = 0; for (let i = 0; i < n; i++) { if (sn.children[i].offsetTop - GAP <= y + 4) c = i; else break; } return c; }
 function fillCv(cv, e) { cv.width = e.w; cv.height = e.h; cv.getContext("2d").drawImage(e.cv, 0, 0); cv.classList.remove("ph"); cv.dataset.done = e.real ? "real" : "paint"; }
 function openSheet(id) {
   const col = document.querySelector("#tabS .gcol"), p = G.posts().find(q => q.id === id); if (!col || !p) return;
@@ -117,7 +126,7 @@ function openSheet(id) {
 }
 function closeSheet() { const d = document.querySelector("#tabS .gsheet"); if (d) d.remove(); const id = G.view.sheet; G.view.sheet = 0; if (id > 0) api.TABLET.focus = "gc:" + id; else if (id < 0) api.TABLET.focus = "rl:v"; api.TABLET.paintFocus(false); }
 UI.openSheet = openSheet; UI.closeSheet = closeSheet;
-UI.scrollTo = (i, smooth) => { const sn = UI.sn; if (!sn || !document.body.contains(sn)) return false; const L = UI.cur || []; i = clamp(i, 0, L.length - 1); UI.tgt = smooth === false ? undefined : i; UI.tgtT = performance.now(); sn.scrollTo({ top: i * sn.clientHeight, behavior: smooth === false ? "auto" : "smooth" }); return true; };
+UI.scrollTo = (i, smooth) => { const sn = UI.sn; if (!sn || !document.body.contains(sn)) return false; const L = UI.cur || []; i = clamp(i, 0, L.length - 1); UI.tgt = smooth === false ? undefined : i; UI.tgtT = performance.now(); sn.scrollTo({ top: topOf(i), behavior: smooth === false ? "auto" : "smooth" }); return true; };
 UI.go = n => { const L = UI.cur || [], i = clamp(G.view.cur + n, 0, L.length - 1); if (i === G.view.cur) return false; UI.scrollTo(i); setCur(i); return true; };
 UI.setTab = tab => { if (window.TLXRL && tab !== "reels") TLXRL.stop(); G.view.tab = tab; G.view.sheet = 0; if (api.TABLET.open && api.TABLET.app === "gram") { api.TABLET.focus = tab === "reels" ? "rl:v" : null; api.TABLET.render(); } };
 
@@ -136,7 +145,10 @@ const calm = () => { const P = api.P || {}, sp = Math.hypot(P.vx || 0, P.vz || 0
 UI.wantPics = () => api.TABLET.open && api.TABLET.app === "gram" && G.view.tab === "local" && !!UI.sn;
 UI.renderNext = () => {
   const sn = UI.sn, L = UI.cur; if (!sn || !L) return false;
-  for (let i = G.view.cur; i <= G.view.cur + 2 && i < L.length; i++) {
+  const y0 = sn.scrollTop, y1 = y0 + sn.clientHeight * 1.6, near = [];
+  for (let i = G.view.cur; i <= G.view.cur + 3 && i < L.length; i++) near.push(i);              // the current post, the one beside it and the next pair first, then anything else on (or just under) the page
+  for (let i = Math.max(0, G.view.cur - 2); i < L.length; i++) { const s = sn.children[i]; if (!s) break; if (s.offsetTop > y1) break; if (s.offsetTop + s.offsetHeight >= y0 && !near.includes(i)) near.push(i); }
+  for (const i of near) {
     const p = L[i]; if (isText(p)) continue; const cv = sn.querySelector(`canvas[data-gp="${p.id}"]`); if (!cv || cv.dataset.done) continue;
     const e = G.picOf(p.id) || makePic(p); fillCv(cv, e); return true;
   }
