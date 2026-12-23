@@ -7973,6 +7973,46 @@ stars.frustumCulled = false; scene.add(stars);
 const headlight = new THREE.SpotLight(0xffd596, 0.4, 80, 0.55, 0.55, 1.1);
 headlight.position.set(0, 0.6, 1.3); headlight.target.position.set(0, -1.2, 14);
 sledBody.add(headlight, headlight.target);
+/* ---------------- street lamps that really light the ground (Lemon, 19 Dec 2026: "the curb doesn't light up from the
+   streetlight") ----------------
+   The lamp pools (lampPools) are a flat additive decal laid on surf(): it can't light a plow bank's face, a wall, the
+   sled or the rider, and under the post chain it was down to ~0.25 opacity, so a lit lamp stood over dark snow. Now a
+   fixed pool of real PointLights per group (LAMPL.groups[].N) (fixed count: adding or removing lights recompiles every material) is handed
+   each frame to the lamps nearest the camera (KIT.lamps), hung just under the globe. A light's weight fades with its
+   distance from the camera AND with its gap to the first lamp left out (rank N+1), so a lamp swapping in or out of the
+   pool is already at ~0 and nothing pops. No shadows (cost); the decal pool stays as the far-off glow. Intensity rides
+   houseWinTick's night factor (0 by day). Test: scenarios/x_lamplight.mjs. */
+// Lit house doors (KIT.doors) get the same treatment on a smaller pool: the warm spill of the porch and the lit
+// windows onto the plowed apron in front, ~1 m out from the front wall at eave height, softer and shorter than a lamp.
+// Cost: every light is looped by every lit fragment (~+2 ms GPU at pr 1.5 for 12 lights, town at night), so the pool
+// size follows the preset read at load (changing it live would recompile every material): low 3 + 0, high 6 + 2,
+// ultra 8 + 4.
+const LAMPL = { n: 0, groups: [
+  { id: "lamp", N: GFX.low ? 3 : GFX.ultra ? 8 : 6, I: 2.4, D: 11, decay: 2.2, far: [55, 85], col: 0xffb468, L: [], near: [] },
+  { id: "door", N: GFX.low ? 0 : GFX.ultra ? 4 : 2, I: 0.45, D: 7.5, decay: 2, far: [30, 45], col: 0xffa25a, L: [], near: [] }] };
+for (const G of LAMPL.groups) for (let i = 0; i < G.N; i++) { const l = new THREE.PointLight(G.col, 0, G.D, G.decay); l.castShadow = false; scene.add(l); G.L.push(l); }
+function lampLightSrc(id) {                          // world spots per group, built once the town is up (KIT.lamps / KIT.doors fill during init)
+  if (id === "lamp") return (KIT.lamps || []).map(l => ({ x: l.x, y: l.y + 3.95, z: l.z }));
+  return (KIT.doors || []).map(D => { const o = D.d / 2 + 1.0, x = D.x + D.nx * o, z = D.z + D.nz * o; return { x, y: groundAt(x, z) + 2.4, z }; });
+}
+function lampLightTick(n, hdr) {
+  const cx = camera.position.x, cz = camera.position.z;
+  for (const G of LAMPL.groups) {
+    const raw = G.id === "lamp" ? KIT.lamps : KIT.doors;
+    if (!G.src || G.srcN !== (raw ? raw.length : 0)) { G.src = lampLightSrc(G.id); G.srcN = raw ? raw.length : 0; }
+    const near = G.near, N = G.N; near.length = 0;
+    if (n > 0.01 && !INT.on) for (const s of G.src) { const d = Math.hypot(s.x - cx, s.z - cz); if (d < G.far[1]) near.push([d, s]); }
+    near.sort((a, b) => a[0] - b[0]);
+    const dOut = near.length > N ? near[N][0] : 1e9, I = G.I * n * (1 + 0.6 * hdr);
+    for (let i = 0; i < N; i++) {
+      const L = G.L[i], e = near[i];
+      if (!e) { L.intensity = 0; continue; }         // never visible = false: a hidden light leaves the count and recompiles every material
+      const [d, sp] = e, w = sstep(0, 10, dOut - d) * (1 - sstep(G.far[0], G.far[1], d));
+      L.position.set(sp.x, sp.y, sp.z); L.intensity = I * w;
+    }
+  }
+  LAMPL.n = n;
+}
 
 const C_STORMDAY = new THREE.Color(0xaab5c1), C_STORMNIGHT = new THREE.Color(0x1b2331), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 // Real sky geometry for Kjøllefjord (70.9°N) through the season: the declination follows the date, so on
@@ -8086,6 +8126,7 @@ function updSky() {
   updScreenGrade();                                  // the tablets' screens take the same light and grade
   updSledEnv();
   houseWinTick(dayness, st);
+  lampLightTick(1 - dayness * (1 - 0.6 * st), window.TLXPOST && TLXPOST.on() ? 1 : 0);
 }
 // the sleds' reflections take the same light as everything else: the sky fill plus some of the key light, ~1 at noon,
 // a few per cent on a moonless night, warm at sunset, green under an aurora. Repainted only when it has moved.
