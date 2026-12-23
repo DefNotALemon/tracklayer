@@ -3980,7 +3980,7 @@ function setTouchUI() {
   if (!TC.on) touchRelease();
 }
 function touchRelease() {
-  TC.thr = TC.brk = TC.lean = TC.wh = TC.reel = TC.steer = TC.sthr = TC.sbrk = TC.slean = TC.lx = TC.ly = 0; TC.active = false;
+  TC.thr = TC.brk = TC.lean = TC.wh = TC.reel = TC.steer = TC.sthr = TC.sbrk = TC.slean = TC.lx = TC.ly = TC.sx = TC.sy = 0; TC.active = false;
   for (const b of document.querySelectorAll("#touch .on")) b.classList.remove("on");
 }
 // What the on-foot buttons offer: { use: label for E or "", x: label for X or "", q: GET ON is wanted even away from the vehicle }.
@@ -4059,6 +4059,7 @@ function stickMove(e) {
   const curve = v => Math.abs(v) < 0.08 ? 0 : Math.sign(v) * Math.pow((Math.abs(v) - 0.08) / 0.92, 1.35);   // gentle in the middle, full lock at the rim
   TC.steer = curve(dx);
   if (ride) { TC.sthr = TC.sbrk = TC.slean = 0; s.classList.remove("jog"); return; }
+  TC.sx = dx; TC.sy = dy;                                                 // on foot the stick walks you that way (footStick)
   const mm = Math.min(1, Math.hypot(dx, dy)), up = -dy;
   TC.sthr = up > 0.15 ? Math.min(1, (up - 0.15) / 0.75) : 0;
   TC.sbrk = up < -0.25 ? Math.min(1, (-up - 0.25) / 0.65) : 0;
@@ -4066,7 +4067,7 @@ function stickMove(e) {
   TC.slean = mm > 0.93 && up > 0.5 ? 1 : 0; s.classList.toggle("jog", !!TC.slean);
 }
 function stickEnd() {
-  STK.id = null; TC.active = false; TC.steer = TC.sthr = TC.sbrk = TC.slean = 0;
+  STK.id = null; TC.active = false; TC.steer = TC.sthr = TC.sbrk = TC.slean = TC.sx = TC.sy = 0;
   const s = $("tcStick"); if (!s) return; s.style.left = s.style.bottom = ""; s.querySelector(".knob").style.transform = "";
   s.classList.add("rest"); s.classList.remove("live", "jog");
 }
@@ -4132,10 +4133,31 @@ function touchCanvasUp(e) {
   }
 }
 function cycleView() { camMode = (camMode + 1) % VIEWS.length; camState.init = false; toast(VIEWS[camMode].n + " view"); }
+/* On foot, the left stick (a pad's, or the touch stick) walks you the way you push it, seen from the camera:
+   up walks away from the camera, down towards it, sideways across the screen. The rider turns to face that
+   way (quickly, footStep's FOOT.want) and walks; a push behind you pivots first instead of looping round. The
+   camera's heading is latched when the stick leaves the middle and kept while it stays pushed, so the chase
+   camera swinging round behind you doesn't turn "right" into a circle. W A S D (and the triggers) keep the
+   walk-and-turn controls. Riding, the stick still steers. */
+const WSTK = { dead: 0.18, ref: null };
+const _wstkV = new THREE.Vector3();
+function footStick(sx, sy) {
+  const m = Math.hypot(sx, sy);
+  if (m < WSTK.dead) { WSTK.ref = null; return; }
+  if (WSTK.ref === null) { camera.getWorldDirection(_wstkV); WSTK.ref = Math.hypot(_wstkV.x, _wstkV.z) > 0.05 ? Math.atan2(_wstkV.x, _wstkV.z) : FOOT.yaw; }   // the way the camera looks, whatever the view (indoors too)
+  const want = WSTK.ref - Math.atan2(sx, -sy);
+  let d = want - FOOT.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const push = Math.min(1, (m - WSTK.dead) / (0.9 - WSTK.dead));
+  FOOT.want = want;
+  FOOT.turn = clamp(-d * 2.5, -1, 1);                                   // feeds the turning shuffle, the lean and the skis
+  FOOT.fwd = Math.max(push, FOOT.fwd > 0 ? FOOT.fwd : 0) * (1 - sstep(0.9, 2.0, Math.abs(d)));   // facing well away: turn first
+  if (FOOT.ski) FOOT.want = null;                                         // on skis you steer them round (skiStep reads turn)
+}
 function readInput(dt) {
   const arw = c => !godOpen && keys.has(c);                               // the mod menu takes the arrows; W A S D still drive under it
   let thr = (keys.has("KeyW") || arw("ArrowUp")) ? 1 : 0, brk = (keys.has("KeyS") || arw("ArrowDown")) ? 1 : 0;
   let st = ((keys.has("KeyD") || arw("ArrowRight")) ? 1 : 0) - ((keys.has("KeyA") || arw("ArrowLeft")) ? 1 : 0);
+  let wsx = 0, wsy = 0;                                                   // the left stick's full push (pad or touch): on foot it walks you that way (footStick)
   let lean = (keys.has("ShiftLeft") || keys.has("ShiftRight")) ? 1 : 0, analog = null, wh = (keys.has("ControlLeft") || keys.has("ControlRight")) ? 1 : 0;
   if (TC.on) { thr = Math.max(thr, TC.thr, TC.sthr); brk = Math.max(brk, TC.brk, TC.sbrk); if (TC.lean || TC.slean) lean = 1; if (TC.wh) wh = 1; if (TC.active) analog = TC.steer; }
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -4169,6 +4191,7 @@ function readInput(dt) {
       break;
     }
     const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.12) analog = ax;
+    { const ay = gp.axes[1] || 0; if (Math.hypot(ax, ay) > WSTK.dead) { wsx = ax; wsy = ay; } }
     if (started && !godOpen && !TABLET.open) {                              // right stick looks around; the camera springs back when it's let go
       const cx = gp.axes[2] || 0, cy = gp.axes[3] || 0, cm = Math.hypot(cx, cy);
       if (cm > 0.18) { const k = (cm - 0.18) / 0.82 / cm; CAMPAD.x = clamp(cx * k, -1, 1); CAMPAD.y = clamp(cy * k, -1, 1); }
@@ -4202,15 +4225,18 @@ function readInput(dt) {
     const wg = gp.buttons[4] && gp.buttons[4].pressed; if (wg && !TOW.padWing && started && !godOpen) toggleWings(); TOW.padWing = wg;
     break;
   }
-  if (!started || noControl()) { thr = brk = st = lean = wh = 0; analog = null; }   // no riding off from a menu (garage, settings) or dead
-  FOOT.fwd = 0; FOOT.turn = 0; FOOT.jog = 0;
+  if (TC.on && TC.active && FOOT.on) { wsx = TC.sx; wsy = TC.sy; }
+  if (!started || noControl()) { thr = brk = st = lean = wh = 0; analog = null; wsx = wsy = 0; }   // no riding off from a menu (garage, settings) or dead
+  FOOT.fwd = 0; FOOT.turn = 0; FOOT.jog = 0; FOOT.want = null;
   if (FOOT.on && typeof MNT !== "undefined" && MNT.on) MNT.want = Math.max(Math.abs(thr - brk), Math.abs(analog !== null ? analog : st));   // pushing a direction during the walk to the sled calls the climb off
   if (FOOT.on && ((typeof MNT !== "undefined" && MNT.on) || (typeof DMT !== "undefined" && DMT.on))) { thr = brk = lean = wh = 0; st = 0; analog = null; }   // and none of it reaches the sled while you're half on it
   if (FOOT.on && !(typeof MNT !== "undefined" && MNT.on) && !(typeof DMT !== "undefined" && DMT.on)) { FOOT.fwd = thr - brk * 0.6; FOOT.jog = lean; FOOT.turn = analog !== null ? analog : st; thr = brk = lean = wh = 0; st = 0; analog = null; }   // on foot the same controls walk the rider (locked out mid-mount)
-  if (FOOT.on && TLX.guns && TLX.guns.aim.on) {
-    const A = TLX.guns.aim, big = (a, b) => Math.abs(a) >= Math.abs(b) ? a : b; A.ax = FOOT.turn; A.ay = FOOT.fwd; FOOT.fwd = FOOT.turn = FOOT.jog = 0;
+  const aimOn = FOOT.on && TLX.guns && TLX.guns.aim.on;
+  if (aimOn) {
+    const A = TLX.guns.aim, big = (a, b) => Math.abs(a) >= Math.abs(b) ? a : b; A.ax = FOOT.turn; A.ay = Math.abs(wsy) > Math.abs(FOOT.fwd) ? -wsy : FOOT.fwd; FOOT.fwd = FOOT.turn = FOOT.jog = 0;
     if (TC.on && (TC.lx || TC.ly)) { A.ax = big(A.ax, TC.lx); A.ay = big(A.ay, -TC.ly); CAMPAD.x = CAMPAD.y = 0; }   // touch: a drag anywhere on the right aims (up raises the muzzle)
   }   // rifle shouldered: the walk controls swing the aim, the boots stay planted (tlx-guns.js)
+  if (FOOT.on && !aimOn && !(FISH && FISH.blocking()) && !(typeof MNT !== "undefined" && MNT.on) && !(typeof DMT !== "undefined" && DMT.on) && !TABLET.open) footStick(wsx, wsy); else WSTK.ref = null;
   if (FISH && FISH.blocking()) { FOOT.fwd = FOOT.turn = 0; thr = brk = lean = wh = 0; st = 0; analog = null; }                        // fishing, or in the shop: the sled stays parked
   if (!FOOT.on && VEH.cur && VEH.cur.grab && VEH.cur.grab(thr, brk)) { thr = brk = lean = wh = 0; st = 0; analog = null; }           // the boat's handline is down: gas and brake work the line, not the motor (tlx-seafish.js)
   if (RJN && RJN.t > 0) {                                                 // dynamic rejoin: the rider is already on the throttle, holding cruise until you take over (any throttle/brake input, or ~7 s)
@@ -12303,8 +12329,8 @@ function tutHold() { TUT.held = null; if (!RG.build.town && TUT.stage < 99) { TU
    binding first, then the row. Started as the tutorial's own table; the expansion's systems get it through the api. */
 const INP = { dev: "kbm", pad: "xbox" };
 const BTN = {
-  walk: { kbm: "W", xbox: "RT", ps: "R2", nin: "ZR", touch: "Stick up" },
-  turn: { kbm: "A / D", xbox: "Left stick", ps: "Left stick", nin: "Left stick", touch: "Stick sideways" },
+  walk: { kbm: "W", xbox: "Left stick", ps: "Left stick", nin: "Left stick", touch: "Stick" },   // the stick walks any way (footStick)
+  turn: { kbm: "A / D", xbox: "Left stick", ps: "Left stick", nin: "Left stick", touch: "Stick" },
   jog: { kbm: "Shift", xbox: "LT", ps: "L2", nin: "ZL", touch: "Stick to the rim" },
   garage: { kbm: "T", xbox: "B", ps: "○", nin: "A", touch: "GARAGE" },
   pick: { kbm: "Click", xbox: "A", ps: "✕", nin: "B", touch: "Tap" },
@@ -12521,7 +12547,8 @@ function tutCard(dt) {
   const on = started && !GS.dead && (TUT.stage < 99 || TUT.doneT > 0);
   if (el.hidden === on) el.hidden = !on;
   if (!on) { tutEdge(0); return; }
-  const c = tutCopy(), keys = c.keys.map(([a, l]) => `<span><kbd>${tabEsc(btn(a))}</kbd>${tabEsc(l)}</span>`).join(""), k = c.step + c.title + c.body + keys;
+  const kl = []; for (const [a, l] of tutCopy().keys) { const b = btn(a), o = kl.find(q => q.b === b); if (o) o.l += " / " + l; else kl.push({ b, l }); }   // one button, one entry ("Left stick walk / turn")
+  const c = tutCopy(), keys = kl.map(q => `<span><kbd>${tabEsc(q.b)}</kbd>${tabEsc(q.l)}</span>`).join(""), k = c.step + c.title + c.body + keys;
   if (k !== TUT.key) {
     TUT.key = k;
     $("tuStep").textContent = c.step; $("tuTitle").textContent = c.title; $("tuBody").textContent = c.body; $("tuKeys").innerHTML = keys;
@@ -14101,7 +14128,8 @@ function intDirty(id) {
 /* the walk inside: a plain floor walk — the same control values, no snow, no skis, the furniture as walls */
 function intStep(dt) {
   const F = FOOT, R = INT.room, lim = 0.34;
-  F.yaw += -F.turn * 2.4 * dt;
+  if (F.want != null) { let dw = F.want - F.yaw; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); F.yaw += clamp(dw * (1 - Math.exp(-10 * dt)), -7 * dt, 7 * dt); }   // the stick's way (footStick)
+  else F.yaw += -F.turn * 2.4 * dt;
   const tgt = (F.fwd > 0 ? 2.35 * F.fwd : F.fwd < 0 ? -1.5 * F.fwd : 0) * (INT.slow === undefined ? 1 : INT.slow);   // INT.slow: sweeping (tlx-property.js)
   F.sp += (tgt - F.sp) * (1 - Math.exp(-6 * dt));
   const fx = Math.sin(F.yaw), fz = Math.cos(F.yaw);
@@ -16637,7 +16665,7 @@ function titleActivate(i) {
   else titlePanel(it.id);
 }
 const TT_KB = [["W / S", "Throttle, brake"], ["A / D", "Steer"], ["Shift", "Lean"], ["Space", "Hop"], ["Ctrl", "Wheelie"], ["E", "Horn"], ["T", "Garage"], ["F", "Call a rescue sled (fjord or empty tank)"], ["Q", "Get off / on the sled"], ["R", "Reset the sled"], ["Z", "Wipe frost off your visor"], ["V", "Camera"], ["M", "Map"], ["Tab", "Dash tablet (arrows + Enter inside it)"], ["B", "Weather, on the tablet"], ["Esc", "Settings"], ["Y", "Mod menu"]];
-const TT_PAD = [["RT", "Throttle (brakes while reversing)"], ["RB", "Brake; hold at a stop to reverse"], ["Left stick", "Steer"], ["LT", "Lean"], ["LB", "Get on / off the sled"], ["A", "Hop"], ["X", "Wheelie"], ["B", "Garage, or back on the tablet"], ["D-pad up", "Dash tablet (d-pad + A inside it)"], ["L3", "Horn"], ["Menu", "Settings"], ["View", "Reset the sled"], ["D-pad left", "Wipe visor frost"], ["R3", "Camera"], ["Right stick", "Look around (springs back)"], ["D-pad right", "Weather, on the tablet"], ["Y", "Mod menu"]];
+const TT_PAD = [["RT", "Throttle (brakes while reversing)"], ["RB", "Brake; hold at a stop to reverse"], ["Left stick", "Steer (on foot: walk that way)"], ["LT", "Lean"], ["LB", "Get on / off the sled"], ["A", "Hop"], ["X", "Wheelie"], ["B", "Garage, or back on the tablet"], ["D-pad up", "Dash tablet (d-pad + A inside it)"], ["L3", "Horn"], ["Menu", "Settings"], ["View", "Reset the sled"], ["D-pad left", "Wipe visor frost"], ["R3", "Camera"], ["Right stick", "Look around (springs back)"], ["D-pad right", "Weather, on the tablet"], ["Y", "Mod menu"]];
 function titlePanel(kind) {
   const p = $("tPanel"), x = `<button type="button" class="tx" data-a="back" aria-label="Close">✕</button>`;
   let h = "", label = "";
@@ -18045,7 +18073,8 @@ function footStep(dt) {
   // isn't a wait. F.turnK feeds the step cadence so the feet keep up with the quicker pivot.
   F.turnT = Math.abs(F.turn) > 0.1 ? (F.turnT || 0) + dt : 0;
   F.turnK = 1 + (1.4 / 2.2) * sstep(0.12, 0.45, F.turnT);
-  F.yaw += -F.turn * 2.2 * F.turnK * dt;
+  if (F.want != null) { let dw = F.want - F.yaw; dw = Math.atan2(Math.sin(dw), Math.cos(dw)); F.yaw += clamp(dw * (1 - Math.exp(-10 * dt)), -7 * dt, 7 * dt); }   // the stick's way (footStick)
+  else F.yaw += -F.turn * 2.2 * F.turnK * dt;
   const fx = Math.sin(F.yaw), fz = Math.cos(F.yaw), ix = Math.round((F.x + HALF) / CELL), iz = Math.round((F.z + HALF) / CELL);
   const d = depthAt(ix, iz), f = freshAt(ix, iz), pack = f > 0.02 ? clamp(1 - d / f, 0, 1) : 1;
   // what's under the boots: a hard floor with no snow on it (deck, gangway, the quay's concrete), or snow, and how much
