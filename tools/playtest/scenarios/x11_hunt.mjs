@@ -80,7 +80,7 @@ ok(await until("TLXGUN.gun().rounds === 3", 5), "B: the magazine fills from the 
 a = await A(); console.log("B", JSON.stringify({ hint: a.hint, use: a.use, amm: a.amm, camD: a.camD, fov: a.fov, ret: a.ret }));
 ok(a.rounds === 3 && a.ammo === 17 && /3 \/ 3 · 17 in the pack/.test(a.amm), `B: 3 in the magazine, 17 in the pack (${a.amm})`);
 ok(!a.walker && a.camD < 0.05 && a.hud && a.vm && /post/.test(a.ret) && Math.abs(a.fov - 52) < 1, `B: looking down the irons: walker hidden, camera at the eye (${a.camD.toFixed(2)} m), fov ${a.fov.toFixed(1)}`);
-ok(a.use === "FIRE" && /E: fire/.test(a.hint) && /A \/ D \/ W: aim/.test(a.hint) && /L: sling it/.test(a.hint) && /clean to 140 m/.test(a.hint), "B: use reads FIRE; hint: " + a.hint);
+ok(a.use === "FIRE" && /E: fire/.test(a.hint) && /A \/ D \/ W: aim/.test(a.hint) && /L: put it away/.test(a.hint) && /clean to 140 m/.test(a.hint), "B: use reads FIRE; hint: " + a.hint);
 await shot("x11h_irons");
 
 // C
@@ -191,7 +191,7 @@ ok((await ev("TLXGUN.sellGame()")) && (await A()).cash === cash0 + 850 && (await
 await ev(`FOOT.x = ${spot.x}; FOOT.z = ${spot.z}; FOOT.y = surf(FOOT.x, FOOT.z); FOOT.yaw = window.__yaw; recenter(FOOT.x, FOOT.z, true); camState.init = false; TLXGUN.fit("sight", "iron", true); TLXGUN.gun().rounds = 3; true`); await sleep(500);
 await padSet({ 0: 1 }); await sleep(300); await padSet({}); 
 ok(await until("TLXGUN.AIM.on && TLXGUN.AIM.t >= 1", 4), "I: pad A shoulders it");
-a = await A(); ok(/L3: fire/.test(a.hint) && /Left stick \/ RT: aim/.test(a.hint) && /A: sling it/.test(a.hint), "I: pad hint: " + a.hint);
+a = await A(); ok(/L3: fire/.test(a.hint) && /Left stick \/ RT: aim/.test(a.hint) && /A: put it away/.test(a.hint), "I: pad hint: " + a.hint);
 const p0 = await A(); { const t0 = await clock(); await padSet({ 7: 1 }, [0.9, 0, 0, 0]); while ((await clock()) - t0 < 1.2) await sleep(40); await padSet({}); await frames(2); } const p1 = await A();
 ok(p1.yaw < p0.yaw - 0.05 && p1.pitch > p0.pitch + 0.03 && Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.02, `I: stick right swings right ${(p0.yaw - p1.yaw).toFixed(2)} rad, RT lifts ${(p1.pitch - p0.pitch).toFixed(2)}, boots planted`);
 const pr = await mk("reindeer", 80); await ev(`FOOT.yaw = window.__yaw; true`); await aimAt(pr); await frames();
@@ -201,17 +201,17 @@ await padSet({ 0: 1 }); await sleep(300); await padSet({}); await sleep(300);
 ok(!(await A()).on, "I: pad A again slings it"); await padOff();
 await ev(`SET.touch = "on"; setTouchUI(); INP.dev = "touch"; true`); await sleep(700);
 const tp = id => ev(`(() => { const b = $("${id}"); b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 7, pointerType: "touch" })); b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7, pointerType: "touch" })); return true; })()`);
-const T = () => J(`({ rifle: $("tcRifle").hidden ? null : $("tcRifle").textContent, use: $("tcUse").hidden ? null : $("tcUse").textContent, r: (() => { const a = $("tcRifle").getBoundingClientRect(), b = $("tcX").getBoundingClientRect(), u = $("tcUse").getBoundingClientRect(); return { top: a.top, bottom: a.bottom, uTop: u.top, xHid: $("tcX").hidden, xTop: b.top, w: a.width, h: a.height }; })() })`);
+const T = () => J(`({ rifle: $("tcRifle").hidden ? null : $("tcRifle").textContent, use: $("tcUse").hidden ? null : $("tcUse").textContent, r: (() => { const a = $("tcRifle").getBoundingClientRect(), b = $("tcX").getBoundingClientRect(), u = $("tcUse").getBoundingClientRect(); return { top: a.top, bottom: a.bottom, right: a.right, uLeft: u.left, uTop: u.top, xHid: $("tcX").hidden, xTop: b.top, w: a.width, h: a.height }; })() })`);
 let t = await T(); console.log("I touch", JSON.stringify(t));
-ok(t.rifle === "RIFLE" && t.r.h >= 30, "I: touch: a RIFLE button on foot with a rifle on your back");
-await tp("tcRifle"); ok(await until("TLXGUN.AIM.on && TLXGUN.AIM.t >= 1", 4), "I: tapping RIFLE shoulders it");
+ok(t.rifle === "GUN" && t.r.h >= 30, "I: touch: a GUN button on foot with a rifle on your back");
+await tp("tcRifle"); ok(await until("TLXGUN.AIM.on && TLXGUN.AIM.t >= 1", 4), "I: tapping GUN shoulders it");
 await sleep(400); t = await T(); a = await A();
-ok(t.rifle === "LOWER" && t.use === "FIRE" && t.r.bottom <= t.r.uTop + 1 && /tap FIRE/.test(a.hint) && /tap LOWER/.test(a.hint), "I: touch reads LOWER / FIRE; hint: " + a.hint);
+ok(t.rifle === "PUT AWAY" && t.use === "FIRE" && (t.r.bottom <= t.r.uTop + 1 || t.r.right <= t.r.uLeft + 1) && /tap FIRE/.test(a.hint) && /tap PUT AWAY/.test(a.hint), "I: touch reads PUT AWAY / FIRE; hint: " + a.hint);
 const tr = await mk("fox", 40); await ev(`FOOT.yaw = window.__yaw; true`); await aimAt(tr); await frames();
 await shot("x11h_touch");
 await tp("tcUse"); await sleep(250);
 a = await A(); ok(a.last.res === "kill" && a.last.kind === "fox", "I: tapping FIRE drops the fox at 40 m");
-await tp("tcRifle"); await sleep(300); ok(!(await A()).on && (await T()).rifle === "RIFLE", "I: tapping LOWER slings it");
+await tp("tcRifle"); await sleep(300); ok(!(await A()).on && (await T()).rifle === "GUN", "I: tapping PUT AWAY slings it");
 await ev(`SET.touch = "off"; setTouchUI(); INP.dev = "kbm"; true`); await sleep(200);
 
 // J

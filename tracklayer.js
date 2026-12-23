@@ -2827,7 +2827,7 @@ let bodyMat = null, panelMat = null, sledTrimMat = null, jacketMat = null, rider
 const V = {};   // swappable parts, machines and rider kit, toggled by the garage
 const SR = { on: false, a: 0, drag: false, lx: 0 };           // garage / settings showroom camera
 const PV = { sled: null, cat: null, slot: null, id: null };   // what the mouse is trying on
-function showroomOn() { return GS.garageOpen || !document.getElementById("settings").hidden; }
+function showroomOn() { return GS.garageOpen || (!document.getElementById("settings").hidden && !(typeof SETUI !== "undefined" && SETUI.page === "menu")); }   // the escape menu is not a showroom: the camera stays put
 let godOpen = false, padGodA = false, padGodB = false;   // the mod menu's state (declared up here: the input code reads it long before the menu's own block runs)
 // nobody's hands are on the controls: garage or settings are up, or the rider is dead. (Not the mod menu: you ride on under it.)
 // Riding (or coasting) through a menu like this used to keep whatever thr/brk was held when it opened.
@@ -3967,9 +3967,13 @@ let padWx = false, padHop = false, padReset = false, padView = false, padGod = f
 // Pointer events with capture throughout, so a thumb can slide off a button without dropping it, and two thumbs work
 // at once. readInput merges TC with the keyboard and pads: thr/brk/lean/wh/reel come from the buttons and pedals,
 // sthr/sbrk/slean from the stick on foot, steer/active from the stick, lx/ly from a look drag.
-const TC = { thr: 0, brk: 0, lean: 0, wh: 0, reel: 0, steer: 0, active: false, on: false, foot: null,
+const TC = { thr: 0, brk: 0, lean: 0, wh: 0, reel: 0, steer: 0, active: false, on: false, foot: null, aim: false,
   sthr: 0, sbrk: 0, slean: 0, lx: 0, ly: 0, use: "", x: "", sheet: false };
 const coarse = (matchMedia && matchMedia("(pointer: coarse)").matches) || navigator.maxTouchPoints > 1;
+/* Played inside the DefNotALemon arcade's frame (same site): take the whole page instead. The frame's bar and edges
+   cropped the game on a phone (Lemon, 19 Dec 2026: "drop that top bar ... it needs to be more full screen"). A frame
+   on another site (itch) can't be read and is left alone. Back returns to the arcade. */
+try { if (window.top !== window && window.top.location.host === location.host) { window.top.history.replaceState(null, "", window.top.location.pathname + "#arcade"); window.top.location.assign(location.href); } } catch (e) { }
 function touchWanted() { return SET.touch === "on" || (SET.touch !== "off" && (coarse || /[?&]touch\b/.test(location.search))); }
 function setTouchUI() {
   TC.on = touchWanted(); document.body.classList.toggle("touch", TC.on); $("touch").hidden = !(TC.on && started);
@@ -4003,10 +4007,11 @@ function updTouch() {
   if (modal) { if (TC.sheet) sheetOpen(false); touchRelease(); stickEnd(); return; }
   const foot = FOOT.on, wd = winchDef(), c = touchCtx(), show = (id, on) => { const e = $(id); if (e.hidden === on) e.hidden = !on; return e; };
   const text = (e, s) => { if (e.textContent !== s) e.textContent = s; };
-  if (TC.foot !== foot) {                                             // on and off the sled: a different set under each thumb
-    TC.foot = foot; touchRelease(); stickEnd();
-    tc.classList.toggle("foot", foot); tc.classList.toggle("ride", !foot);
-    $("tcStickCap").textContent = foot ? "WALK · RIM TO JOG" : "STEER";
+  const aim = foot && !!(TLX.guns && TLX.guns.aim.on);                // rifle up: aim, FIRE, PUT AWAY and nothing else
+  if (TC.foot !== foot || TC.aim !== aim) {                          // on and off the sled: a different set under each thumb
+    TC.foot = foot; TC.aim = aim; touchRelease(); stickEnd(); if (LOOK.id !== null) { LOOK.id = null; TC.lx = TC.ly = 0; }
+    tc.classList.toggle("foot", foot); tc.classList.toggle("ride", !foot); tc.classList.toggle("aim", aim);
+    $("tcStickCap").textContent = aim ? "AIM" : foot ? "WALK · RIM TO JOG" : "STEER";
   }
   // the GARAGE / fishing pill hides while the tablet is open: on a phone it sat on the tablet card's text (report 0104 #3)
   const lbl = TABLET.open ? null : GS.near === garageSite && !vehHolds() ? "GARAGE" : (FISH && !FISH.blocking() && !vehUse() && FISH.ctxLabel()) || (!foot && VEH.cur && VEH.cur.useLabel && VEH.cur.useLabel()) || (!foot && (rideUseX() || {}).label) || null;
@@ -4029,6 +4034,7 @@ function updTouch() {
   show("tcBand", !!(TLX.wounds && TLX.wounds.open()));
   { const r = show("tcRifle", foot && !!(TLX.guns && TLX.guns.can())); if (!r.hidden) text(r, tbtn("rifle")); }
   const w = $("tcWing"); w.hidden = GS.own.parts.hitch !== "tiller"; w.classList.toggle("lit", TOW.wingOn);
+  { const cc = $("camChip"), gg = $("gnGun"); $("tcPhoto").hidden = !(cc && !cc.hidden); $("tcParts").hidden = !(gg && !gg.hidden && !aim); }   // their floating chips live in the sheet on touch
   $("tcFull").hidden = !(typeof FSC !== "undefined" && FSC.api && !GFX.standalone);
   $("tcGas").querySelector(".fill").style.height = Math.round(TC.thr * 100) + "%";
   const mw = $("mapWrap"); if (mw && !mw.hidden) { const r = mw.getBoundingClientRect(); if (r.width && Math.abs((TC.mapW || 0) - r.width) > 1) { TC.mapW = r.width; tc.style.setProperty("--mapW", Math.round(r.width) + "px"); } }
@@ -4103,7 +4109,10 @@ function touchCanvasUp(e) {
       else if (k === "view") cycleView();
       else if (k === "map") TABLET.toggle(undefined, "map");
       else if (k === "tablet") TABLET.toggle();
-      else if (k === "menu") gameKey({ code: "Escape" });
+      else if (k === "menu") toggleSettings(true, "set");
+      else if (k === "pause") gameKey({ code: "Escape" });
+      else if (k === "photo") { if (window.TLXCAM && TLXCAM.open) TLXCAM.open(); }
+      else if (k === "parts") { if (window.TLXWHEEL && TLXWHEEL.open) TLXWHEEL.open(); }
       else if (k === "full") { if (FSC.on()) FSC.exit(); else FSC.go(); }
       else if (k === "garage") { if (b.textContent === "GARAGE") gameKey({ code: "KeyT" }); else if (!fishUse() && VEH.cur && VEH.cur.use) VEH.cur.use(); }
       else if (k === "horn") horn();
@@ -4196,7 +4205,10 @@ function readInput(dt) {
   if (FOOT.on && typeof MNT !== "undefined" && MNT.on) MNT.want = Math.max(Math.abs(thr - brk), Math.abs(analog !== null ? analog : st));   // pushing a direction during the walk to the sled calls the climb off
   if (FOOT.on && ((typeof MNT !== "undefined" && MNT.on) || (typeof DMT !== "undefined" && DMT.on))) { thr = brk = lean = wh = 0; st = 0; analog = null; }   // and none of it reaches the sled while you're half on it
   if (FOOT.on && !(typeof MNT !== "undefined" && MNT.on) && !(typeof DMT !== "undefined" && DMT.on)) { FOOT.fwd = thr - brk * 0.6; FOOT.jog = lean; FOOT.turn = analog !== null ? analog : st; thr = brk = lean = wh = 0; st = 0; analog = null; }   // on foot the same controls walk the rider (locked out mid-mount)
-  if (FOOT.on && TLX.guns && TLX.guns.aim.on) { const A = TLX.guns.aim; A.ax = FOOT.turn; A.ay = FOOT.fwd; FOOT.fwd = FOOT.turn = FOOT.jog = 0; }   // rifle shouldered: the walk controls swing the aim, the boots stay planted (tlx-guns.js)
+  if (FOOT.on && TLX.guns && TLX.guns.aim.on) {
+    const A = TLX.guns.aim, big = (a, b) => Math.abs(a) >= Math.abs(b) ? a : b; A.ax = FOOT.turn; A.ay = FOOT.fwd; FOOT.fwd = FOOT.turn = FOOT.jog = 0;
+    if (TC.on && (TC.lx || TC.ly)) { A.ax = big(A.ax, TC.lx); A.ay = big(A.ay, -TC.ly); CAMPAD.x = CAMPAD.y = 0; }   // touch: a drag anywhere on the right aims (up raises the muzzle)
+  }   // rifle shouldered: the walk controls swing the aim, the boots stay planted (tlx-guns.js)
   if (FISH && FISH.blocking()) { FOOT.fwd = FOOT.turn = 0; thr = brk = lean = wh = 0; st = 0; analog = null; }                        // fishing, or in the shop: the sled stays parked
   if (!FOOT.on && VEH.cur && VEH.cur.grab && VEH.cur.grab(thr, brk)) { thr = brk = lean = wh = 0; st = 0; analog = null; }           // the boat's handline is down: gas and brake work the line, not the motor (tlx-seafish.js)
   if (RJN && RJN.t > 0) {                                                 // dynamic rejoin: the rider is already on the throttle, holding cruise until you take over (any throttle/brake input, or ~7 s)
@@ -11465,7 +11477,7 @@ function gameKey(e) {
   if (e.code === "KeyT" && !TL_DEMO) { if (GS.garageOpen) closeGarage(); else if (GS.near === garageSite) openGarage(); else toast(garageSite.x === undefined ? "No garage out here. The nearest is a crossing away, on the Nordkinn." : "The garage is the shed across the road from the quay.", "warn"); }
   if (e.code === "KeyB") { TABLET.toggle(undefined, "weather"); return; }   // B for barometer: the tablet's Weather app
   if (e.code === "KeyJ") { jobCycle(); return; }                          // J: point the compass at the next job you've taken on (then back to auto)
-  if (e.code === "Escape") { if (godOpen) toggleGod(false); else if (GS.garageOpen) closeGarage(); else toggleSettings(); }
+  if (e.code === "Escape") { if (godOpen) toggleGod(false); else if (GS.garageOpen) closeGarage(); else if (!$("settings").hidden) settingsBack(); else toggleSettings(); }
   if (e.code === "KeyG") toggleWings();
   if (e.code === "KeyP") callForHelp();
   if (e.code === "KeyZ") wipeVisor();
@@ -11576,6 +11588,11 @@ function buildSettings() {
   $("muteBtn").addEventListener("click", () => { muted = !muted; applySettings(); saveSettings(); });
   $("viewBtn").addEventListener("click", () => { cycleView(); $("viewBtn").textContent = "View: " + VIEWS[camMode].n; });
   $("closeSet").addEventListener("click", () => toggleSettings(false));
+  $("setBack").addEventListener("click", () => setPage("menu"));
+  $("pmResume").addEventListener("click", () => toggleSettings(false));
+  $("pmSettings").addEventListener("click", () => setPage("set"));
+  $("pmTitle").addEventListener("click", () => toMainMenu());
+  $("pmQuit").addEventListener("click", () => quitGame());
   const TL = { auto: "Touch controls: auto", on: "Touch controls: on", off: "Touch controls: off" }, tb = $("touchBtn");
   if (!TL[SET.touch]) SET.touch = "auto";
   tb.textContent = TL[SET.touch];
@@ -11637,11 +11654,45 @@ function fsTip(force) {
   $("fsOk").onclick = () => { t.hidden = true; try { localStorage.setItem("tracklayer.fstip", "1"); } catch (e) { } };
   $("fsLater").onclick = () => { t.hidden = true; };
 }
-function toggleSettings(force) {
+/* The escape menu (Lemon, 19 Dec 2026: "an escape menu that can kick you to the main tracklayer menu or the defnotalemon
+   site (in the future that will be the quit to desktop button), and then another button for the settings menu").
+   It is the first page of the #settings panel, so everything that already stands still for Settings (noControl, the
+   pad, the touch buttons, the rifle, the gun wheel) stands still for it too. Esc, the pad's Menu and the touch MENU
+   button open it (toggleSettings() with no argument); toggleSettings(true) still deep-links to the settings page (the
+   title menu's Settings, scenarios). From the settings page, B / Esc / ‹ go back to the menu when it was opened from it. */
+const SETUI = { page: "set", fromMenu: false };
+function setPage(pg) {
+  SETUI.page = pg;
+  $("pauseMenu").hidden = pg !== "menu"; $("setBody").hidden = pg === "menu";
+  $("setTitle").textContent = pg === "menu" ? "Paused" : "Settings";
+  $("setBack").hidden = !(pg === "set" && SETUI.fromMenu);
+  $("pmQuit").textContent = quitLabel();
+  $("pmTitle").hidden = !started;                                        // on the title screen there is no main menu to go back to
+  $("settings").scrollTop = 0; SETPAD.fresh = true;
+  if (!TC.on) { const f = pg === "menu" ? $("pmResume") : null; if (f) f.focus({ preventScroll: true }); else if (document.activeElement && $("settings").contains(document.activeElement)) document.activeElement.blur(); }
+}
+function toggleSettings(force, page) {
   const open = force !== undefined ? force : $("settings").hidden;
   $("settings").hidden = !open;
-  if (open) { TABLET.close(true); $("viewBtn").textContent = "View: " + VIEWS[camMode].n; applySettings(); optSync(); SETPAD.fresh = true; }
+  if (open) {
+    const pg = page || (force === undefined && started ? "menu" : "set");
+    SETUI.fromMenu = pg === "menu";
+    TABLET.close(true); $("viewBtn").textContent = "View: " + VIEWS[camMode].n; applySettings(); optSync(); SETPAD.fresh = true;
+    setPage(pg);
+  }
 }
+// B / Esc / the back arrow on the settings page: back to the escape menu if that's where it came from, else close
+function settingsBack() { if (SETUI.page === "set" && SETUI.fromMenu) setPage("menu"); else toggleSettings(false); }
+const SITE_URL = "https://defnotalemon.github.io/";
+function quitLabel() { return window.TLDesktop && window.TLDesktop.quit ? "Quit to desktop" : "Quit to DefNotALemon"; }
+function quitGame() {
+  try { save(); } catch (e) { }
+  if (window.TLDesktop && window.TLDesktop.quit) { try { window.TLDesktop.quit(); return; } catch (e) { } }
+  if (window.__noReload) { window.__quitAsked = (window.__quitAsked || 0) + 1; return; }
+  let w = window; try { if (window.top !== window && window.top.location.host === location.host) w = window.top; } catch (e) { }   // inside the site's own frame: leave the frame too
+  w.location.assign(SITE_URL);
+}
+function toMainMenu() { try { save(); } catch (e) { } SLOT.reload(); }   // the page boots back onto the title menu with the save in its slot
 
 // Settings on a pad: d-pad / left stick move the focus to the nearest control in that direction (rows of
 // swatches, then the next row down), A presses the focused button, left / right on a slider steps it,
@@ -11700,7 +11751,8 @@ function settingsPad(gp, dt) {
     const f = document.activeElement;
     if (f && $("settings").contains(f) && f.tagName === "BUTTON") f.click(); else settingsMove(0, 0);
   }
-  if ((bb && !SETPAD.b) || (m && !SETPAD.m)) toggleSettings(false);
+  if (bb && !SETPAD.b) settingsBack();
+  else if (m && !SETPAD.m) toggleSettings(false);
   SETPAD.a = a; SETPAD.b = bb; SETPAD.m = m;
 }
 
@@ -12223,14 +12275,14 @@ const BTN = {
   use: { kbm: "E", xbox: "L3", ps: "L3", nin: "Left stick click", touch: () => footUse() || "USE" },   // on foot: hook, dig, help someone up. The touch button wears the verb
   reel: { kbm: "Space", xbox: "A", ps: "✕", nin: "B", touch: "REEL" },
   bandage: { kbm: "U", xbox: "D-pad down", ps: "D-pad down", nin: "D-pad down", touch: "BANDAGE" },   // tlx-wounds.js: dress an open wound, fast
-  gun: { kbm: "R", xbox: "D-pad left", ps: "D-pad left", nin: "D-pad left", touch: "GUN" },   // tlx-gunwheel.js: HOLD to open the quick-customize wheel (a pad tap still wipes the visor)
+  gun: { kbm: "R", xbox: "D-pad left", ps: "D-pad left", nin: "D-pad left", touch: "RIFLE PARTS" },   // tlx-gunwheel.js: HOLD to open the quick-customize wheel (a pad tap still wipes the visor)
   wmove: { kbm: "1-6", xbox: "D-pad / stick", ps: "D-pad / stick", nin: "D-pad / stick", touch: "Tap a slot" },   // the wheel: pick a slot
   wclose: { kbm: "Esc", xbox: "B", ps: "○", nin: "A", touch: "✕" },
   assess: { kbm: "X", xbox: "X", ps: "□", nin: "Y", touch: () => touchCtx().x || "SIZE UP" },   // on foot: size the job up (your own bogged sled, someone you came to winch out), or double the line at a strap; the touch button wears the verb
   mod: { kbm: "Y", xbox: "Y", ps: "△", nin: "X", touch: "MOD MENU" },   // the mod menu (on touch: the button in Settings)
   camera: { kbm: "K", xbox: "Hold RS", ps: "Hold R3", nin: "Hold RS", touch: "CAMERA" },   // tlx-camera.js: lift / lower the camera anywhere
   shutter: { kbm: "Click", xbox: "A", ps: "✕", nin: "B", touch: "The round button" },
-  rifle: { kbm: "L", xbox: "A", ps: "✕", nin: "B", touch: () => TLX.guns && TLX.guns.aim.on ? "LOWER" : "RIFLE" },   // tlx-guns.js: shoulder / lower the rifle on foot; the trigger is the use control
+  rifle: { kbm: "L", xbox: "A", ps: "✕", nin: "B", touch: () => TLX.guns && TLX.guns.aim.on ? "PUT AWAY" : "GUN" },   // tlx-guns.js: shoulder / lower the rifle on foot; the trigger is the use control
   scroll: { kbm: "Up / Down", xbox: "D-pad / stick", ps: "D-pad / stick", nin: "D-pad / stick", touch: "Swipe" },   // tlx-gram.js: the Local and Reels scroll (the tablet's own move keys, d-pad and swipe)
   help: { kbm: "P", xbox: "D-pad down", ps: "D-pad down", nin: "D-pad down", touch: "CALL HELP" }     // the rescue sled / fuel delivery: on a pad D-pad down calls it while helpWanted(), the bandage otherwise
 };
@@ -16807,7 +16859,7 @@ function titlePad(gp, dt) {
 addEventListener("keydown", e => {
   if (!TT.on || started || TT.mode === "boot") return;
   const c = e.code;
-  if (GS.garageOpen || !$("settings").hidden) { if (c === "Escape") { e.preventDefault(); if (GS.garageOpen) closeGarage(); else toggleSettings(false); } return; }
+  if (GS.garageOpen || !$("settings").hidden) { if (c === "Escape") { e.preventDefault(); if (GS.garageOpen) closeGarage(); else settingsBack(); } return; }
   if (TT.mode === "panel") {
     if (c === "Escape" || c === "Backspace") { e.preventDefault(); titleBack(); }
     else if (c === "Space") { const a = document.activeElement; if (a && a.closest && a.closest("#tPanel") && a.tagName === "BUTTON") { e.preventDefault(); a.click(); } }
@@ -18908,7 +18960,7 @@ function wnPrompt() {
       h = reach ? `${INP.dev === "touch" ? "tap HOOK: strap" : btn("use") + ": strap"} the ${anchorName(reach.o)} (${anchorTag(reach.o)})` : WN.tight ? `Line's at its end (${wd.len} m). Hook what you can reach, or go back.` : `Walk the line out to a tree or boulder${BOG.on ? " · " + keyHint("assess", "size it up") : ""}${near ? " · " + keyHint("mount", "get on") : ""}`;
     } else if (BOG.on && near) h = FOOT.dig ? `Digging ${Math.round(BOG.dig * 100)}% · ${keyHint("use", "stop")}` : `${keyHint("use", "dig her out (slow)")} · ${keyHint("mount", "get on")}`;
     else if (!tutHidden() && rigHint(near) && (rigFootLabel() || !(FISH && FISH.hint()))) h = rigHint(near);         // at the rig's tongue: hitch or unhitch it (a rig line with nothing to press gives way to the shop's line inside the shop's ring, where the press is the shop's)
-    else if (footXUse()) h = footXUse().hint() + (near && !FOOT.dig ? " · " + keyHint("mount", VEH.board) : "");   // expansion uses (a buried car)
+    else if (footXUse()) h = footXUse().hint() + (near && !FOOT.dig && !(TLX.guns && TLX.guns.aim.on) ? " · " + keyHint("mount", VEH.board) : "");   // rifle up: no getting on until it's slung   // expansion uses (a buried car)
     else if (tutHidden()) show = false;                              // tutorial: no sled to walk back to yet (the card says where to go)
     else h = (FISH && FISH.hint()) || (near ? keyHint("mount", VEH.board) : FOOT.ski ? `On skis · ${Math.round(Math.abs(FOOT.sp) * 2.237)} mph · ${sledWhere()} · glide back and ${INP.dev === "touch" ? "tap" : "press"} ${btn("mount")}` : `${sledWhere()} · walk back and ${INP.dev === "touch" ? "tap" : "press"} ${btn("mount")}`);
   } else if (BOG.on) { show = true; h = VEH.cur ? `STUCK · ${keyHint("dismount", "get out")} and dig · ${btn("reset")}: reset` : `BOGGED · ${keyHint("dismount", "get off")}, ${wd ? "wade to a tree and hook the winch" : "and dig"} · ${btn("reset")}: reset`; }

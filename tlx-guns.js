@@ -382,7 +382,7 @@ function buildStore() {
 const PROV = {
   use() {
     const I = api.INT;
-    if (AIM.on) return { label: "FIRE", hint: () => { const g = gun(), st = g && stats(g); return g ? `${api.keyHint("use", "fire")} · ${api.btn("turn")} / ${api.btn("walk")}: aim · ${api.keyHint("rifle", "sling it")} · clean to ${st.range} m` : ""; }, act: () => { fire(); } };
+    if (AIM.on) return { label: "FIRE", hint: () => { const g = gun(), st = g && stats(g); return g ? `${api.keyHint("use", "fire")} · ${api.INP && api.INP.dev === "touch" ? "drag to aim" : `${api.btn("turn")} / ${api.btn("walk")}: aim`} · ${api.keyHint("rifle", "put it away")} · clean to ${st.range} m` : ""; }, act: () => { fire(); } };
     if (!I.on && api.FOOT.on) { const c = carcass(); if (c) return { label: "DRESS", hint: () => api.keyHint("use", `dress the ${GAME[c.G.kind].name}`), act: () => { dress(); } }; }
     if (!I.on || !atCounter() || (api.shopOpen && api.shopOpen())) return null;
     return { label: "SHOP", hint: () => `${api.keyHint("use", "talk to the gunsmith")} · walk into the doorway to go out`, act: () => api.shop(STORE) };

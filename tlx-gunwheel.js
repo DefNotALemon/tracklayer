@@ -220,7 +220,7 @@ function touchTick() {
 // a one-time pointer to the wheel the first time you walk out with a rifle
 function hintTick() {
   if (hinted || !gun() || !api.started() || !api.FOOT.on || api.INT.on || modal()) return;
-  hinted = true; api.toast(`Hold ${api.btn("gun")} to change the parts on your rifle.`);
+  hinted = true; api.toast(api.touch() ? `Rifle parts: MORE › ${api.btn("gun")}.` : `Hold ${api.btn("gun")} to change the parts on your rifle.`);
 }
 TLX.register({
   id: "gunwheel", v: 2,
