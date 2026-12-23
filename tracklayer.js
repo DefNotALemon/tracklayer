@@ -4173,9 +4173,11 @@ function readInput(dt) {
       const cx = gp.axes[2] || 0, cy = gp.axes[3] || 0, cm = Math.hypot(cx, cy);
       if (cm > 0.18) { const k = (cm - 0.18) / 0.82 / cm; CAMPAD.x = clamp(cx * k, -1, 1); CAMPAD.y = clamp(cy * k, -1, 1); }
     }
-    thr = Math.max(thr, gp.buttons[7] ? gp.buttons[7].value : 0); brk = Math.max(brk, gp.buttons[6] ? gp.buttons[6].value : 0);
-    if (gp.buttons[5] && gp.buttons[5].pressed) lean = 1;
+    // Lemon's pad layout (19 Dec 2026): R2 gas, R1 brake (and reverse from a stop), L2 lean, L1 on/off the sled
+    thr = Math.max(thr, gp.buttons[7] ? gp.buttons[7].value : 0); if (gp.buttons[5] && gp.buttons[5].pressed) brk = 1;
+    if (gp.buttons[6] && (gp.buttons[6].pressed || gp.buttons[6].value > 0.3)) lean = 1;
     if (gp.buttons[2] && gp.buttons[2].pressed) wh = 1;
+    if ((gp.axes[1] || 0) > 0.6 && !FOOT.on && !VEH.cur && GB.dir > 0 && P.vx * Math.sin(P.yaw) + P.vz * Math.cos(P.yaw) > 2.5) wh = 1;   // pull the left stick back while riding: a wheelie (Lemon, 19 Dec 2026)
     const h = gp.buttons[0] && gp.buttons[0].pressed; if (h && !padHop && started && !godOpen && !TABLET.open && !FOOT.on && !camUp()) input.hop = true; padHop = h;
     if (h && FOOT.on) WN.padReel = true;
     if (h && !padRifle && started && FOOT.on && !camUp() && !INT.on && !godOpen && !TABLET.open && WN.state !== "hooked") gameKey({ code: "KeyL" }); padRifle = h;   // A on foot: shoulder / lower the rifle (tlx-guns.js)
@@ -5144,11 +5146,13 @@ function snsTick(dt) {
   if (qt !== SNS.qt || SNS.room !== room) { SNS.qt = qt; SNS.room = room; SNS.tail.visible = qt > 0 && room; if (qt > 0 && room) snsLay(SNS.tail, qt, Z.tz0, Z.tz1, Z.tw, Z.ty, 0.02, 4.1); }
 }
 /* ---------------- reverse ---------------- */
-// No gearbox: every sled is stepless. Reverse is just S / Down: brake to a stop and keep holding it
-// and the sled backs up (slow, low-geared, ~9 mph tops); let go or press W and you're forward again.
+// No gearbox: every sled is stepless. Reverse is the brake (S / R1 / BRAKE): brake to a stop and keep holding it
+// and the sled backs up (slow, low-geared, ~9 mph tops). Reverse then holds until the sled has stopped again
+// (Lemon, 19 Dec 2026): let go of the brake and it rolls back still in reverse, and the gas (W / R2) is the brake;
+// once it has stopped, the gas drives forward again.
 // GB.dir is -1 while reversing, 1 otherwise (the thrust sign, the HUD tag and the engine note read it).
 const GB = { dir: 1 };
-const GB_REV_TOP = 3.6, GB_STILL = 0.8;                         // reverse tops out ~9 mph; "stopped" is under ~2 mph
+const GB_REV_TOP = 3.6, GB_STILL = 0.8, GB_HALT = 0.3;          // reverse tops out ~9 mph; "stopped" is under ~2 mph; reverse lets go under ~0.7 mph
 function gbReset() { GB.dir = 1; }
 // a crash (see the health-centre block): the sled carries on riderless, nobody on the controls, while the body flies
 function physStep(dt) {
@@ -5201,7 +5205,7 @@ function physCore(dt) {
   // steering
   const spf = clamp(Math.abs(vf) / 5, 0, 1) / (1 + Math.abs(vf) / 45);
   // wheelie: skis come up off the snow, track does all the work
-  const thrE = GS.fuel > 0 && !GS.dead && !strapOn ? input.thr : 0;   // strapped to the trailer: the throttle does nothing
+  const thrE = GS.fuel > 0 && !GS.dead && !strapOn && GB.dir > 0 ? input.thr : 0;   // strapped to the trailer: the throttle does nothing; in reverse the gas is the brake
   bogStep(dt, Math.hypot(vx, vz), thrE, fr);
   const M = MASS + TOW.mass;                                         // a loaded trailer is weight the engine has to haul
   if (started && !GS.dead && !sledDef().team) GS.fuel = Math.max(0, GS.fuel - (0.003 + thrE * (0.018 + 0.3 * exc + (wet ? 0.05 : 0) + TOW.drag / 9000) * ST.burn * (1 + TOW.mass / 900)) * dt);
@@ -5237,13 +5241,16 @@ function physCore(dt) {
     const pw = 47000 * PWR * SPEED_K * punch * trailK * (1 - steep * lerp(0.24, 0.42, P.pack)) * (wet ? 0.8 : 1);   // a track slips in water
     let F = 0;
     // S / Down: brake while rolling forward; once stopped (and W isn't held) keep holding it and you back up
-    const rev = input.brk > 0 && !(input.thr > 0) && GS.fuel > 0 && !GS.dead && !strapOn && !CRASH.on && vf < GB_STILL;   // a riderless braking sled holds still, it doesn't creep into reverse
+    const canRev = GS.fuel > 0 && !GS.dead && !strapOn && !CRASH.on;   // a riderless braking sled holds still, it doesn't creep into reverse
+    const rev = canRev && (GB.dir < 0 ? (input.brk > 0 ? vf < GB_STILL : vf < -GB_HALT)   // in reverse it stays in reverse until it has stopped
+      : input.brk > 0 && !(input.thr > 0) && vf < GB_STILL);
     GB.dir = rev ? -1 : 1;
-    if (thrE > 0) F += Math.min(grunt, pw / Math.max(Math.abs(vf), 1)) * thrE * (1 - 0.9 * P.rock);
+    if (thrE > 0 && !rev) F += Math.min(grunt, pw / Math.max(Math.abs(vf), 1)) * thrE * (1 - 0.9 * P.rock);
     if (rev) {
       const over = Math.max(0, -vf) / GB_REV_TOP;
       F -= Math.min(grunt, pw / Math.max(Math.abs(vf), 1)) * input.brk * 1.25 * (over > 1 ? Math.max(0, 1 - (over - 1) * 6) : 1) * (1 - 0.9 * P.rock);
       if (over > 1) F += 3000 * input.brk;                       // faster than reverse gear pulls: the brake holds you back
+      if (input.thr > 0) F -= Math.sign(vf) * Math.min(4200 * input.thr, Math.abs(vf) * M / Math.max(dt, 1e-4));   // the gas brakes a reversing sled to a stop; full force at any speed, the per-frame cap keeps it from pushing past the stop (on a slope the soft 1100 N tier balanced gravity and the sled hovered in reverse forever)
     } else if (input.brk > 0) F -= Math.sign(vf) * Math.min((Math.abs(vf) > 0.6 ? 4200 : 1100) * input.brk, Math.abs(vf) * M / Math.max(dt, 1e-4));   // the brake opposes the way the sled is moving and can't push it past a stop (a riderless sled drifting back used to be braked faster backwards: Owner 13 Nov, beta 0170)
     vx += F / M * fx * dt; vz += F / M * fz * dt;
     const sp = Math.hypot(vx, vz);
@@ -5734,7 +5741,7 @@ function updVisuals(dt) {
   }
   // engine rpm
   let rpmT;
-  rpmT = clamp(0.14 + (input.thr + (GB.dir < 0 ? input.brk : 0)) * 0.35 + spd / 34 * 0.55 + (input.thr && !P.gnd ? 0.3 : 0), 0, 1.15);
+  rpmT = clamp(0.14 + (GB.dir < 0 ? input.brk : input.thr) * 0.35 + spd / 34 * 0.55 + (input.thr && !P.gnd ? 0.3 : 0), 0, 1.15);
   P.rpm += (rpmT - P.rpm) * (1 - Math.exp(-4 * dt));
   // camera
   if (INT.on) { intCam(dt); return spd; }                                // inside: the room's own tight camera, and nothing outdoors
@@ -12298,15 +12305,15 @@ const INP = { dev: "kbm", pad: "xbox" };
 const BTN = {
   walk: { kbm: "W", xbox: "RT", ps: "R2", nin: "ZR", touch: "Stick up" },
   turn: { kbm: "A / D", xbox: "Left stick", ps: "Left stick", nin: "Left stick", touch: "Stick sideways" },
-  jog: { kbm: "Shift", xbox: "RB", ps: "R1", nin: "R", touch: "Stick to the rim" },
+  jog: { kbm: "Shift", xbox: "LT", ps: "L2", nin: "ZL", touch: "Stick to the rim" },
   garage: { kbm: "T", xbox: "B", ps: "○", nin: "A", touch: "GARAGE" },
   pick: { kbm: "Click", xbox: "A", ps: "✕", nin: "B", touch: "Tap" },
   mount: { kbm: "Q", xbox: "LB", ps: "L1", nin: "L", touch: "GET ON" },
   dismount: { kbm: "Q", xbox: "LB", ps: "L1", nin: "L", touch: "GET OFF" },
   gas: { kbm: "W", xbox: "RT", ps: "R2", nin: "ZR", touch: "GAS" },
-  brake: { kbm: "S", xbox: "LT", ps: "L2", nin: "ZL", touch: "BRAKE" },
+  brake: { kbm: "S", xbox: "RB", ps: "R1", nin: "R", touch: "BRAKE" },
   steer: { kbm: "A / D", xbox: "Left stick", ps: "Left stick", nin: "Left stick", touch: "Stick" },
-  lean: { kbm: "Shift", xbox: "RB", ps: "R1", nin: "R", touch: "LEAN" },
+  lean: { kbm: "Shift", xbox: "LT", ps: "L2", nin: "ZL", touch: "LEAN" },
   hop: { kbm: "Space", xbox: "A", ps: "✕", nin: "B", touch: "HOP" },
   tablet: { kbm: "Tab", xbox: "D-pad up", ps: "D-pad up", nin: "D-pad up", touch: "TABLET" },
   view: { kbm: "V", xbox: "R3", ps: "R3", nin: "Right stick click", touch: "CAM" },
@@ -12361,7 +12368,7 @@ function helpRows() {
     row("Esc", `Settings · ${i("H")} Hide`); row("Y", "Mod menu", 1);
   } else {
     row(`${b("gas")} / ${b("brake")}`, "Throttle / brake"); row(b("steer"), "Steer"); row(b("lean"), "Lean into turn"); row(b("hop"), "Hop");
-    row(b("assess"), "Wheelie", 1); row(b("brake"), "Brake · hold it once stopped to reverse", 1); row(b("reset"), "Reset sled", 1);
+    row(b("assess"), pad ? "Wheelie · or pull the left stick back while riding" : "Wheelie", 1); row(b("brake"), `Brake · hold it once stopped to reverse; ${b("gas")} brakes a reversing sled`, 1); row(b("reset"), "Reset sled", 1);
     row(b("use"), "Horn · by a frozen lake: fish · at a shop: open it", 1);
     row(b("garage"), "Garage · backs out of a menu", 1);
     row(b("help"), "Bandage a wound · in the fjord or on an empty tank: call a rescue sled", 1);
@@ -16630,7 +16637,7 @@ function titleActivate(i) {
   else titlePanel(it.id);
 }
 const TT_KB = [["W / S", "Throttle, brake"], ["A / D", "Steer"], ["Shift", "Lean"], ["Space", "Hop"], ["Ctrl", "Wheelie"], ["E", "Horn"], ["T", "Garage"], ["F", "Call a rescue sled (fjord or empty tank)"], ["Q", "Get off / on the sled"], ["R", "Reset the sled"], ["Z", "Wipe frost off your visor"], ["V", "Camera"], ["M", "Map"], ["Tab", "Dash tablet (arrows + Enter inside it)"], ["B", "Weather, on the tablet"], ["Esc", "Settings"], ["Y", "Mod menu"]];
-const TT_PAD = [["RT / LT", "Throttle, brake"], ["Left stick", "Steer"], ["RB", "Lean"], ["A", "Hop"], ["X", "Wheelie"], ["B", "Garage, or back on the tablet"], ["D-pad up", "Dash tablet (d-pad + A inside it)"], ["L3", "Horn"], ["Menu", "Settings"], ["View", "Reset the sled"], ["D-pad left", "Wipe visor frost"], ["R3", "Camera"], ["Right stick", "Look around (springs back)"], ["D-pad right", "Weather, on the tablet"], ["Y", "Mod menu"]];
+const TT_PAD = [["RT", "Throttle (brakes while reversing)"], ["RB", "Brake; hold at a stop to reverse"], ["Left stick", "Steer"], ["LT", "Lean"], ["LB", "Get on / off the sled"], ["A", "Hop"], ["X", "Wheelie"], ["B", "Garage, or back on the tablet"], ["D-pad up", "Dash tablet (d-pad + A inside it)"], ["L3", "Horn"], ["Menu", "Settings"], ["View", "Reset the sled"], ["D-pad left", "Wipe visor frost"], ["R3", "Camera"], ["Right stick", "Look around (springs back)"], ["D-pad right", "Weather, on the tablet"], ["Y", "Mod menu"]];
 function titlePanel(kind) {
   const p = $("tPanel"), x = `<button type="button" class="tx" data-a="back" aria-label="Close">✕</button>`;
   let h = "", label = "";

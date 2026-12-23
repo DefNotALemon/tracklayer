@@ -519,8 +519,11 @@ function core(R, dt) {
   const condK = 0.65 + 0.35 * R.rec.cond / 100;
   // --- longitudinal: engine, brake, reverse against traction and resistance
   let vf = vx * fx + vz * fz, vl = vx * lx + vz * lz;
-  const T0 = muS * W, thrE = GS.fuel > 0 && !GS.dead && !parked ? input.thr : 0;
-  const rev = input.brk > 0 && !(input.thr > 0) && GS.fuel > 0 && !GS.dead && !parked && vf < 0.8;
+  /* reverse holds until the truck has stopped again (Lemon, 19 Dec 2026, the sled's rule): let go of the brake and it rolls
+     back still in reverse, and the gas is the brake; once stopped, the gas drives forward */
+  const canRev = GS.fuel > 0 && !GS.dead && !parked, wasRev = api.GB.dir < 0;
+  const rev = canRev && (wasRev ? (input.brk > 0 ? vf < 0.8 : vf < -0.3) : input.brk > 0 && !(input.thr > 0) && vf < 0.8);
+  const T0 = muS * W, thrE = canRev && !rev ? input.thr : 0;
   api.GB.dir = rev ? -1 : 1;
   let Fe = 0;
   /* a light pedal pulling away (beta 0320 #1, 0129 #1): force was the pedal's share of fmax, so a pad trigger at 30% made
@@ -541,7 +544,8 @@ function core(R, dt) {
      standing drag in 20 cm and the pickup sat still, where the same trigger forward pulls through 30 cm; now 3.6 kN) */
   R.fr = 0; R.frMax = 0;
   if (rev) { const over = Math.max(0, -vf) / d.revTop; R.fr = d.fmax * 0.8 * brkR; R.frMax = Math.min(d.fmax * 0.8, T0); Fx = -Math.min(R.fr, T0) * (over > 1 ? Math.max(0, 1 - (over - 1) * 6) : 1); }
-  else if (input.brk > 0 && !parked) Fx = -(Math.min(d.brakeN || 9500, T0 * 0.98) + xl.brakeN) * input.brk * (vf > 0.4 ? 1 : 0.25);   /* + the trailer's own axles braking (3.5b2) */
+  if (rev && input.thr > 0) Fx += (Math.min(d.brakeN || 9500, T0 * 0.98) + xl.brakeN) * input.thr * (vf < -0.4 ? 1 : 0.25);   // the gas brakes a reversing truck
+  else if (!rev && input.brk > 0 && !parked) Fx = -(Math.min(d.brakeN || 9500, T0 * 0.98) + xl.brakeN) * input.brk * (vf > 0.4 ? 1 : 0.25);   /* + the trailer's own axles braking (3.5b2) */
   /* traction control (beta 0129 #2): a 2019 pickup's ECU trims the throttle when the driven wheels slip while the truck can
      still make way, so a floored pedal (keyboard W is all or nothing) crawls on through powder it can beat instead of
      spinning itself into a hole the moment a 2% grade slows it. It can't help a truck whose snow alone outweighs its
@@ -552,7 +556,8 @@ function core(R, dt) {
   R.fe = Fe; R.t0 = T0; R.fsnow = sPre;
   if (Fe > 0) { Fx += Math.min(Fe, T0); spin = Math.max(0, Fe - T0) / Math.max(T0, 600); }
   const vfPrev = vf; vf += Fx / M * dt;
-  if (!rev && input.brk > 0 && vfPrev >= 0 && vf < 0) vf = 0;                     // the brake stops you; only S held at a standstill backs you up
+  if (!rev && input.brk > 0 && vfPrev >= 0 && vf < 0) vf = 0;
+  if (rev && input.thr > 0 && vfPrev <= 0 && vf > 0) vf = 0;                      // the gas brakes a reversing truck to a stop, not past it                     // the brake stops you; only S held at a standstill backs you up
   const aero = (d.aero || 0.95) * vf * Math.abs(vf), Fres = W * (crS + cb) + Math.abs(aero) + (tw ? tw.drag : 0) + haulDrag(R.rec.uid) + xl.drag;
   const dv = Fres / M * dt; if (Math.abs(vf) <= dv) vf = 0; else vf -= Math.sign(vf) * dv;
 R.drag = Fres; R.fx = Fx; R.gp = -GR * (gx * fx + gz * fz) / (1 + g2); R.vfA = vf; R.gok = P.y <= Hc + 0.12 ? 1 : 0;   /* telemetry: slope pull along the nose (m/s2, + = rolls it forward) */

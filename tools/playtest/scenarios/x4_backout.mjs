@@ -55,7 +55,7 @@ await section("A backing out of a 1 m drift, blade down", async () => {
   await waitGame(2.5);
   // pad: the left trigger
   await lane(1.0, 2); await settle();
-  await padSet({ 6: 1 }); const p = await until(3, 6); await padSet({}); await padOff();
+  await padSet({ 5: 1 }); const p = await until(3, 6); await padSet({}); await padOff();
   console.log("  pad", JSON.stringify(p));
   ok(p.revSeen > 0, "pad: the left trigger asks for reverse"); ok(p.mv <= -3, `pad: it backs out (${p.mv} m)`);
   await waitGame(2.5);

@@ -176,9 +176,9 @@ if (STILLS) { await ev(`(() => { const F = TLXSF.F; F.L = 0.7; F.fish = TLXSF.ne
 
 // ---- 9. by pad: RT hauls, LT lets out, L3 stows
 await ev(`TLXSF.F.fish = null; TLXSF.F.L = 0; true`);
-await padSet({ 6: 1 }); await gameWait(2); s = await FS(); await padSet();
-ok(s.L > 4 && s.v < 0.3, `LT lets line out (${s.L} m) and the boat stays put`);
-ok(await ev(`/RT: haul · LT: let out · L3: stow/.test(document.getElementById("sfKeys").textContent)`), "the panel names the pad's controls");
+await padSet({ 5: 1 }); await gameWait(2); s = await FS(); await padSet();
+ok(s.L > 4 && s.v < 0.3, `RB lets line out (${s.L} m) and the boat stays put`);
+ok(await ev(`/RT: haul · RB: let out · L3: stow/.test(document.getElementById("sfKeys").textContent)`), "the panel names the pad's controls");
 await ev(`(() => { const F = TLXSF.F; F.L = 6; F.fish = TLXSF.newFish("saithe"); F.fish.kg = 1.5; F.fish.pull = 0.3; return 1; })()`);
 { const n = await ev("GS.fish.log.n"); const r = await play(() => padSet({ 7: 1 }), () => padSet()); ok(r === "landed" && (await ev("GS.fish.log.n")) === n + 1, `RT hauls a saithe aboard (${r})`); }
 await padSet({ 10: 1 }); await sleep(300); await padSet(); await sleep(200);

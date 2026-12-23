@@ -38,7 +38,7 @@ console.log("A", JSON.stringify(a));
 ok(a.why && a.t < 1.8 && a.ts.some(t => /dig|steep|grip/i.test(t)), `A keyboard S up a ${sl.g.toFixed(2)} grade in powder: "${a.why}" after ${a.t.toFixed(2)} s, toast ${JSON.stringify(a.ts)}`);
 // A2: pad LT full, same spot (re-placed)
 await toSlope(); await waitGame(1.2);
-const a2 = await holdWhy(() => padSet({ 6: 1 }), () => padSet(), 3);
+const a2 = await holdWhy(() => padSet({ 5: 1 }), () => padSet(), 3);
 ok(a2.why && a2.t < 1.8, `A2 pad LT full, same spot: "${a2.why}" after ${a2.t.toFixed(2)} s, moved ${a2.moved.toFixed(1)} m`);
 await padSet(); await ev(`BOG.on = false; true`);
 

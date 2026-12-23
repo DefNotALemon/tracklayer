@@ -45,6 +45,6 @@ await L3(150); await sleep(400); const sd = await S();
 await padSet({ 7: 1, 10: 1 }, [0, 0, 0, 0], PS); await sleep(1300); await padSet({ 7: 1 }, [0, 0, 0, 0], PS); await sleep(300);
 const s2 = await S(); console.log("  after hold-slew at speed", JSON.stringify({ before: sd.down, after: s2.down, v: +s2.v.toFixed(1) }));
 ok(sd.down === true && s2.down === true, "hold at speed slews and leaves the blade down");
-await padSet({ 6: 1 }, [0, 0, 0, 0], PS); await sleep(2500); await padOff(); s = await S();
+await padSet({ 5: 1 }, [0, 0, 0, 0], PS); await sleep(2500); await padOff(); s = await S();
 ok(s.v < 1.5, "brake stops it: " + s.v.toFixed(2));
 await done(fails ? 1 : 0);

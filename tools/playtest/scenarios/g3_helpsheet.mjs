@@ -47,9 +47,9 @@ await tap("KeyG"); await sleep(400);
 
 // ---- 2. pads
 const PADS = {
-  xbox: { id: undefined, want: ["RT / LT", "Left stick", "RB", "A", "X", "LT", "View", "L3", "B", "D-pad down", "D-pad left", "LB", "D-pad up", "D-pad right", "R3", "Menu", "Y"], flip: "STUCK? PRESS VIEW", not: /^(R2|L2|R1|L1|ZR|ZL|Create|Options|✕|○|□|△|−|\+)$/ },
-  ps: { id: "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)", want: ["R2 / L2", "Left stick", "R1", "✕", "□", "L2", "Create", "L3", "○", "D-pad down", "D-pad left", "L1", "D-pad up", "D-pad right", "R3", "Options", "△"], flip: "STUCK? PRESS CREATE", not: /^(RT|LT|RB|LB|ZR|ZL|View|Menu|A|B|X|Y|−|\+)$/ },
-  nin: { id: "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)", want: ["ZR / ZL", "Left stick", "R", "B", "Y", "ZL", "−", "Left stick click", "A", "D-pad down", "D-pad left", "L", "D-pad up", "D-pad right", "Right stick click", "+", "X"], flip: "STUCK? PRESS −", not: /^(RT|LT|RB|LB|R2|L2|R1|L1|View|Menu|Create|Options|✕|○|□|△|L3|R3)$/ }
+  xbox: { id: undefined, want: ["RT / RB", "Left stick", "LT", "A", "X", "RB", "View", "L3", "B", "D-pad down", "D-pad left", "LB", "D-pad up", "D-pad right", "R3", "Menu", "Y"], flip: "STUCK? PRESS VIEW", not: /^(R2|L2|R1|L1|ZR|ZL|Create|Options|✕|○|□|△|−|\+)$/ },
+  ps: { id: "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)", want: ["R2 / R1", "Left stick", "L2", "✕", "□", "R1", "Create", "L3", "○", "D-pad down", "D-pad left", "L1", "D-pad up", "D-pad right", "R3", "Options", "△"], flip: "STUCK? PRESS CREATE", not: /^(RT|LT|RB|LB|ZR|ZL|View|Menu|A|B|X|Y|−|\+)$/ },
+  nin: { id: "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)", want: ["ZR / R", "Left stick", "ZL", "B", "Y", "R", "−", "Left stick click", "A", "D-pad down", "D-pad left", "L", "D-pad up", "D-pad right", "Right stick click", "+", "X"], flip: "STUCK? PRESS −", not: /^(RT|LT|RB|LB|R2|L2|R1|L1|View|Menu|Create|Options|✕|○|□|△|L3|R3)$/ }
 };
 for (const [nm, W] of Object.entries(PADS)) {
   await padSet({ 5: 1 }, [0, 0, 0, 0], W.id); await sleep(500); await padSet({}, [0, 0, 0, 0], W.id); await sleep(400);
@@ -96,7 +96,7 @@ ok((await sheet()).dev === "kbm", "4: a key press: keyboard in hand again");
 ok(keysOf(await sheet()).includes("W / S") && (await sheet()).flip === "STUCK? PRESS N", "4: the keyboard sheet and card are back");
 await ev(`P.vx = P.vz = 0; true`);
 await padSet({ 7: 0.15 }); await frames(3, 600);
-{ const S = await sheet(); ok(S.dev === "pad" && keysOf(S).includes("RT / LT") && S.flip === "STUCK? PRESS VIEW", `4: RT held at 15% makes it the pad's sheet and card (${S.dev}, "${S.flip}")`); }
+{ const S = await sheet(); ok(S.dev === "pad" && keysOf(S).includes("RT / RB") && S.flip === "STUCK? PRESS VIEW", `4: RT held at 15% makes it the pad's sheet and card (${S.dev}, "${S.flip}")`); }
 await padSet({}); await sleep(300);
 
 // ---- 5. a sled really stuck (held on its back) shows the card

@@ -95,7 +95,7 @@ errors.length = 0;
 await rideSetup(40); await padSet({}, [0, 0, 0, 0]); await sleep(500);
 await padSet({ 7: 1 }, [0, 0, 0, 0]);
 const rodeP = await poll(gone(160), 60000, 300);
-await padSet({ 6: 1 }, [0, 0, 0, 0]);
+await padSet({ 5: 1 }, [0, 0, 0, 0]);
 const stopP = await poll("Math.hypot(P.vx, P.vz) < 1.2", 20000, 100);
 await padSet({}, [0, 0, 0, 0]); await sleep(400);
 let r = await rideRead(); console.log("3 pad ride", JSON.stringify(r), "dev", await ev("INP.dev"));

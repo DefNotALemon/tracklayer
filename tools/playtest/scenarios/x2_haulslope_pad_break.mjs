@@ -53,7 +53,7 @@ await tap("KeyQ"); ok(await waitUntil("!MNT.on && !FOOT.on && !!VEH.cur", 14), "
 await padSet({ 7: 1 }, [0, 0, 0, 0]); ev("true"); await waitGame(5);
 h = await H(); ok(!h.nan && h.cb < 0.4, `pad RT 5 s: ${h.sp.toFixed(1)} m/s, coupler ${h.cb.toFixed(2)} m, INP.dev ${await ev("INP.dev")}`);
 await padSet({ 7: 1 }, [1, 0, 0, 0]); await waitGame(4); h = await H(); ok(!h.nan && h.cb < 0.4, `pad RT + stick right 4 s: coupler ${h.cb.toFixed(2)} m`);
-ok(true, "sp"); const sp1 = (await H()).sp; await padSet({ 6: 1 }, [0, 0, 0, 0]); await waitGame(4); await padOff(); ok((await H()).sp < sp1 && (await H()).sp < 1, "pad LT brakes the rig to a stop (" + sp1.toFixed(1) + " -> " + (await H()).sp.toFixed(1) + ")"); await shot("x2pad_after"); await waitGame(1);
+ok(true, "sp"); const sp1 = (await H()).sp; await padSet({ 5: 1 }, [0, 0, 0, 0]); await waitGame(4); await padOff(); ok((await H()).sp < sp1 && (await H()).sp < 1, "pad LT brakes the rig to a stop (" + sp1.toFixed(1) + " -> " + (await H()).sp.toFixed(1) + ")"); await shot("x2pad_after"); await waitGame(1);
 const shortHint = await J(`({ ctl: INP.dev, hint: $("wnHint").textContent.slice(0, 80) })`); console.log("hint", JSON.stringify(shortHint));
 
 // towed into water

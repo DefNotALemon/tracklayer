@@ -60,24 +60,24 @@ const base0 = await pos();
 const tel = () => J(`(() => { const R = TLXV.rt(); return { rev: R.rev, fx: R.fx | 0, drag: R.drag | 0, sink: R.sink.map(v => +v.toFixed(2)), acc: +BOG.acc.toFixed(2), d: +(surf(P.x, P.z) - 0).toFixed(2) }; })()`).catch(() => null);
 const base = await fresh(); console.log("stopped", JSON.stringify(base));
 // A: pad full pull of LT
-await padSet({ 6: 1 }); await waitGame(4); await padSet();
+await padSet({ 5: 1 }); await waitGame(4); await padSet();
 let a = await pos(); ok(dist(a, base) >= 3 && a.fin, `A pad LT full: backs up ${dist(a, base).toFixed(1)} m (bog ${a.bog})`);
 await stillNow();
 // B: pad LT light pull 0.3
-let b0 = await fresh(); await padSet({ 6: 0.3 }); await waitGame(5); console.log("B tel", JSON.stringify(await tel())); await padSet();
+let b0 = await fresh(); await padSet({ 5: 0.3 }); await waitGame(5); console.log("B tel", JSON.stringify(await tel())); await padSet();
 let b = await pos(); const bd = dist(b, b0); ok(bd >= 2 && !b.bog, `B pad LT 30% in 20 cm: backs up ${bd.toFixed(1)} m (bog ${b.bog}; 0.0 m before the 27 Nov fix)`);
 await stillNow();
-let b2 = await fresh(); await padSet({ 6: 0.6 }); await waitGame(4); await padSet(); let b3 = await pos(); ok(dist(b3, b2) >= 3, `B2 pad LT 60% in 20 cm: backs up ${dist(b3, b2).toFixed(1)} m`);
+let b2 = await fresh(); await padSet({ 5: 0.6 }); await waitGame(4); await padSet(); let b3 = await pos(); ok(dist(b3, b2) >= 3, `B2 pad LT 60% in 20 cm: backs up ${dist(b3, b2).toFixed(1)} m`);
 await stillNow();
 // B3: a tenth of the trigger in 20 cm
-{ const q0 = await fresh(); await padSet({ 6: 0.12 }); await waitGame(5); await padSet(); const q1 = await pos(); ok(dist(q1, q0) >= 0.8 && !q1.bog, `B3 pad LT 12% in 20 cm: creeps back ${dist(q1, q0).toFixed(1)} m (bog ${q1.bog})`); await stillNow(); }
+{ const q0 = await fresh(); await padSet({ 5: 0.12 }); await waitGame(5); await padSet(); const q1 = await pos(); ok(dist(q1, q0) >= 0.8 && !q1.bog, `B3 pad LT 12% in 20 cm: creeps back ${dist(q1, q0).toFixed(1)} m (bog ${q1.bog})`); await stillNow(); }
 // B4: a light pull in snow it cannot back through on that pull: it is told to give more (not "too much snow behind"), and more does it
 { let told = null, q0 = null, mv = 0, depth = 0;
-  for (const dd of [0.3, 0.34, 0.38]) { q0 = await fresh(dd); await clearToasts(); await padSet({ 6: 0.1 }); await waitGame(4.5); const t = await toasts(); const line = await ev(`TLXV.rt().stuckWhy || ""`); await padSet(); const q1 = await pos(); mv = dist(q1, q0); depth = dd; console.log(`B4 LT 10% in ${dd * 100} cm: ${mv.toFixed(2)} m, why "${line}", toasts ${JSON.stringify(t)}`); if (mv < 0.4) { told = { t, line }; break; } await stillNow(); }
+  for (const dd of [0.3, 0.34, 0.38]) { q0 = await fresh(dd); await clearToasts(); await padSet({ 5: 0.1 }); await waitGame(4.5); const t = await toasts(); const line = await ev(`TLXV.rt().stuckWhy || ""`); await padSet(); const q1 = await pos(); mv = dist(q1, q0); depth = dd; console.log(`B4 LT 10% in ${dd * 100} cm: ${mv.toFixed(2)} m, why "${line}", toasts ${JSON.stringify(t)}`); if (mv < 0.4) { told = { t, line }; break; } await stillNow(); }
   ok(!!told, `B4 found a depth a tenth of the trigger cannot back through (${Math.round(depth * 100)} cm, ${mv.toFixed(2)} m)`);
   if (told) { ok(told.t.some(m => /Not enough pedal to back through/.test(m)) && told.line === "pull", `B4 it says to give it more (why "${told.line}", ${JSON.stringify(told.t)})`);
     ok(!told.t.some(m => /Too much snow behind/.test(m)), "B4 and not that there is too much snow behind");
-    const h0 = await pos(); await padSet({ 6: 1 }); await waitGame(4); await padSet(); const h1 = await pos(); ok(dist(h1, h0) >= 2, `B4 the full trigger from the same place backs out ${dist(h1, h0).toFixed(1)} m (the advice is true)`); } }
+    const h0 = await pos(); await padSet({ 5: 1 }); await waitGame(4); await padSet(); const h1 = await pos(); ok(dist(h1, h0) >= 2, `B4 the full trigger from the same place backs out ${dist(h1, h0).toFixed(1)} m (the advice is true)`); } }
 await stillNow();
 // C: touch brake via TC.sbrk
 let c0 = await fresh(); await padOff(); await ev(`SET.touch = "on"; setTouchUI(); true`); await waitGame(0.8);   // the buttons first: the frame they come up on lets go of every pedal
