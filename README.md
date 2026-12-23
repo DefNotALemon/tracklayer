@@ -390,7 +390,10 @@ settle back into it, and trees you can hit on the way.
 Rocks are everywhere out on the fell and in the backcountry (never in town or on the roads), each one standing clear of the snow so you can see it coming. A stone is not a wall: clip one at up to about 30 mph and it **bucks** the sled sideways off its curved face and scrubs half your speed or more; hit one harder than that and it throws you off, and the riderless sled slews to a near stop. The sled itself brakes hard the moment you come
 off and holds still riderless until you get back on (Q) — it doesn't coast away or creep in reverse.
 Every impact adds up. Get away with it and you get up where
-you landed and walk back to the sled (Q to get on). Overdo it and you wake up in the health centre a
+you landed and walk back to the sled (Q to get on). How you get up matches the crash: come off under
+45 mph and you're back on your feet in under a second; faster than that and you lie there longer, then
+push up slowly, stop hunched on your knees with your head down, and stand with a sway, slower the
+faster you were going (about 4 s to rise from an 85 mph crash). Overdo it and you wake up in the health centre a
 few hours later with a bill; the Red Cross brings the sled in and parks it out front, but any freight
 is gone, the same as a blackout. Big enough sleds still mow birches down rather than crash into them.
 

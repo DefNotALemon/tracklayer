@@ -19998,7 +19998,7 @@ function crashEject(why, vx, vy, vz, skip) {
   if (!crashOk()) return false;
   if (SWG.dirty) { SWG.sim = false; swgRigReset(); }
   const C = CRASH, spd = Math.hypot(vx, vz), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
-  C.on = true; C.st = "fly"; C.t = 0; C.t2 = 0; C.still = 0; C.inj = 0; C.why = why; C.spd = spd; C.skip = skip || null; C.bounce = 0; C.lastHit = -9; C.solid = 0;
+  C.on = true; C.st = "fly"; C.t = 0; C.t2 = 0; C.still = 0; C.inj = 0; C.why = why; C.spd = spd; C.skip = skip || null; C.bounce = 0; C.lastHit = -9; C.solid = 0; C.sev = 0; C.upT = 0.75;
   C.x = P.x - fx * 0.1; C.z = P.z - fz * 0.1; C.y = P.y + 1.05;
   C.vx = vx * 0.94; C.vz = vz * 0.94; C.vy = Math.max(vy, 0) * 0.6 + 2.0 + spd * 0.2;
   C.ry = Math.atan2(vx, vz); C.rx = 0; C.rz = 0;
@@ -20111,17 +20111,32 @@ function crashStep(dt) {
     const k = 1 - Math.exp(-6 * dt); C.rx += (C.lie - C.rx) * k; C.rz += (0 - C.rz) * k;
     C.y += (surf(C.x, C.z) + 0.16 - C.y) * k;
     if (C.tied) tetherPull(dt, false);                                                 // a sled still sliding drags you along by the rope
-    const sledSp = Math.hypot(P.vx, P.vz);
-    if (C.t2 > 1.5 && (sledSp < 1.2 || C.t2 > 5)) {
-      C.st = "up"; C.t2 = 0; C.lie0 = C.rx;
+    const sledSp = Math.hypot(P.vx, P.vz), sv = crashSev();
+    if (C.t2 > crashDownT(sv) && (sledSp < 1.2 || C.t2 > 5 + sv * 2)) {
+      C.st = "up"; C.t2 = 0; C.lie0 = C.rx; C.sev = sv; C.upT = crashUpT(sv);
     }
   } else if (C.st === "up") {
     C.t2 += dt;
-    const u = clamp(C.t2 / 0.9, 0, 1), e = u * u * (3 - 2 * u);
-    C.rx = lerp(C.lie0, 0, e); C.rz = 0; C.y = surf(C.x, C.z) + lerp(0.16, 1.0, e);
+    const u = clamp(C.t2 / C.upT, 0, 1), e = crashUpE(u, C.sev);
+    C.rx = lerp(C.lie0, 0, e); C.rz = C.sev * 0.07 * Math.sin(C.t2 * 4.3) * Math.sin(Math.PI * u);   // a hard one: a sway as you find your balance
+    C.y = surf(C.x, C.z) + lerp(0.16, 1.0, e);
     C.ry = angLerp(C.ry, Math.atan2(P.x - C.x, P.z - C.z), 1 - Math.exp(-4 * dt));
     if (u >= 1) crashGetUp();
   }
+}
+/* ---- getting up matches the crash (Lemon, 19 Dec 2026) ----
+   Under 45 mph you bounce straight back up (sev 0: short lie, 0.75 s up). Faster than that and the body takes its time:
+   longer on the ground, then a staged rise (push up, a pause on hands and knees with the head down, then up with a sway),
+   growing with speed to the slowest at 85 mph and over. CRASH.spd is the speed you came off at (m/s). Test: scenarios/crash_getup.mjs. */
+function crashSev(spd) { const mph = (spd === undefined ? CRASH.spd : spd) * 2.237; return mph < 45 ? 0 : clamp((mph - 45) / 40, 0.05, 1); }
+function crashDownT(sv) { return sv > 0 ? 1.6 + sv * 2.0 : 0.9; }
+function crashUpT(sv) { return sv > 0 ? 1.7 + sv * 2.3 : 0.75; }
+// rise curve: a smooth step when quick; when hurt, up to the knees, a held pause (breathing), then the last push to standing
+function crashUpE(u, sv) {
+  const sm = u * u * (3 - 2 * u); if (!sv) return sm;
+  const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const st = 0.45 * ss(0, 0.38, u) + 0.07 * ss(0.38, 0.62, u) + 0.48 * ss(0.62, 1, u);
+  return lerp(sm, st, Math.min(1, sv * 3));
 }
 // back on your feet where you stopped: walk back to the sled
 function crashGetUp() {
@@ -20219,13 +20234,20 @@ function crashVisual(dt) {
     const sd = i ? -1 : 1, a = U.arms[i], l = U.legs[i];
     if (air) { a.rotation.set(-2.2 + s * 0.9 * sd, 0, sd * (0.9 + s2 * 0.4)); l.rotation.set(0.5 * s * sd, 0, sd * 0.35); }
     else if (limp) { a.rotation.set(-0.3, 0, sd * 0.8); l.rotation.set(0.1 * sd, 0, sd * 0.18); }
-    else if (C.st === "up") { const u = clamp(C.t2 / 0.9, 0, 1); a.rotation.set(lerp(-0.9, 0, u), 0, sd * lerp(0.6, 0, u)); l.rotation.set(lerp(-1.2, 0, u) * (i ? 0.2 : 1), 0, 0); }
+    else if (C.st === "up") {
+      const u = clamp(C.t2 / (C.upT || 0.75), 0, 1), e = crashUpE(u, C.sev || 0), hv = (C.sev || 0) * Math.sin(Math.PI * u);
+      // quick: arms push off and drop; hard: arms stay braced longer, one hand pressed to the thigh on the way up
+      a.rotation.set(lerp(-0.9, 0, e) + hv * (i ? 0.15 : -0.35), 0, sd * lerp(0.6, 0, e) * (1 - hv * 0.4));
+      l.rotation.set(lerp(-1.2, 0, e) * (i ? 0.2 : 1) - hv * (i ? 0.25 : 0.1), 0, 0);
+    }
     else { a.rotation.set(-1.2 + s * 0.5, 0, sd * 0.7); l.rotation.set(0.3 * s * sd, 0, sd * 0.2); }
     U.fore[i].rotation.set(air ? -0.6 : limp ? -0.2 : 0, 0, 0);
     if (U.ank) U.ank[i].rotation.x = 0;
-    if (U.shins) U.shins[i].rotation.set(air ? 0.5 + 0.3 * s2 * sd : limp ? 0.15 : C.st === "up" ? lerp(1.4, 0, clamp(C.t2 / 0.9, 0, 1)) * (i ? 0.3 : 1) : 0.3, 0, 0);
+    if (U.shins) U.shins[i].rotation.set(air ? 0.5 + 0.3 * s2 * sd : limp ? 0.15 : C.st === "up" ? lerp(1.4, 0, crashUpE(clamp(C.t2 / (C.upT || 0.75), 0, 1), C.sev || 0)) * (i ? 0.3 : 1) : 0.3, 0, 0);
   }
-  U.torso.rotation.set(air ? 0.25 : 0, 0, 0); U.torso.position.y = 0.93; if (U.head) U.head.rotation.set(0, 0, 0);
+  const hv = C.st === "up" ? (C.sev || 0) * Math.sin(Math.PI * clamp(C.t2 / (C.upT || 0.75), 0, 1)) : 0;   // hunched over, head hanging, breathing hard
+  U.torso.rotation.set(air ? 0.25 : hv * 0.45, 0, 0); U.torso.position.y = 0.93 + hv * Math.sin(C.t2 * 7) * 0.012;
+  if (U.head) U.head.rotation.set(hv * 0.5, 0, 0);
 }
 
 /* ---------------- the expansion: the bridge to tlx.js ----------------
